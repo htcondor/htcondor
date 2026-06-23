@@ -524,6 +524,7 @@ public:
 		walk( [&](Resource* rip) { rip->shutdownAllClaims(false, false, reason, code, subcode); } );
 	}
 	void initResourceAds()            { walk( [](Resource* rip) { rip->init_classad(); } ); }
+	void refreshControllerAttrs()     { walk( [](Resource* rip) { rip->refresh_controller_attr(); } ); }
 
 	VolumeManager *getVolumeManager() const {return m_volume_mgr.get();}
 

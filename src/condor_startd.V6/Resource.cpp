@@ -2622,6 +2622,21 @@ void Resource::refresh_startd_cron_attrs() {
 	}
 }
 
+// The controller can be set or cleared at runtime, but publish_static() only
+// runs into r_config_classad at init and reconfig.  Refresh it now so policy
+// expressions evaluated against r_classad see the current Controller.
+void Resource::refresh_controller_attr() {
+	if (r_config_classad) {
+		std::string controller;
+		param(controller, "STARTD_CONTROLLER_NAME");
+		if (!controller.empty()) {
+			r_config_classad->Assign(ATTR_CONTROLLER, controller);
+		} else {
+			r_config_classad->Delete(ATTR_CONTROLLER);
+		}
+	}
+}
+
 void Resource::refresh_classad_slot_attrs() {
 	if (r_classad) {
 		resmgr->publishSlotAttrs(r_classad);
@@ -2666,6 +2681,18 @@ void Resource::publish_static(ClassAd* cap)
 		param(direct_attach_schedd, "STARTD_DIRECT_ATTACH_SCHEDD_NAME");
 		if (!direct_attach_schedd.empty()) {
 			cap->Assign(ATTR_IS_DIRECT_ATTACH, direct_attach_schedd);
+		}
+	}
+
+	{
+		// If this startd has a controller (an AP granted the privilege to
+		// evict any claim here), advertise its name.  Absent otherwise.
+		std::string controller;
+		param(controller, "STARTD_CONTROLLER_NAME");
+		if (!controller.empty()) {
+			cap->Assign(ATTR_CONTROLLER, controller);
+		} else {
+			cap->Delete(ATTR_CONTROLLER);
 		}
 	}
 
