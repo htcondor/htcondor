@@ -6333,7 +6333,13 @@ Scheduler::updateGSICred(int cmd, Stream* s)
 			proxy_path = strdup(iwd.c_str());
 		}
 	}
-	if ( !proxy_path || strncmp(SpoolSpace.c_str(),proxy_path,SpoolSpace.length()) ) {
+		// The proxy must be a file directly in the job's spool directory
+		// (rewriteSpooledJobAd() leaves just the file name in the job ad).
+		// Comparing the beginning of the path is not enough: the job owner
+		// can edit the attribute, and SPOOLDIR/../.. begins with SPOOLDIR too.
+	const char *proxy_name = condor_basename(proxy_path);
+	if ( !proxy_path || condor_dirname(proxy_path) != SpoolSpace ||
+		 !proxy_name[0] || !strcmp(proxy_name,".") || !strcmp(proxy_name,"..") ) {
 		dprintf( D_AUDIT | D_ERROR_ALSO, *rsock, "updateGSICred(%d): failed, "
 			 "job %d.%d does not contain a gsi credential in SPOOL\n", 
 			 cmd, jobid.cluster, jobid.proc );
