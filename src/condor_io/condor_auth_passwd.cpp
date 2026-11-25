@@ -1123,9 +1123,33 @@ Condor_Auth_Passwd::setup_shared_keys(struct sk_buf *sk, const std::string &init
 			} else if (algo == "HS512") {
 				auto signer = jwt::algorithm::hs512{jwt_key_str};
 				signature = signer.sign(init_text, ec);
+			} else {
+				// Never fall through with an empty signature: K and K'
+				// are derived from it, so an unsupported algorithm (such
+				// as "none") must not result in keys that do not depend
+				// on the signing key.
+				dprintf(D_SECURITY, "TOKEN: Unsupported signature algorithm '%s' in token.\n", algo.c_str());
+				free(ka);
+				free(kb);
+				free(seed_ka);
+				free(seed_kb);
+				return false;
+			}
+			if (ec || signature.empty()) {
+				dprintf(D_SECURITY, "TOKEN: Failed to compute the token signature: %s\n",
+					ec ? ec.message().c_str() : "empty signature");
+				free(ka);
+				free(kb);
+				free(seed_ka);
+				free(seed_kb);
+				return false;
 			}
 		} catch (...) {
 			dprintf(D_SECURITY, "Failed to deserialize JWT.\n");
+			free(ka);
+			free(kb);
+			free(seed_ka);
+			free(seed_kb);
 			return false;
 		}
 
