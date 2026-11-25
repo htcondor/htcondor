@@ -117,6 +117,17 @@ int Condor_Auth_FS::authenticate(const char * /* remoteHost */, CondorError* err
 					ext += SOCK_SUFFIX;
 					ext += sin.getSharedPortID();
 				}
+				// The shared_port id is taken from the address we were
+				// told to contact, which need not be trustworthy.  Don't
+				// let it turn the name into a path to some other
+				// directory (e.g. "?sock=x/../../name").
+				if (condor_basename(ext.c_str()) != ext.c_str()) {
+					dprintf(D_SECURITY, "AUTHENTICATE_FS%s: Refusing to add server address '%s' to directory name: it contains a directory separator\n", (remote_?"_REMOTE":""), ext.c_str());
+					errstack->push((remote_?"FS_REMOTE":"FS"), 1004,
+						"Server's network address contains a directory separator.");
+					ext.clear();
+					goto client_reply;
+				}
 				new_dir += ext;
 				dprintf(D_SECURITY|D_VERBOSE, "AUTHENTICATE_FS%s: Adding server ip:port to directory name: %s\n", (remote_?"_REMOTE":""), ext.c_str());
 			} else {
@@ -150,7 +161,8 @@ int Condor_Auth_FS::authenticate(const char * /* remoteHost */, CondorError* err
 		if (!mySock_->code( client_result ) || !(ext.empty() || mySock_->code(ext)) || !mySock_->end_of_message()) {
 			dprintf(D_SECURITY, "Protocol failure at %s, %d!\n",
 				__FUNCTION__, __LINE__);
-			if (!new_dir.empty()) {
+			// only remove the directory if we created it
+			if (client_result != -1) {
 				rmdir(new_dir.c_str());
 			}
 			return fail; 
@@ -161,7 +173,8 @@ int Condor_Auth_FS::authenticate(const char * /* remoteHost */, CondorError* err
 		if (!mySock_->code( server_result ) || !mySock_->end_of_message()) { 
 			dprintf(D_SECURITY, "Protocol failure at %s, %d!\n",
 				__FUNCTION__, __LINE__);
-			if (!new_dir.empty()) {
+			// only remove the directory if we created it
+			if (client_result != -1) {
 				rmdir(new_dir.c_str());
 			}
 			return fail; 
