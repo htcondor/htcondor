@@ -314,6 +314,15 @@ int Condor_Auth_FS::authenticate_continue(CondorError* errstack, bool non_blocki
 				{
 					client_ext_matches = true;
 				}
+			} else if (client_peer.is_loopback()) {
+				// A loopback address says nothing about who is listening
+				// there: addressPointsToMe() treats every loopback
+				// address with our port as us, but another process may
+				// hold that port on a loopback address we aren't bound
+				// to (e.g. [::1] when we only listen on IPv4).  A client
+				// that reached us over loopback sees exactly our local
+				// address for this connection, which was checked above.
+				dprintf(D_SECURITY, "AUTHENTICATE_FS%s: Client extension (%s) names a loopback address other than our endpoint of this connection (%s)\n", (remote_?"_REMOTE":""), client_ext.c_str(), mySock_->my_addr().to_ip_and_port_string().c_str());
 			} else {
 				if (myself.addressPointsToMe(client_peer_sinful)) {
 					client_ext_matches = true;
