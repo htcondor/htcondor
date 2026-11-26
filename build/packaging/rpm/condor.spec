@@ -1369,6 +1369,9 @@ fi
 # configuration
 
 %changelog
+* Thu Nov 26 2026 Tim Theisen <tim@cs.wisc.edu> - 26.1.1-1
+- HTCONDOR-4110
+
 * Wed Nov 11 2026 Tim Theisen <tim@cs.wisc.edu> - 26.1.0-1
 - Add htcondor cluster tool to profile jobs and identify problems
 - condor_gpu_discovery identifies integrated GPUs that share host memory
