@@ -76,7 +76,7 @@ Licensed under the Apache License, Version 2.0.'
 # built documents.
 #
 # The full version, including alpha/beta/rc tags.
-release = '25.15.15'
+release = '25.15.16'
 
 rst_prolog = """
 .. role:: config(code)
