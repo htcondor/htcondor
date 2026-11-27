@@ -1368,6 +1368,9 @@ fi
 # configuration
 
 %changelog
+* Thu Nov 26 2026 Tim Theisen <tim@cs.wisc.edu> - 26.0.2-1
+- HTCONDOR-4110
+
 * Wed Nov 11 2026 Tim Theisen <tim@cs.wisc.edu> - 26.0.1-1
 - Initial implementation of the common files feature, where immutable files
   may only be transferred once when jobs run on the same execution point

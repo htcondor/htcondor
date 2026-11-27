@@ -1,3 +1,9 @@
+condor (26.0.2-1) stable; urgency=medium
+
+  * HTCONDOR-4110
+
+ -- Tim Theisen <tim@cs.wisc.edu>  Thu, 26 Nov 2026 19:00:00 -0600
+
 condor (26.0.1-1) stable; urgency=medium
 
   * Initial implementation of the common files feature, where immutable files
@@ -23,7 +29,7 @@ condor (26.0.1-1) stable; urgency=medium
   * Can now maintain a job index to speed up common condor history queries
   * condor_rm now accepts the -held option
 
- -- Tim Theisen <tim@cs.wisc.edu>  Wed, 11 Nov 2026 08:37:00 -0500
+ -- Tim Theisen <tim@cs.wisc.edu>  Wed, 11 Nov 2026 08:37:00 -0600
 
 condor (25.15.15-1) stable; urgency=medium
 
@@ -34,7 +40,7 @@ condor (25.15.15-1) stable; urgency=medium
   * Fix condor_adstash to not crash when it sees an unknown field type
   * Fix HOOK_JOB_EXIT to not fail the job and requeue it
 
- -- Tim Theisen <tim@cs.wisc.edu>  Wed, 11 Nov 2026 08:31:00 -0500
+ -- Tim Theisen <tim@cs.wisc.edu>  Wed, 11 Nov 2026 08:31:00 -0600
 
 condor (25.0.15-1) stable; urgency=medium
 
@@ -42,7 +48,7 @@ condor (25.0.15-1) stable; urgency=medium
   * Fix issue where the condor_defrag daemon might not be able to drain EPs
   * Fix enforcement of execute duration for scheduler(DAGMan) and local jobs
 
- -- Tim Theisen <tim@cs.wisc.edu>  Wed, 11 Nov 2026 08:18:00 -0500
+ -- Tim Theisen <tim@cs.wisc.edu>  Wed, 11 Nov 2026 08:18:00 -0600
 
 condor (25.14.1-1) stable; urgency=medium
 
