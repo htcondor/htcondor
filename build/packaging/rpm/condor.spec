@@ -1320,6 +1320,9 @@ fi
 # configuration
 
 %changelog
+* Thu Nov 26 2026 Tim Theisen <tim@cs.wisc.edu> - 25.0.16-1
+- HTCONDOR-4110
+
 * Wed Nov 11 2026 Tim Theisen <tim@cs.wisc.edu> - 25.0.15-1
 - Fix condor_ssh_to_job with using SELinux and LVM disk enforcement
 - Fix issue where the condor_defrag daemon might not be able to drain EPs
