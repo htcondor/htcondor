@@ -1,3 +1,9 @@
+condor (24.12.25-1) stable; urgency=medium
+
+  * HTCONDOR-4110
+
+ -- Tim Theisen <tim@cs.wisc.edu>  Fri, 27 Nov 2026 10:32:00 -0600
+
 condor (24.12.24-1) stable; urgency=medium
 
   * Fix for security issue

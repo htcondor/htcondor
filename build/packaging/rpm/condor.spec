@@ -1289,6 +1289,9 @@ fi
 # configuration
 
 %changelog
+* Fri Nov 27 2026 Tim Theisen <tim@cs.wisc.edu> - 24.12.25-1
+- HTCONDOR-4110
+
 * Thu Aug 27 2026 Tim Theisen <tim@cs.wisc.edu> - 24.12.24-1
 - Fix for security issue
 - https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0002.html
