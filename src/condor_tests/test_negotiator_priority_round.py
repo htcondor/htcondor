@@ -321,9 +321,10 @@ def _run_scenario(
         for _ in neg_log.read():
             pass
         round_ran = any(ROUND_RAN.search(m.message) for m in neg_log.messages)
+        # No walrus operator: some CI platforms still run Python 3.6.
         round_matched = max(
-            (int(mo.group(1)) for m in neg_log.messages
-             if (mo := ROUND_MATCHED.search(m.message))),
+            (int(mo.group(1)) for mo in
+             (ROUND_MATCHED.search(m.message) for m in neg_log.messages) if mo),
             default=0,
         )
         logger.info(f"scenario {name}: running by group {counts}, slots {slots}, "
