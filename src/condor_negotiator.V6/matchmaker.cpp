@@ -45,6 +45,7 @@
 #include <string>
 #include <deque>
 #include <unordered_set>
+#include <iterator>
 
 #if defined(WANT_CONTRIB) && defined(WITH_MANAGEMENT) && defined(UNIX)
 #include "NegotiatorPlugin.h"
