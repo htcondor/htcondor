@@ -17,6 +17,13 @@
   the exit status of that command, rather than always exiting with zero.
   :jira:`4060`
 
+- An OCU may now be created with a time limit, ``OCUTimeLimit``, in
+  seconds: ``htcondor ocu create --time-limit``, or the ``time_limit``
+  argument to :meth:`htcondor2.Schedd.create_ocu`.  The *condor_schedd*
+  evicts any job that runs on the OCU's claim for longer than that.  The
+  OCU keeps its claim, and the evicted job may be matched to it again.
+  :jira:`4127`
+
 *** 26.3.0 bugs
 
 *** 26.0.3 bugs
