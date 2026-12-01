@@ -1,0 +1,191 @@
+#!/usr/bin/env python3
+
+import json
+import time
+import urllib
+import requests
+import contextlib
+
+from typing import Optional, Dict, Any
+
+import classad2
+import htcondor2
+
+class RabbitMQHTTPSender:
+
+    def __init__(self,
+        host: str,
+        username: str,
+        password: str,
+        vhost: str,
+        routing_key: str,
+        exchange: str,
+    ):
+        self.host = host
+        self.url = f"https://{self.host}"
+        self.auth = (username, password)
+        self.headers = {"Content-Type": "application/json"}
+
+        self.vhost = urllib.parse.quote(vhost, safe="")
+        self.routing_key = routing_key
+        self.exchange = exchange
+
+        self.api_url = f"{self.url}/api/exchanges/{self.vhost}/{self.exchange}/publish"
+
+
+    @contextlib.contextmanager
+    def session(self, verify: str = None):
+        session = requests.Session()
+        session.verify = verify
+        session.headers = self.headers
+        session.auth = self.auth
+
+        adapter = requests.adapters.HTTPAdapter(
+            pool_connections=1,
+            pool_maxsize=1,
+            pool_block=True,
+        )
+        session.mount("https://", adapter)
+
+        yield session
+
+
+    def send_one_ad(self,
+        ad : classad2.ClassAd,
+        session,
+        properties: Optional[Dict[str, Any]] = None
+    ) -> Optional[Dict[str, Any]]:
+        payload = {
+            "properties": properties or {},
+            "routing_key": self.routing_key,
+            "payload": str(ad),
+            "payload_encoding": "string",
+        }
+
+        try:
+            response = session.post(
+                self.api_url,
+                data=json.dumps(payload),
+                timeout=30,
+            )
+        except requests.exceptions.RequestException as re:
+            htcondor2.log(
+                htcondor2.LogLevel.Always,
+                f"requests.post() failed: {re}"
+            )
+        else:
+            if response.ok:
+                htcondor2.log(
+                    htcondor2.LogLevel.Verbose,
+                    "requests.post() succeeded"
+                )
+                return response.json()
+            else:
+                htcondor2.log(
+                    htcondor2.LogLevel.Always,
+                    f"requests.post() failed: {response}\n{response.json()}"
+                )
+                return None
+
+
+def main():
+    htcondor2.set_subsystem('DASHBOARD_SOURCE')
+    htcondor2.enable_log()
+
+    host = htcondor2.param['DASHBOARD_HTTPS_HOST']
+    username = htcondor2.param['DASHBOARD_HTTPS_USERNAME']
+    password = htcondor2.param['DASHBOARD_HTTPS_PASSWORD']
+    vhost = htcondor2.param['DASHBOARD_HTTPS_VHOST']
+    routing_key = htcondor2.param['DASHBOARD_HTTPS_ROUTING_KEY']
+    exchange = htcondor2.param['DASHBOARD_HTTPS_EXCHANGE']
+
+    sender = RabbitMQHTTPSender(
+        host,
+        username,
+        password,
+        vhost,
+        routing_key,
+        exchange
+    )
+
+    pool = htcondor2.param.get('DASHBOARD_SOURCE_COLLECTOR')
+    i = htcondor2.param['DASHBOARD_SOURCE_INTERVAL']
+    try:
+        interval = int(i)
+    except ValueError:
+        htcondor2.log(
+                htcondor2.LogLevel.Always,
+                f"DASHBOARD_SOURCE_INTERVAL ('{i}') is not an integer"
+        )
+        sys.exit(1)
+
+    try:
+        #
+        # Attempt to connect to the collector.
+        #
+        htcondor2.log(
+            htcondor2.LogLevel.Always,
+            f"Connecting to collector..."
+        )
+        collector = htcondor2.Collector(pool=pool)
+
+        # No update constraint for the first query.
+        htcondor2.log(
+            htcondor2.LogLevel.Always,
+            f"Fetching all ads from the collector..."
+        )
+        last_query = time.time()
+        results = collector.query(
+            ad_type=htcondor2.AdType.Startd,
+        )
+
+        htcondor2.log(
+            htcondor2.LogLevel.Always,
+            f"... fetched {len(results)} ads from the collector."
+        )
+
+        with sender.session(verify="./ca_cert.pem") as session:
+            for ad in results:
+                sender.send_one_ad(ad, session)
+
+        htcondor2.log(
+            htcondor2.LogLevel.Always,
+            f"Sent {len(results)} ads to the broker."
+        )
+
+        while True:
+            htcondor2.log(
+                htcondor2.LogLevel.Always,
+                f"Sleeping for {interval} seconds..."
+            )
+            time.sleep(interval)
+
+            this_query = time.time()
+            results = collector.query(
+                ad_type=htcondor2.AdType.Startd,
+            )
+            last_query = this_query
+
+            htcondor2.log(
+                htcondor2.LogLevel.Always,
+                f"Fetched {len(results)} ads from the collector."
+            )
+
+            for ad in results:
+                sender.send_one_ad(ad, session)
+
+            htcondor2.log(
+                htcondor2.LogLevel.Always,
+                f"Sent {len(results)} ads to the broker."
+            )
+
+    except htcondor2.HTCondorException:
+        htcondor2.log(
+            htcondor2.LogLevel.Always,
+            f"Failed to connect to collector '{pool}'"
+        )
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
