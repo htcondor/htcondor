@@ -671,8 +671,8 @@ class Schedd():
             (not the jobs of its nested sub-DAGs).
         :param use_librarian:  If :py:obj:`False`, do not use the librarian
             index (:macro:`USING_LIBRARIAN`) to answer this query; read the
-            history file(s) instead.  This always finds jobs that completed
-            since the librarian's last update, but may be much slower.
+            history file(s) instead.  This finds jobs that completed
+            after the librarian's last update, but may be much slower.
 
         :return: List of ClassAds.
         :raises HTCondorException:  If a problem occurs querying the
