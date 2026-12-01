@@ -957,6 +957,12 @@ class Scheduler : public Service
 	std::string ocu_submitter_name(const OwnerInfo & owner, const OCU & ocu) const;
 	OCU *getOCU(const JOB_ID_KEY & job_id) { return getOCU(job_id.cluster); }
 
+	// Evict jobs that have run longer than their OCU's OCUTimeLimit, then
+	// re-arm a one-shot timer for the next deadline.  Timer handler.
+	void checkOCUTimeLimits(int timerID = -1);
+	// Run checkOCUTimeLimits() in delay seconds (sooner if already armed sooner).
+	void armOCUTimeLimitTimer(time_t delay);
+
 	// Look up a slot bundle by the job cluster that defines it.
 	// Returns nullptr if that cluster is not a bundle.
 	BundleRequest *getBundle(int cluster);
@@ -1383,6 +1389,8 @@ private:
 		// keepalives based upon ATTR_JOB_LEASE_DURATION...
 	int				leaseAliveInterval;  
 	int				aliveid;	// timer id for checking claim leases
+	int				m_ocu_time_limit_tid{-1};	// one-shot timer for checkOCUTimeLimits()
+	time_t			m_ocu_time_limit_when{0};	// when m_ocu_time_limit_tid fires
 	int				MaxExceptions;	 // Max shadow excep. before we relinquish
 
 		// get connection info for creating sec session to a running job
