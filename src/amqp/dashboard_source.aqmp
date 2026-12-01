@@ -11,7 +11,9 @@ import contextlib
 
 from collections.abc import Iterator
 
+import ssl
 import pika
+
 import classad2
 import htcondor2
 
@@ -25,7 +27,17 @@ def open_mq_channel(
     # or reading and passing a token as the password.
     # See: https://pika.readthedocs.io/en/stable/modules/credentials.html
     credentials = pika.PlainCredentials(username, password)
-    params = pika.ConnectionParameters(host=host, port=port, credentials=credentials)
+
+    # For self-signed certificates, of course.
+    context = ssl.create_default_context(cafile="./ca_cert.pem")
+    ssl_options = pika.SSLOptions(context=context)
+
+    params = pika.ConnectionParameters(
+        host=host,
+        port=port,
+        credentials=credentials,
+        ssl_options=ssl_options,
+    )
     connection = pika.BlockingConnection(params)
 
     try:
