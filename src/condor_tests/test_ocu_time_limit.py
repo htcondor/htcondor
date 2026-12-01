@@ -21,7 +21,9 @@ from ocu_helpers import *
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.DEBUG)
 
-TIME_LIMIT = 15
+# Long enough that, even on a loaded machine, the job gets from shadow
+# start to executing well inside the limit.
+TIME_LIMIT = 30
 
 
 @config(params={DEFAULT_PREEMPTION: DEFAULT_PREEMPTION})
@@ -88,26 +90,32 @@ def long_job(condor, test_dir, path_to_sleep, alice, the_ocu):
 	cluster = alice.submit(sleep_job(path_to_sleep, test_dir, 600,
 		log_name=log.name, extra={"+OCUWanted": "true"}))
 
+	schedd = condor.get_local_schedd()
+	projection = ["JobStatus", "NumShadowStarts", "JobLastStartDate", "MachineAttrOCU0"]
+
 	def restarted():
-		ads = job_ads(condor, cluster)
+		ads = schedd.query(constraint=f"ClusterId == {cluster}", projection=projection)
 		return ads and ads[0].get("NumShadowStarts", 0) >= 2 and ads[0]["JobStatus"] == 2 and ads[0]
 
-	ad = wait_for(restarted, timeout=TIME_LIMIT * 8,
+	ad = wait_for(restarted, timeout=300,
 		what="the long job to be evicted and run again on the OCU")
 	ocus = query_ocus(condor)
+	schedd.act(htcondor.JobAction.Remove, f"ClusterId == {cluster}")
 
-	# Pair each execute event with the eviction that ended it
-	runs = []
-	start = None
-	for event in htcondor.JobEventLog(log.as_posix()).events(stop_after=0):
-		if event.type == htcondor.JobEventType.EXECUTE:
-			start = event.timestamp
-		elif event.type == htcondor.JobEventType.JOB_EVICTED and start is not None:
-			runs.append(event.timestamp - start)
-			start = None
+	evictions = [event.timestamp
+		for event in htcondor.JobEventLog(log.as_posix()).events(stop_after=0)
+		if event.type == htcondor.JobEventType.JOB_EVICTED]
 
-	condor.get_local_schedd().act(htcondor.JobAction.Remove, f"ClusterId == {cluster}")
-	return {"job": ad, "ocus": ocus, "runs": runs}
+	# The limit is measured from when the run's shadow started
+	# (JobCurrentStartDate), not from the execute event, which can be
+	# seconds later on a slow machine.  In this snapshot of the ad, run
+	# number NumShadowStarts is executing, so JobLastStartDate is when the
+	# run before it started, and that run ended with eviction number
+	# NumShadowStarts - 1.
+	prev_run = int(ad["NumShadowStarts"]) - 1
+	return {"job": ad, "ocus": ocus, "evictions": evictions,
+		"prev_start": ad.get("JobLastStartDate"),
+		"prev_eviction": evictions[prev_run - 1] if len(evictions) >= prev_run else None}
 
 
 class TestOCUTimeLimit:
@@ -122,10 +130,12 @@ class TestOCUTimeLimit:
 		assert query_ocus(condor)[the_ocu].get("OCUTimeLimit") == TIME_LIMIT
 
 	def test_job_evicted_after_limit(self, long_job):
-		assert long_job["runs"], "no eviction in the job's log"
+		assert long_job["prev_eviction"], long_job
+		assert long_job["prev_start"], long_job
+		ran = long_job["prev_eviction"] - long_job["prev_start"]
 		# The schedd checks at the deadline; allow a little slop the
 		# other way for event timestamps' one-second resolution.
-		assert long_job["runs"][0] >= TIME_LIMIT - 1, long_job["runs"]
+		assert ran >= TIME_LIMIT - 1, (ran, long_job)
 
 	def test_eviction_counted(self, long_job, the_ocu):
 		assert long_job["ocus"][the_ocu].get("OCUTimeLimitEvictions", 0) >= 1, long_job["ocus"][the_ocu]
