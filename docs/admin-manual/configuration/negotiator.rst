@@ -270,9 +270,7 @@ These macros affect the *condor_negotiator*.
     An expression which constrains which job ClassAds are considered for
     matchmaking by the *condor_negotiator*. This parameter is read by
     the *condor_negotiator* and sent to the *condor_schedd* for
-    evaluation. *condor_schedd* s older than version 8.7.7 will ignore
-    this expression and so will continue to send all jobs to the
-    *condor_negotiator*.
+    evaluation.
 
 :macro-def:`NEGOTIATOR_TRIM_SHUTDOWN_THRESHOLD`
     This setting is not likely to be customized, except perhaps within a
@@ -287,9 +285,6 @@ These macros affect the *condor_negotiator*.
     would likely be a waste of time.
 
 :macro-def:`NEGOTIATOR_SLOT_POOLSIZE_CONSTRAINT`
-    .. faux-definition::
-
-:macro-def:`GROUP_DYNAMIC_MACH_CONSTRAINT`
     This optional expression specifies which machine ClassAds should be
     counted when computing the size of the pool. It applies both for
     group quota allocation and when there are no groups. The default is
@@ -298,11 +293,6 @@ These macros affect the *condor_negotiator*.
     this expression can be used to inform the *condor_negotiator* that
     only normal slots should be counted when computing how big each
     group's share of the pool should be.
-
-    The name :macro:`NEGOTIATOR_SLOT_POOLSIZE_CONSTRAINT` replaces
-    ``GROUP_DYNAMIC_MACH_CONSTRAINT`` as of HTCondor version 7.7.3.
-    Using the older name causes a warning to be logged, although the
-    behavior is unchanged.
 
 :macro-def:`NEGOTIATOR_DEBUG`
     This macro (and other settings related to debug logging in the
@@ -363,12 +353,11 @@ These macros affect the *condor_negotiator*.
     control the number of resource requests fetched from a
     *condor_schedd* per network round-trip. With higher values, the
     latency of negotiation can be significantly reduced when
-    negotiating with a *condor_schedd* running HTCondor version 8.3.0
-    or more recent, especially over a wide-area network. Setting this
-    value too high, however, could cause the *condor_schedd* to
-    unnecessarily block on network I/O. The default value is 200. If
-    :macro:`USE_RESOURCE_REQUEST_COUNTS` is set to ``False``, then this
-    variable will be unconditionally set to a value of 1.
+    negotiating with a *condor_schedd* especially over a wide-area 
+    network. Setting this value too high, however, could cause the 
+    *condor_schedd* to unnecessarily block on network I/O. The default 
+    value is 200. If :macro:`USE_RESOURCE_REQUEST_COUNTS` is set to 
+    ``False``, then this variable will be unconditionally set to a value of 1.
 
 :macro-def:`NEGOTIATOR_MATCH_EXPRS`
     A comma-separated list of macro names that are inserted as ClassAd
@@ -599,8 +588,7 @@ The following configuration macros affect negotiation for group users.
     of the negotiator config as the weight of the slot instead.
 
 :macro-def:`NEGOTIATOR_USE_WEIGHTED_DEMAND`
-    A boolean value that defaults to ``True``. When ``False``, the
-    behavior is the same as for HTCondor versions prior to 7.9.6. If
+    A boolean value that defaults to ``True``. If
     ``True``, when the *condor_schedd* advertises ``IdleJobs`` in the
     submitter ClassAd, which represents the number of idle jobs in the
     queue for that submitter, it will also advertise the total number of
