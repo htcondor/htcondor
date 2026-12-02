@@ -288,6 +288,14 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v6
 
+      - name: Install Kerberos
+        # libkrb5-dev to build HTCondor with Kerberos; the MIT KDC and
+        # kinit for test_krb_daemon_auth, which runs its own private KDC
+        # (it never uses the system KDC or /etc/krb5.conf these install).
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y libkrb5-dev krb5-kdc krb5-admin-server krb5-user
+
       - name: Build Ubuntu
         run: |
           sudo useradd -m condor
@@ -295,7 +303,7 @@ jobs:
           sudo apt-get install uuid-dev libcurl4-openssl-dev lvm2 e2fsprogs cryptsetup openssh-server openssh-client
           sudo pip3 install -r src/condor_tests/requirements.txt
           mkdir __build && chmod 0777 __build
-          cd __build && cmake -GNinja -DWITH_SCITOKENS:bool=false -DWITH_KRB5:bool=false -DWITH_MUNGE:bool=false -DWITH_LIBVIRT:bool=false -DWITH_VOMS:bool=false .. && ninja -j 4 install
+          cd __build && cmake -GNinja -DWITH_SCITOKENS:bool=false -DWITH_MUNGE:bool=false -DWITH_LIBVIRT:bool=false -DWITH_VOMS:bool=false .. && ninja -j 4 install
           chmod a+rwx /home/runner
 
       - name: Test with rootness
@@ -304,7 +312,9 @@ jobs:
         # in src/condor_tests/CMakeLists.txt, rather than hardcoding test
         # names here -- new root-requiring tests only need the label, not a
         # CI edit.
-        run: ( cd __build && HTCONDOR_TEST_USE_SUDO=1 ctest --output-on-failure --output-junit test.xml -j 40 -L root )
+        # HTCONDOR_TEST_REQUIRE_KRB5 makes test_krb_daemon_auth fail, not
+        # skip, if the Kerberos programs installed above are missing.
+        run: ( cd __build && HTCONDOR_TEST_USE_SUDO=1 HTCONDOR_TEST_REQUIRE_KRB5=1 ctest --output-on-failure --output-junit test.xml -j 40 -L root )
 
       - name: Fix permissions for artifact upload
         # Tests run under sudo (HTCONDOR_TEST_USE_SUDO=1) leave root-owned
