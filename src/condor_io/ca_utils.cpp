@@ -524,7 +524,7 @@ bool htcondor::add_known_hosts(const std::string &hostname, bool permitted, cons
 	if (hostname.empty() || method.empty() ||
 		hostname.find_first_of(" \t\r\n") != std::string::npos ||
 		method.find_first_of(" \t\r\n") != std::string::npos ||
-		method_info.find_first_of("\r\n") != std::string::npos)
+		method_info.find_first_of(" \t\r\n") != std::string::npos)
 	{
 		dprintf(D_SECURITY, "Not recording host %s in the known hosts file: "
 			"a field contains whitespace or a line break\n", hostname.c_str());
