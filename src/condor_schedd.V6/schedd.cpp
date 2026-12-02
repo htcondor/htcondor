@@ -35,7 +35,6 @@
 #include "condor_uid.h"
 #include "get_daemon_name.h"
 #include "write_user_log.h"
-#include "access.h"
 #include "internet.h"
 #include "spooled_job_files.h"
 #include "generic_query.h"
@@ -14030,11 +14029,9 @@ Scheduler::Register()
 			(CommandHandlercpp)&Scheduler::receive_startd_alive,
 			"receive_startd_alive", this, READ);
 
-	// Command handler for testing file access.  I set this as WRITE as we
-	// don't want people snooping the permissions on our machine.
-	daemonCore->Register_CommandWithPayload( ATTEMPT_ACCESS, "ATTEMPT_ACCESS",
-								  &attempt_access_handler,
-								  "attempt_access_handler", WRITE );
+	// Command handler for testing file access: ATTEMPT_ACCESS was removed
+	// Not a good use of the schedd's time (was a new connection for each file...<sigh>)
+
 #ifdef WIN32
 	// Command handler for stashing credentials.
 	daemonCore->Register_CommandWithPayload( STORE_CRED, "STORE_CRED",
