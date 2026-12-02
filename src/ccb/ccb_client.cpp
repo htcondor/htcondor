@@ -898,10 +898,12 @@ CCBClient::ReverseConnect_blocking( CondorError *error )
 		// disabled).  As a last resort, fall through to the plain reverse
 		// connection below: we open a direct listen socket and offer it (our CCB
 		// contact stripped), which succeeds if the two endpoints turn out to be
-		// mutually reachable.  This mirrors the non-blocking try_next_ccb path.
+		// mutually reachable.  That is only possible for a contact naming a
+		// directly reachable broker; a nested one is skipped there.  This mirrors
+		// the non-blocking try_next_ccb path.
 		dprintf(D_ALWAYS,
-				"CCBClient: streaming (proxy) connection to %s failed; falling "
-				"back to a direct reverse connection.\n",
+				"CCBClient: streaming (proxy) connection to %s failed; trying a "
+				"direct reverse connection where the contact allows one.\n",
 				m_target_peer_description.c_str());
 	}
 
@@ -912,12 +914,26 @@ CCBClient::ReverseConnect_blocking( CondorError *error )
 	for (const auto& ccb_contact: m_ccb_contacts) {
 		bool success = false;
 		std::string ccb_address, ccbid;
-			// A nested contact names a CCB that is only reachable through another CCB.
+			// A nested contact names a CCB reachable only through another CCB.
+			// A plain reverse connection cannot reach it: peeling the innermost
+			// id leaves "<entry>#<outer-id>" as the broker address, which either
+			// fails to resolve or, if it does, hands the INNER id to the ENTRY
+			// broker and reaches whatever unrelated registrant holds that id
+			// there.  There is no outcome in which it works, so skip it and
+			// report why rather than misroute.  Streaming was already preferred
+			// above; reaching here means it was unavailable, not that a direct
+			// connection might do instead.
 		if( ContactIsNested( ccb_contact.c_str() ) ) {
-			dprintf(D_ALWAYS,
-					"CCBClient: %s is reachable only through a CCB tunnel (%s); "
-					"a direct reverse connection is not possible.\n",
+			std::string errmsg;
+			formatstr(errmsg,
+					"%s is reachable only through a CCB tunnel (%s), which "
+					"requires CCB streaming mode; a direct reverse connection "
+					"is not possible.",
 					m_target_peer_description.c_str(), ccb_contact.c_str());
+			if( error ) {
+				error->push("CCBClient",CEDAR_ERR_CONNECT_FAILED,errmsg.c_str());
+			}
+			dprintf(D_ALWAYS,"CCBClient: %s\n",errmsg.c_str());
 			continue;
 		}
 		if( !SplitCCBContact( ccb_contact.c_str(), ccb_address, ccbid, m_target_peer_description, error ) ) {
@@ -1461,10 +1477,13 @@ CCBClient::try_next_ccb()
 		}
 
 		if( nested ) {
-				// Streaming is off or exhausted and the contact is nested.
+				// Streaming is off or exhausted and the contact is nested, so no
+				// direct reverse connection can reach it; see the matching note
+				// in ReverseConnect_blocking.  Move on to the next broker.
 			dprintf(D_ALWAYS,
-					"CCBClient: %s is reachable only through a CCB tunnel (%s); "
-					"a direct reverse connection is not possible.\n",
+					"CCBClient: %s is reachable only through a CCB tunnel (%s), "
+					"which requires CCB streaming mode; a direct reverse "
+					"connection is not possible.\n",
 					m_target_peer_description.c_str(), ccb_contact.c_str());
 			return try_next_ccb();
 		}

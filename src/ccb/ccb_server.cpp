@@ -136,6 +136,11 @@ CCBServer::CCBIDFromString(CCBID &ccbid,char const *ccbid_str)
 	return true;
 }
 
+	// Upper bound on inbound-tunnel route length (registration-channel recursion),
+	// mirroring the outbound hop cap; bounds a misconfigured or looping nested
+	// contact so a single request cannot fan out through an unbounded chain.
+static const int CCB_MAX_INBOUND_HOPS = 8;
+
 bool
 CCBServer::ParseCCBContact( char const *ccb_contact, std::string &address,
 							std::vector<std::string> &ids )
@@ -161,6 +166,20 @@ CCBServer::ParseCCBContact( char const *ccb_contact, std::string &address,
 		CCBID parsed;
 		if( !CCBIDFromString( parsed, rest.c_str() + hash + 1 ) ) {
 			break;
+		}
+			// Bound the peel at the same depth ValidRoute() allows a route to
+			// reach.  This runs on network input -- HandleRegistration hands a
+			// registrant-supplied CCBID straight to CCBIDFromContactString, and
+			// clients parse contacts taken from other daemons' advertised
+			// addresses -- so an unbounded loop turns a two-byte fragment
+			// ("#1") repeated to the size of the ClassAd into one std::string
+			// per repeat, inside a root-owned collector holding many concurrent
+			// control sockets.  Reject rather than truncate: a chain longer than
+			// the brokers will route is not a contact anyone can reach.
+		if( ids.size() >= (size_t)CCB_MAX_INBOUND_HOPS ) {
+			address.clear();
+			ids.clear();
+			return false;
 		}
 		ids.push_back( rest.substr( hash + 1 ) );
 		rest.erase( hash );
@@ -209,11 +228,6 @@ CCBServer::CCBIDToContactString(char const *my_address,CCBID ccbid,std::string &
 		formatstr_cat( ccb_contact, "%s#%lu", addr.c_str(), ccbid );
 	}
 }
-
-	// Upper bound on inbound-tunnel route length (registration-channel recursion),
-	// mirroring the outbound hop cap; bounds a misconfigured or looping nested
-	// contact so a single request cannot fan out through an unbounded chain.
-static const int CCB_MAX_INBOUND_HOPS = 8;
 
 	// An inbound tunnel route is a whitespace-separated list of bare CCBIDs (the
 	// remaining downstream hops after this one).  Valid if empty, or every token is
