@@ -63,9 +63,6 @@
 #define NOSOUND
 #define NOMINMAX
 
-// Make it official that Windows 2000 is our target
-//#define _WIN32_WINNT 0x0500
-//#define WINVER       0x0500
 
 // disable MSVC code analysis warnings for system headers
 #pragma warning(push)
@@ -310,5 +307,17 @@ END_C_DECLS
 #if !defined( PRIu64 )
 # define PRIu64 "llu"
 #endif
+
+// Make it official that Windows 10 is our minimum target
+//#define _WIN32_WINNT_WIN2K                  0x0500
+//#define _WIN32_WINNT_VISTA                  0x0600
+//#define _WIN32_WINNT_WIN7                   0x0601
+//#define _WIN32_WINNT_WIN8                   0x0602
+//#define _WIN32_WINNT_WIN10                  0x0A00
+#if (WINVER < 0x0A00)
+  __pragma(message("WINVER is defined as: " WINVER))
+  #error "Minimum Windows version must be Windows 10"
+#endif
+
 
 #endif /* CONDOR_SYS_NT_H */
