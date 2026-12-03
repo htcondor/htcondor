@@ -147,6 +147,14 @@ DockerProc::StartJob() {
 		imageID = imageID.substr(9);
 	}
 
+	if (starts_with(imageID, "-")) {
+		std::string message;
+		formatstr(message, "Invalid docker image name '%s'", imageID.c_str());
+		dprintf(D_ALWAYS, "%s\n", message.c_str());
+		starter->jic->holdJob(message.c_str(), CONDOR_HOLD_CODE::InvalidDockerImage, 0);
+		return FALSE;
+	}
+
 	// Normalize an implicit tag to ":latest" so the local-image comparison
 	// below (and downstream pull/tag) matches Docker's own tag semantics.
 	imageName = normalizeDockerImageTag(imageID);
@@ -1128,7 +1136,7 @@ bool DockerProc::PublishUpdateAd( ClassAd * ad ) {
 			// on completion CPUsUsage is total-cpu-time / total-execution-time
 			double job_duration = timersub_double( job_exit_time, job_start_time );
 			if (job_duration > 0) {
-				double cputime = (userCpu + sysCpu) / (1000l * 1000l * 1000l);
+				double cputime = double(userCpu + sysCpu) / (1000.0 * 1000.0 * 1000.0);
 				ad->Assign(ATTR_CPUS_USAGE, cputime / job_duration);
 			} else {
 				ad->AssignExpr(ATTR_CPUS_USAGE, "undefined");

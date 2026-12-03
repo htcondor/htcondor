@@ -1,3 +1,56 @@
+*** 25.15.16 bugs
+
+- Fixed a bug where a large backlog of higher job priority jobs could
+  exhaust the *condor_schedd*'s offer budget for a negotiation cycle and
+  starve a lower priority auto cluster, even when matching slots were idle.
+  :jira:`3855`
+
+- Fixed a bug in :tool:`condor_userprio` where using both ``-allusers`` and ``-name`` 
+  options would result in no output.
+  :jira:`3965`
+  
+- Fixed a bug in the *condor_shadow* that caused a segfault and coredump when
+  the shadow had difficulty communicating with a starter.
+  :jira:`3967`
+
+- Fixed a bug in the :macro:`HOLD_IF_DISK_EXCEEDED` policy that prevented
+  it from ever evicting jobs.
+  :jira:`4090`
+
+*** 25.0.16 bugs
+
+- Fixed a bug where multiple *condor_shadow* processes could rotate the
+  :macro:`JOB_EPOCH_HISTORY` file at the same time, losing job epoch records.
+  :jira:`3977`
+
+- Fixed a bug that could cause the *condor_schedd* to exit when ``$$()``
+  macro expansion in the job ad failed.
+  :jira:`3988`
+
+- Fixed a bug that could cause *condor_userprio* to print bogus values for
+  a user's resoruce usage when they haven't used any resources.
+  :jira:`4018`
+
+- Improve the validation rules when examining an X.509 host certificate
+  during SSL authentication.
+  :jira:`4074`
+
+- HTCondor daemons now close the job event log with the job owner's identity,
+  matching the identity used to open it. Previously, the *condor_schedd* and
+  other daemons closed it as the condor user, which on Lustre caused the close
+  to fail on the metadata server and leak open file handles.
+  :jira:`4058`
+
+- Fixed a bug where :tool:`condor_watch_q` would show a self-checkpointing
+  job as stuck transferring output after a checkpoint was transferred, rather
+  than returning the job to the running state.
+  :jira:`4049`
+
+- Fixed a bug where reading a JSON or XML formatted job event log could crash
+  or read freed memory when an event contained structured submit notes or
+  execute event properties.
+  :jira:`4082`
+
 *** 25.15.15 features
 
 - In some situations, HTCondor no longer needs to transfer the same file to the same EP once for

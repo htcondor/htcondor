@@ -57,6 +57,11 @@ tag=startd
 default=true
 type=bool
 
+[KERNEL_TUNING_LIMIT_DIRTY_BYTES]
+default=false
+type=bool
+description=When true, the kernel tuning script limits /proc/sys/vm/dirty_bytes even on machines without cgroup v1 or a startd
+
 [KERNEL_TUNING_LOG]
 default=$(LOG)/KernelTuning.log
 type=path
@@ -2016,7 +2021,7 @@ tags=startd,startd_main
 
 # ResidentSetSize is required by MemoryUsage.
 [SYSTEM_STARTD_JOB_ATTRS]
-default=ImageSize, ExecutableSize, JobUniverse, NiceUser, CPUsUsage, ResidentSetSize, ProportionalSetSizeKb, MemoryUsage, DiskUsage, StdoutMtime, StderrMtime, ScratchDirFileCount
+default=ImageSize, ExecutableSize, JobUniverse, NiceUser, CPUsUsage, ResidentSetSize, ProportionalSetSizeKb, MemoryUsage, DiskUsage, StdoutMtime, StderrMtime, ScratchDirFileCount, GPUsAverageUsage
 type=string
 customization=devel
 description=Job Attributes that must be copied into the STARTD ad for HTCondor to work correctly
@@ -3229,6 +3234,13 @@ default=$(SPOOL)/epoch_history
 type=string
 tags=tools,shadow
 
+[EPOCH_HISTORY_LOCK]
+default=$(LOCK)/_shadow_epoch_history.lock
+win32_default=$(LOCK)\_shadow_epoch_history.lock
+type=path
+description=Lock file the shadow holds while rotating epoch history files
+tags=shadow
+
 [SCHEDD_DAEMON_HISTORY]
 default=$(SPOOL)/schedd_daemon_history
 type=string
@@ -3327,7 +3339,7 @@ tags=schedd,qmgmt
 description=All users can edit other users jobs
 
 [SYSTEM_SECURE_JOB_ATTRS]
-default=x509userProxySubject x509UserProxyEmail x509UserProxyVOName x509UserProxyFirstFQAN x509UserProxyFQAN TotalSubmitProcs AuthTokenSubject AuthTokenIssuer AuthTokenGroups AuthTokenId AuthTokenScopes AuthTokenProject OsUser
+default=x509userProxySubject x509UserProxyEmail x509UserProxyVOName x509UserProxyFirstFQAN x509UserProxyFQAN TotalSubmitProcs AuthTokenSubject AuthTokenIssuer AuthTokenGroups AuthTokenId AuthTokenScopes AuthTokenProject OsUser IsOCUHolder
 type=string
 customization=devel
 description=System defined list of job attributes that only the Schedd can change
@@ -3347,7 +3359,7 @@ description=Silently ignore attempts to set SECURE_JOB_ATTRS
 Usage=Set this to false if you want submits to fail rather than have attempts to set SECURE_JOB_ATTRS be ignored
 
 [SYSTEM_IMMUTABLE_JOB_ATTRS]
-default=Owner ClusterId JobUniverse ProcId MyType TargetType User OsUser
+default=Owner ClusterId JobUniverse ProcId MyType TargetType User OsUser WantParallelScheduling
 type=string
 customization=devel
 description=System defined list of job attributes that may not change once set
@@ -4546,6 +4558,11 @@ tags=procd
 [SHADOW_WORKLIFE]
 default=3600
 version=7.5.3
+type=int
+tags=shadow
+
+[DEACTIVATE_CLAIM_TIMEOUT]
+default=20
 type=int
 tags=shadow
 
@@ -6946,7 +6963,7 @@ default : @end
   # any retirement time.  VM universe jobs can't go over their
   # disk allocations, so we ignore them.
   #
-  DISK_EXCEEDED = (JobUniverse != 13 && DiskUsage =!= UNDEFINED && DiskUsage > Disk)
+  DISK_EXCEEDED = (JobUniverse != 13 && !(MY.IsDataSlot ?: false) && DiskUsage =!= UNDEFINED && DiskUsage > Disk)
   use POLICY : PREEMPT_IF(DISK_EXCEEDED)
 @end
 
@@ -6959,7 +6976,7 @@ default : @end
   # universe jobs can't go over their disk allocations, so
   # we ignore them.
   #
-  DISK_EXCEEDED = (JobUniverse != 13 && MY.IsDataSlot ?: false && DiskUsage =!= UNDEFINED && DiskUsage > Disk)
+  DISK_EXCEEDED = (JobUniverse != 13 && !(MY.IsDataSlot ?: false) && DiskUsage =!= UNDEFINED && DiskUsage > Disk)
   HOLD_REASON_DISK_EXCEEDED = disk usage exceeded allocated disk
   use POLICY : WANT_HOLD_IF( DISK_EXCEEDED, $(HOLD_SUBCODE_DISK_EXCEEDED:104), $(HOLD_REASON_DISK_EXCEEDED) )
 @end

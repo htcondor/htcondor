@@ -895,18 +895,41 @@ Scheduler::JobCanFlock(classad::ClassAd &job_ad, const char *pool) {
 	return false;
 }
 
+// The submitter that negotiates for an OCU's claim: the one named in the
+// OCU, or else the one the owner's jobs would use (see count_a_job).
+std::string
+Scheduler::ocu_submitter_name(const OwnerInfo & owner, const OCU & ocu) const
+{
+	std::string submitter;
+	if (ocu.ad.LookupString(ATTR_SUBMITTER, submitter) && ! submitter.empty()) {
+		return submitter;
+	}
+	std::string real_owner = owner.Name();
+	auto last_at = real_owner.find_last_of('@');
+	if (last_at != std::string::npos) { real_owner.erase(last_at); }
+	std::string alias;
+	ocu.ad.LookupString(ATTR_ACCOUNTING_GROUP, alias);
+	if ( ! alias.empty() && (alias != real_owner)) {
+		if (user_is_the_new_owner) { alias += std::string("@") + AccountingDomain; }
+		return alias;
+	}
+	return real_owner;
+}
+
 // Brute force search.  Will improve performance later if needed.
 OCU *
-Scheduler::getOCU(int ocu_id) {
-		for (const auto &[_, oi]: OwnersInfo) {
-			for (auto &ocu: oi->ocus) {
-				if (ocu.ocu_id == ocu_id) {
-					return &ocu;
-				}
+Scheduler::getOCU(int ocu_id, OwnerInfo ** owner) {
+	if (owner) { *owner = nullptr; }
+	for (const auto &[_, oi]: OwnersInfo) {
+		for (auto &ocu: oi->ocus) {
+			if (ocu.ocu_id == ocu_id) {
+				if (owner) { *owner = oi; }
+				return &ocu;
 			}
 		}
-		return nullptr;
 	}
+	return nullptr;
+}
 
 bool
 Scheduler::SetupNegotiatorSession(unsigned duration, const std::string &pool, std::string &capability)
@@ -1681,6 +1704,31 @@ Scheduler::count_jobs()
 					jobs_on_borrowed_claims[SubDat->Name()].emplace_back(rec->jid);
 				}
 			}
+		}
+	}
+
+	// An OCU needs its owner's submitter to negotiate for its claim even
+	// when the owner has no jobs in the queue -- for instance, right after
+	// a schedd restart, when the claim is gone and the submitter would
+	// otherwise not exist.  Count each OCU as a hit on its owner and on
+	// its submitter.
+	for (auto & [name, owni] : OwnersInfo) {
+		for (const OCU & ocu : owni->ocus) {
+			std::string submitter = ocu_submitter_name(*owni, ocu);
+			if (submitter.empty()) {
+				// Shouldn't happen, but if it does this OCU will never be
+				// negotiated for, so say so loudly.
+				dprintf(D_ERROR, "OCU %d of owner '%s' has no submitter name; it cannot be negotiated for\n",
+					ocu.ocu_id, owni->Name());
+				continue;
+			}
+			// insert_submitter() finds or creates the record; it never returns null.
+			SubmitterData * SubDat = insert_submitter(submitter.c_str());
+			SubDat->owners.insert(owni->Name());
+			SubDat->num.Hits += 1;
+			SubDat->LastHitTime = current_time;
+			owni->num.Hits += 1;
+			owni->LastHitTime = current_time;
 		}
 	}
 
@@ -3044,12 +3092,15 @@ Scheduler::act_on_ocu_remove(const ClassAd &request) {
 			int ocu_id = 0;
 			ocu.ad.LookupInteger(ATTR_OCU_ID, ocu_id);
 			if (ocu_id == ocu_id_to_remove) {
-				result = oi->removeOCU(request);
-				break;
+				// removeOCU erases from the list we are iterating, so
+				// return its result right away.
+				return oi->removeOCU(request);
 			}
 		}
 	}
-	result.Assign(ATTR_RESULT, 0);
+	result.Assign(ATTR_RESULT, -1);
+	result.Assign(ATTR_OCU_ID, ocu_id_to_remove);
+	result.Assign(ATTR_ERROR_STRING, "No OCU with id " + std::to_string(ocu_id_to_remove));
 	return result;
 }
 
@@ -4132,11 +4183,15 @@ count_a_job(JobQueueBase* ad, const JOB_ID_KEY& /*jid*/, void*)
 	// Update OCU job counters
 	bool OCUWantedJob = false;
 	job->LookupBool("OCUWanted", OCUWantedJob);
-	if (OCUWantedJob) {
+	// Only idle and running jobs want an OCU claim: a held (or removed,
+	// or completed) job can't use one, so it must not cause borrowers to
+	// be evicted from the OCU.
+	const bool ocu_job_running = (status == RUNNING || status == TRANSFERRING_OUTPUT);
+	if (OCUWantedJob && (status == IDLE || ocu_job_running)) {
 		SubData->num.OCUWantedJobs += 1;
 	}
 
-	if (OCUWantedJob && (status == RUNNING || status == TRANSFERRING_OUTPUT)) {
+	if (OCUWantedJob && ocu_job_running) {
 		SubData->num.OCURunningJobs += 1;
 	}
 
@@ -5930,6 +5985,24 @@ Scheduler::WriteAbortToUserLog(const JobQueueJob* job)
 		return true;
 	}
 
+		// A job that got as far as COMPLETED already has its terminate event
+		// in the user log: the schedd only moves a job there once it has
+		// reaped the shadow, and the shadow writes that event before it
+		// exits.  Removing such a job (a leave_in_queue job the user is
+		// cleaning up, or one the schedd has not destroyed yet when a tool
+		// reacting to the terminate event condor_rm's it) is fine, but giving
+		// it a second terminal event is not -- it confuses any user log
+		// consumer that expects one per proc.  Remove it quietly instead.
+	int last_status = 0;
+	if( GetAttributeInt(job->jid.cluster, job->jid.proc,
+	                    ATTR_LAST_JOB_STATUS, &last_status) >= 0 &&
+	    last_status == COMPLETED ) {
+		dprintf( D_FULLDEBUG, "Job %d.%d was removed after it completed; "
+		         "not writing an abort event over its terminate event\n",
+		         job->jid.cluster, job->jid.proc );
+		return true;
+	}
+
 	TemporaryPrivSentry sentry;
 	init_user_ids_from_ad(*job->ownerinfo);
 	WriteUserLog* ULog = this->InitializeUserLog(job);
@@ -7637,8 +7710,27 @@ Scheduler::actOnJobs(int, Stream* s)
 		switch( action ) {
 		case JA_REMOVE_JOBS:
 		case JA_TRANSFER_AND_REMOVE_JOBS:
-				// Don't remove removed jobs
-			snprintf( buf, 256, "(ProcId is undefined || (%s!=%d)) && (", ATTR_JOB_STATUS, REMOVED );
+				// Don't remove removed jobs.  Also don't remove a job whose
+				// shadow is in the middle of terminating it: the shadow
+				// updates the queue (setting TerminationPending) and then
+				// writes the terminate event to the user log, so a tool that
+				// reacts to that event -- DAGMan condor_rm's its node jobs as
+				// it exits -- can otherwise remove a job that is already done
+				// and give it a second terminal event.  Nothing parks a job in
+				// these states, so it always leaves the queue on its own
+				// shortly and this cannot strand one.  Note that COMPLETED is
+				// deliberately NOT included: leave_in_queue parks jobs there
+				// indefinitely, still carrying TerminationPending (nothing
+				// ever clears it), and those must stay removable.  A rm that
+				// lands once the job is COMPLETED is handled in
+				// WriteAbortToUserLog() instead, by leaving out the duplicate
+				// event rather than refusing the remove.
+			snprintf( buf, sizeof(buf),
+			          "(ProcId is undefined || (%s!=%d && !(%s=?=true && (%s==%d || %s==%d)))) && (",
+			          ATTR_JOB_STATUS, REMOVED,
+			          ATTR_TERMINATION_PENDING,
+			          ATTR_JOB_STATUS, RUNNING,
+			          ATTR_JOB_STATUS, TRANSFERRING_OUTPUT );
 			break;
 		case JA_REMOVE_X_JOBS:
 				// only allow forced removal of previously "removed" jobs
@@ -7868,6 +7960,18 @@ Scheduler::actOnJobs(int, Stream* s)
 				results.record( tmp_id, AR_ALREADY_DONE );
 				jobs[i].cluster = -1;
 				continue;
+			}
+				// Same guard as the constraint clause above, for jobs
+				// named by id (condor_rm 123.0), which never see that
+				// clause: don't remove a job the shadow is terminating.
+			if( status == RUNNING || status == TRANSFERRING_OUTPUT ) {
+				bool termination_pending = false;
+				job_ad->LookupBool(ATTR_TERMINATION_PENDING, termination_pending);
+				if( termination_pending ) {
+					results.record( tmp_id, AR_BAD_STATUS );
+					jobs[i].cluster = -1;
+					continue;
+				}
 			}
 			break;
 		case JA_REMOVE_X_JOBS:
@@ -9660,13 +9764,7 @@ Scheduler::release_claim(int, Stream *sock)
 		mrec = it->second;
 		mrec->needs_release_claim = false;
 
-		// If this is an OCU request, need to unlink it from the OCU
-		if (mrec->is_ocu) {
-			OCU *ocu = getOCU(mrec->ocu_originator.cluster);
-			if (ocu) {
-				ocu->mrec = nullptr;
-			} 
-		}
+		// DelMrec unlinks an OCU's claim from its OCU.
 		DelMrec( mrec );
 	}
 	free(claim_id);
@@ -9714,9 +9812,17 @@ Scheduler::contactStartd( ContactStartdArgs* args )
 		// not really a job ad, but close enough for claiming purposes
 
 		// We delete this later, so dup it up here.
-		OCU *ocu = scheduler.getOCU(mrec->jid);
+		OwnerInfo *ocu_owner = nullptr;
+		OCU *ocu = scheduler.getOCU(mrec->jid.cluster, &ocu_owner);
 		if (ocu) {
 			jobAd = new ClassAd(ocu->ad);
+			// The startd takes the claim's user from the request.  Without
+			// it, the claimed slot has no RemoteUser, and the negotiator
+			// treats it as unclaimed: any job can match it, and the startd
+			// will hand the slot over, preempting the OCU's claim.
+			if (ocu_owner && ! jobAd->LookupExpr(ATTR_USER)) {
+				jobAd->Assign(ATTR_USER, ocu_owner->Name());
+			}
 		}
 	}
 
@@ -9809,6 +9915,7 @@ Scheduler::contactStartd( ContactStartdArgs* args )
 			// this match away now (seems like we could do something better?) - 
 			// while it is not ideal to throw away the match in this instance,
 			// it is consistent with what we current do during negotiation.
+			delete jobAd;
 			DelMrec ( mrec );
 			return;
 		}
@@ -9910,7 +10017,17 @@ Scheduler::claimedStartd( DCMsgCallback *cb ) {
 		// Re-enable the job for matching in the PrioRec array
 		// TODO: remove the PrioRec matched field and use the one in the JobQueueJob instead
 		auto * rec = findInPrioRec(match->jid);
-		if (rec) rec->matched = false;
+		if (rec) {
+			rec->matched = false;
+		} else if (JobQueueBase::IsJobId(match->jid)) {
+			// The PrioRec array was rebuilt while this claim request was
+			// in flight, and the rebuild left the job out because it had
+			// a match record.  Nothing else will put it back until some
+			// unrelated job change dirties the array (or the periodic
+			// twenty-minute rebuild), so the job would sit idle and
+			// unmatched.  Force a rebuild instead.
+			DirtyPrioRecArray();
+		}
 		scheduler.DelMrec(match);
 		return;
 	}
@@ -10102,7 +10219,8 @@ Scheduler::claimedStartd( DCMsgCallback *cb ) {
 		// now that we have queued up handling of the leftovers,
 		// try and start a job on each of the new slots
 		for (match_rec* slot : slots) {
-			OCU *ocu = scheduler.getOCU(slot->jid);
+			OwnerInfo *ocu_owner = nullptr;
+			OCU *ocu = scheduler.getOCU(slot->jid.cluster, &ocu_owner);
 			if (ocu != nullptr) {
 				// If the "job" is the one which is responsible for holding the OCU 
 				// claim, don't start the job, but set cluster/proc to -1 to indicate
@@ -10114,7 +10232,26 @@ Scheduler::claimedStartd( DCMsgCallback *cb ) {
 
 				// ATTR_OCU should already be true on newer startds, but May
 				// not be for older ones.  Force to true just to be sure.
-				slot->my_match_ad->Assign(ATTR_OCU, true);
+				slot->m_added_attrs.Assign(ATTR_OCU, true);
+
+				// Record whose claim this is, so FindRunnableJob can tell the
+				// OCU's owner from a borrower.  An idle claim has no
+				// RemoteOwner -- and RemoteOwner means "who is running here
+				// now" to the rest of the schedd, so we must not write it.
+				// Take the names from the user and project records so the
+				// spelling is the one FindRunnableJob compares against.
+				slot->m_added_attrs.Assign(ATTR_OCU_ID, ocu->ocu_id);
+				if (ocu_owner) {
+					slot->m_added_attrs.Assign(ATTR_OCU_OWNER, ocu_owner->Name());
+				}
+				std::string ocu_project;
+				if (ocu->ad.LookupString(ATTR_PROJECT_NAME, ocu_project) && ! ocu_project.empty()) {
+					const JobQueueProjectRec * pjrec = scheduler.find_projectinfo(ocu_project.c_str());
+					slot->m_added_attrs.Assign(ATTR_OCU_PROJECT, pjrec ? pjrec->Name() : ocu_project.c_str());
+				}
+				// m_added_attrs is reapplied whenever the match ad is refreshed
+				// from a new slot ad, so these survive that.
+				slot->my_match_ad->Update(slot->m_added_attrs);
 
 				// If we already have a match for this OCU, then delete this match
 				if (ocu->mrec) {
@@ -14673,7 +14810,9 @@ Scheduler::child_exit(int pid, int status)
 					ocu->ad.LookupInteger(ATTR_OCU_CLAIMED_TIME, ocu_claimed_time);
 					ocu_claimed_time += now - srec->match->entered_current_status;
 					ocu->ad.Assign(ATTR_OCU_CLAIMED_TIME, ocu_claimed_time);
-					ocu->state = 'I';
+					if (ocu->mrec == srec->match) {
+						ocu->state = 'I';
+					}
 				}
 			}
 		}
@@ -17507,6 +17646,11 @@ Scheduler::schedd_exit()
 		CronJobMgr = NULL;
 	}
 
+		// Give back claims we are not using.  The next incarnation of
+		// the schedd doesn't know about them, so otherwise they are
+		// stranded on the startd until their lease expires.
+	release_idle_claims_for_exit();
+
 		// write a clean job queue on graceful shutdown so we can
 		// quickly recover on restart
 	CleanJobQueue();
@@ -17526,6 +17670,48 @@ Scheduler::schedd_exit()
 
 	dprintf( D_ALWAYS, "All shadows are gone, exiting.\n" );
 	DC_Exit(0);
+}
+
+
+// On graceful exit, release every claim that has no shadow: idle claims,
+// such as an OCU's claim or a claim kept while idle.  By the time we get
+// here all shadows are gone.  A claim whose job we expect to reconnect to
+// after the restart was already forgotten (without being released) when
+// its shadow record was deleted, so it is not in the matches table.
+// Send the release synchronously, since we are about to exit, but give up
+// after a fixed time so an unresponsive startd can't hold up the exit.
+void
+Scheduler::release_idle_claims_for_exit()
+{
+	const time_t deadline = time(nullptr) + param_integer("SCHEDD_EXIT_RELEASE_CLAIMS_TIMEOUT", 20, 0);
+	int released = 0;
+	int skipped = 0;
+	for (const auto & [id, mrec] : matches) {
+		if (mrec->shadowRec || mrec->is_dedicated || !mrec->needs_release_claim) {
+			continue;
+		}
+		if (time(nullptr) >= deadline) {
+			skipped++;
+			continue;
+		}
+		classy_counted_ptr<DCStartd> startd = new DCStartd(mrec->description(), nullptr, mrec->peer, mrec->claimId());
+		classy_counted_ptr<DCClaimIdMsg> msg = new DCClaimIdMsg(RELEASE_CLAIM, mrec->claimId());
+		msg->setSuccessDebugLevel(D_ALWAYS);
+		msg->setTimeout(2);
+		msg->setStreamType(Stream::reli_sock);
+		if (mrec->use_sec_session) {
+			std::string sessbuf;
+			msg->setSecSessionId(mrec->secSessionId(sessbuf));
+		}
+		dprintf(D_ALWAYS, "Releasing idle claim %s%s before exiting\n",
+			mrec->description(), mrec->is_ocu ? " (OCU)" : "");
+		startd->sendBlockingMsg(msg.get());
+		mrec->needs_release_claim = false;
+		released++;
+	}
+	if (released || skipped) {
+		dprintf(D_ALWAYS, "Released %d idle claims before exiting; ran out of time for %d more\n", released, skipped);
+	}
 }
 
 
@@ -17922,19 +18108,28 @@ Scheduler::unlinkMrec(match_rec* match)
 
 	PROC_ID jobId{match->jid};
 
-	// If this match was an ocu holder, make sure to update the
-	// correct job.
-	if (match->is_ocu && jobId.cluster == -1 && jobId.proc == -1) {
-		jobId = match->ocu_originator;
-		OCU *ocu = scheduler.getOCU(jobId.cluster);
-		if (ocu) {
-			time_t ocu_claimed_time = 0;
-			ocu->ad.LookupInteger(ATTR_OCU_CLAIMED_TIME, ocu_claimed_time);
-			ocu_claimed_time += time(0) - match->entered_current_status;
-			ocu->ad.Assign(ATTR_OCU_CLAIMED_TIME, ocu_claimed_time);
+	// If this match holds a claim for an OCU, unlink it from the OCU,
+	// whether the claim is idle or running a job, so the OCU never points
+	// at a deleted match and will negotiate for a new claim.  Only touch
+	// the OCU if this is its current match: a second (duplicate) claim for
+	// the same OCU must not mark the OCU unclaimed.
+	if (match->is_ocu) {
+		OCU *ocu = scheduler.getOCU(match->ocu_originator.cluster);
+		if (ocu && ocu->mrec == match) {
+			if (match->status == M_CLAIMED) {
+				time_t ocu_claimed_time = 0;
+				ocu->ad.LookupInteger(ATTR_OCU_CLAIMED_TIME, ocu_claimed_time);
+				ocu_claimed_time += time(nullptr) - match->entered_current_status;
+				ocu->ad.Assign(ATTR_OCU_CLAIMED_TIME, ocu_claimed_time);
+			}
+			dprintf(D_ALWAYS, "OCU %d lost its claim %s\n", ocu->ocu_id, match->description());
+			ocu->mrec = nullptr;
 			ocu->state = 'U';
+			dirtyJobQueue();
 		}
-		dirtyJobQueue();
+		if (jobId.cluster == -1 && jobId.proc == -1) {
+			jobId = match->ocu_originator;
+		}
 	}
 
 	matches.erase(match->claimId());
@@ -22090,6 +22285,13 @@ Scheduler::post_transform_adjustments(
 	bool /* is_late_mat */,
 	bool /* project_is_cluster_attr */
 ) {
+	// adjustments is cluster only, but we will adjust the proc0 ad
+	// because this called along with the transforms which do not
+	// transform the cluster ad except for factory jobs.
+	// SetAttribute will make sure that attributes written to proc0
+	// that are cluster-only will end up in the cluster ad.
+	if (jid.proc > 0) return 0;
+
 	// Combine ATTR_COMMON_INPUT_FILES (if any) with
 	// ATTR_COMMON_INPUT_CATALOGS (if any) to produce ATTR_REQUESTED_CATALOGS,
 	// a ClassAd list of catalog (simple) name strings.
@@ -22122,14 +22324,26 @@ Scheduler::post_transform_adjustments(
 	}
 
 	if( requested_catalogs.size() > 0 ) {
+
 		auto rc = std::make_unique<classad::ExprList>();
 		auto rcid = std::make_unique<classad::ExprList>();
+
+		// computeCatalogID uses GlobalJobId to get the schedd name
+		// but the cluster ad doesn't have a GlobalJobId, so we will fake
+		// enough of a GlobalJobId to satisfy computeCatalogId for it.
+		// TODO: store in the cluster ad an attribute that computeCatalogId
+		// can use instead of the GLOBAL_JOB_AD for the schedd identifier.
+		// then we can remove this code.
+		bool has_global_job_id = ad->Lookup(ATTR_GLOBAL_JOB_ID);
+		if ( ! has_global_job_id) {
+			std::string global_id = std::string(Name) + "#";
+			ad->Assign(ATTR_GLOBAL_JOB_ID, global_id);
+		}
 
 		std::string empty;
 		for( const auto & catalog : requested_catalogs ) {
 			classad::ExprTree * l = classad::Literal::MakeString( catalog );
 			rc->push_back( l );
-
 
 			auto catalogID = computeCatalogID( * ad, catalog );
 			if( ! catalogID ) {
@@ -22144,6 +22358,9 @@ Scheduler::post_transform_adjustments(
 			rcid->push_back( m );
 		}
 
+		// remove the fake GlobalJobId we put into the cluster ad
+		if ( ! has_global_job_id) { ad->Delete(ATTR_GLOBAL_JOB_ID); }
+
 		// This should be reimplemented to do what the job transforms do
 		// (turn on dirty tracking and call set_dirty_attributes()), only
 		// with set_dirty_attributes() refactored so that it can be used
@@ -22152,9 +22369,8 @@ Scheduler::post_transform_adjustments(
 		// SetAttributeExpr() unparses the expression and does not take
 		// ownership, so rc is freed when it goes out of scope.
 		int rv = SetAttributeExpr(
-			jid.cluster, jid.proc, ATTR_REQUESTED_CATALOGS, rc.get(),
-			SetAttribute_SubmitTransform
-		);
+			jid, ATTR_REQUESTED_CATALOGS, rc.get(),
+			SetAttribute_SubmitTransform);
 		if( rv != 0 ) {
 			if( errorStack ) {
 				errorStack->pushf( "CXFER", 2, "Failed to set job attribute "
@@ -22165,9 +22381,8 @@ Scheduler::post_transform_adjustments(
 		}
 
 		rv = SetAttributeExpr(
-			jid.cluster, jid.proc, ATTR_REQUESTED_CATALOG_IDS, rcid.get(),
-			SetAttribute_SubmitTransform
-		);
+			jid, ATTR_REQUESTED_CATALOG_IDS, rcid.get(),
+			SetAttribute_SubmitTransform);
 		if( rv != 0 ) {
 			if( errorStack ) {
 				errorStack->pushf( "CXFER", 3, "Failed to set job attribute "
@@ -22175,6 +22390,16 @@ Scheduler::post_transform_adjustments(
 					"common file transfer: %d.", rv );
 			}
 			return -1;
+		}
+
+		// when we add/update an ad here, SetAttribute will change the transaction
+		// but not the temporary cluster ad we use for transforms, so we need to insert
+		// attributes into that ad explicitly for the benefit of the next ad that gets
+		// transformed.
+		ClassAd * clusterAd = ad->GetChainedParentAd();
+		if (clusterAd) {
+			clusterAd->Insert(ATTR_REQUESTED_CATALOGS, rc.release());
+			clusterAd->Insert(ATTR_REQUESTED_CATALOG_IDS, rcid.release());
 		}
 	}
 

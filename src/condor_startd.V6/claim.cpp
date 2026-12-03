@@ -205,7 +205,8 @@ Claim::~Claim()
 	this->cancelLeaseTimer();
 	if ( c_alive_inprogress_sock ) {
 		daemonCore->Cancel_Socket(c_alive_inprogress_sock);
-		c_alive_inprogress_sock = NULL;
+		delete c_alive_inprogress_sock;
+		c_alive_inprogress_sock = nullptr;
 	}
 
 	// if we were associated with a starter, then we need to check to see if that starter was reaped
@@ -424,6 +425,10 @@ Claim::publish( ClassAd* cad )
 
 	if (c_ocu) {
 		cad->Assign(ATTR_OCU, true);
+			// An OCU claim belongs to the schedd holding it, which
+			// schedules its own jobs onto it.  Tell the negotiator not to
+			// match (and hence not to try to preempt) this slot.
+		cad->Assign(ATTR_WANT_MATCHING, false);
 		if (!c_ocu_name.empty()) {
 			cad->Assign(ATTR_OCU_NAME, c_ocu_name);
 		}

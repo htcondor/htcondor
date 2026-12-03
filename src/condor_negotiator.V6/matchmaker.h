@@ -83,7 +83,7 @@ class Matchmaker : public Service
 		void negotiationTime( int timerID = -1 );
 
 			// the order of values in this enumeration is important!
-		enum PreemptState {PRIO_PREEMPTION,RANK_PREEMPTION,NO_PREEMPTION};
+		enum PreemptState {PREEMPTION_UNSET = -1,PRIO_PREEMPTION,RANK_PREEMPTION,NO_PREEMPTION};
 
 		/// Invalidate our negotiator ad at the collector(s).
 		void invalidateNegotiatorAd( void );
@@ -305,7 +305,7 @@ class Matchmaker : public Service
 		// Note: these are called by trimStartdAds as required
 		int trimStartdAds_PreemptionLogic(std::vector<ClassAd *> &startdAds) const;
 		int trimStartdAds_ShutdownLogic(std::vector<ClassAd *> &startdAds);
-		int trimStartdAds_ClaimedPslotLogic(std::vector<ClassAd *> &startdAds);
+		int trimStartdAds_UnmatchableClaimedLogic(std::vector<ClassAd *> &startdAds);
 
 		bool SubmitterLimitPermits(ClassAd* request, ClassAd* candidate, double used, double allowed, double pieLeft);
 		double sumSlotWeights(std::vector<ClassAd *> &startdAds,double *minSlotWeight, ExprTree* constraint);
@@ -411,7 +411,7 @@ class Matchmaker : public Service
 				PreJobRankValue = -(FLT_MAX);
 				PostJobRankValue = -(FLT_MAX);
 				PreemptRankValue = -(FLT_MAX);
-				PreemptStateValue = (Matchmaker::PreemptState)-1;
+				PreemptStateValue = Matchmaker::PREEMPTION_UNSET;
 				ad = NULL;
 			}			  
 			double			RankValue;
