@@ -1,26 +1,8 @@
-condor (26.1.1-1) stable; urgency=medium
+condor (24.0.25-1) stable; urgency=medium
 
   * HTCONDOR-4110
 
- -- Tim Theisen <tim@cs.wisc.edu>  Thu, 26 Nov 2026 13:20:00 -0600
-
-condor (26.0.2-1) stable; urgency=medium
-
-  * HTCONDOR-4110
-
- -- Tim Theisen <tim@cs.wisc.edu>  Thu, 26 Nov 2026 19:00:00 -0600
-
-condor (25.15.16-1) stable; urgency=medium
-
-  * HTCONDOR-4110
-
- -- Tim Theisen <tim@cs.wisc.edu>  Thu, 26 Nov 2026 13:25:00 -0600
-
-condor (25.0.16-1) stable; urgency=medium
-
-  * HTCONDOR-4110
-
- -- Tim Theisen <tim@cs.wisc.edu>  Thu, 26 Nov 2026 18:55:00 -0600
+ -- Tim Theisen <tim@cs.wisc.edu>  Fri, 27 Nov 2026 10:41:00 -0600
 
 condor (24.12.25-1) stable; urgency=medium
 
@@ -28,11 +10,29 @@ condor (24.12.25-1) stable; urgency=medium
 
  -- Tim Theisen <tim@cs.wisc.edu>  Fri, 27 Nov 2026 10:32:00 -0600
 
-condor (24.0.25-1) stable; urgency=medium
+condor (26.0.2-1) stable; urgency=medium
 
   * HTCONDOR-4110
 
- -- Tim Theisen <tim@cs.wisc.edu>  Fri, 27 Nov 2026 10:41:00 -0600
+ -- Tim Theisen <tim@cs.wisc.edu>  Thu, 26 Nov 2026 19:00:00 -0600
+
+condor (25.0.16-1) stable; urgency=medium
+
+  * HTCONDOR-4110
+
+ -- Tim Theisen <tim@cs.wisc.edu>  Thu, 26 Nov 2026 18:55:00 -0600
+
+condor (25.15.16-1) stable; urgency=medium
+
+  * HTCONDOR-4110
+
+ -- Tim Theisen <tim@cs.wisc.edu>  Thu, 26 Nov 2026 13:25:00 -0600
+
+condor (26.1.1-1) stable; urgency=medium
+
+  * HTCONDOR-4110
+
+ -- Tim Theisen <tim@cs.wisc.edu>  Thu, 26 Nov 2026 13:20:00 -0600
 
 condor (26.1.0-1) stable; urgency=medium
 
