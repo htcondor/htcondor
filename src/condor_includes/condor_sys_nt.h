@@ -309,6 +309,7 @@ END_C_DECLS
 #endif
 
 // Make it official that Windows 10 is our minimum target
+// Win10 is necessary to remove the 260 char MAX_PATH limitation
 //#define _WIN32_WINNT_WIN2K                  0x0500
 //#define _WIN32_WINNT_VISTA                  0x0600
 //#define _WIN32_WINNT_WIN7                   0x0601
