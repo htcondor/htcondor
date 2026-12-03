@@ -3229,6 +3229,13 @@ default=$(SPOOL)/epoch_history
 type=string
 tags=tools,shadow
 
+[EPOCH_HISTORY_LOCK]
+default=$(LOCK)/_shadow_epoch_history.lock
+win32_default=$(LOCK)\_shadow_epoch_history.lock
+type=path
+description=Lock file the shadow holds while rotating epoch history files
+tags=shadow
+
 [SCHEDD_DAEMON_HISTORY]
 default=$(SPOOL)/schedd_daemon_history
 type=string
@@ -4546,6 +4553,11 @@ tags=procd
 [SHADOW_WORKLIFE]
 default=3600
 version=7.5.3
+type=int
+tags=shadow
+
+[DEACTIVATE_CLAIM_TIMEOUT]
+default=20
 type=int
 tags=shadow
 
@@ -6946,7 +6958,7 @@ default : @end
   # any retirement time.  VM universe jobs can't go over their
   # disk allocations, so we ignore them.
   #
-  DISK_EXCEEDED = (JobUniverse != 13 && DiskUsage =!= UNDEFINED && DiskUsage > Disk)
+  DISK_EXCEEDED = (JobUniverse != 13 && !(MY.IsDataSlot ?: false) && DiskUsage =!= UNDEFINED && DiskUsage > Disk)
   use POLICY : PREEMPT_IF(DISK_EXCEEDED)
 @end
 
@@ -6959,7 +6971,7 @@ default : @end
   # universe jobs can't go over their disk allocations, so
   # we ignore them.
   #
-  DISK_EXCEEDED = (JobUniverse != 13 && MY.IsDataSlot ?: false && DiskUsage =!= UNDEFINED && DiskUsage > Disk)
+  DISK_EXCEEDED = (JobUniverse != 13 && !(MY.IsDataSlot ?: false) && DiskUsage =!= UNDEFINED && DiskUsage > Disk)
   HOLD_REASON_DISK_EXCEEDED = disk usage exceeded allocated disk
   use POLICY : WANT_HOLD_IF( DISK_EXCEEDED, $(HOLD_SUBCODE_DISK_EXCEEDED:104), $(HOLD_REASON_DISK_EXCEEDED) )
 @end
