@@ -984,8 +984,6 @@ sub createSubmitFilesNew
 
 	my $job_prio = time;
 	if (defined($importance)) { $job_prio = $job_prio + ($importance * 3600); }
-	# Lower priority of emulated Power PC jobs
-	print CMDFILE "++jobprio = $job_prio - (regexp(\"ppc64le\", (nmi_target_platform ?: \"x86_64\")) ? 86400 : 0)\n";
 
 	# Glorious hack.
 	# It is best if the 'build' and 'test' jobs request the same amount of memory
@@ -995,6 +993,8 @@ sub createSubmitFilesNew
 		# 12GiB (expect 8 cores, 1+ GiB per core)
 		print CMDFILE "request_memory = 12G\n";
 		print CMDFILE "request_disk = 8G\n";
+		# Raise priority of emulated Power PC jobs for faster start
+		print CMDFILE "++jobprio = $job_prio + (regexp(\"ppc64le\", (nmi_target_platform ?: \"x86_64\")) ? 86400 : 0)\n";
 
 		# Select Docker NAT network for more reliable HTCondor startup
 		print CMDFILE "+docker_network_type = nat\n";
@@ -1006,6 +1006,8 @@ sub createSubmitFilesNew
 		# print CMDFILE "nmi-build:ppc64le_AlmaLinux8_request_memory = 12G\n";
 		# print CMDFILE "nmi-build:ppc64le_Ubuntu20_request_memory = 12G\n";
 		print CMDFILE "request_disk = 8G\n";
+		# Lower priority of test jobs for delayed start
+		print CMDFILE "++jobprio = $job_prio + 86400\n";
 
 		# Select Docker NAT network to avoid port exhaustion when running lots of test runs
 		print CMDFILE "+docker_network_type = nat\n";
