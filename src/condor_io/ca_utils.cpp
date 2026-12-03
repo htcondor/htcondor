@@ -518,6 +518,19 @@ bool htcondor::get_known_hosts_first_match(const std::string &hostname, bool &pe
 
 bool htcondor::add_known_hosts(const std::string &hostname, bool permitted, const std::string &method, const std::string &method_info)
 {
+	// Each entry is one line of space-separated fields.  The hostname comes
+	// from the alias in an address (which is URL-decoded), and for methods
+	// other than SSL the method info is the peer's authenticated name.
+	if (hostname.empty() || method.empty() ||
+		hostname.find_first_of(" \t\r\n") != std::string::npos ||
+		method.find_first_of(" \t\r\n") != std::string::npos ||
+		method_info.find_first_of(" \t\r\n") != std::string::npos)
+	{
+		dprintf(D_SECURITY, "Not recording host %s in the known hosts file: "
+			"a field contains whitespace or a line break\n", hostname.c_str());
+		return false;
+	}
+
 	if (check_known_hosts_any_match(hostname, permitted, method, method_info)) {
 		return true;
 	}
