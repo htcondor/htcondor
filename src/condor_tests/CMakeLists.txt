@@ -410,6 +410,7 @@ if(LINUX)
 			condor_pl_test(test_ocu_claim_holds_slot "Verify an idle OCU claim keeps its slot" "quick;ctest" CTEST DEPENDS "src/condor_tests/ornithology;src/condor_tests/conftest.py")
 			condor_pl_test(test_ocu_lifecycle "Verify OCU create/remove/restart lifecycle" "quick;ctest" CTEST DEPENDS "src/condor_tests/ornithology;src/condor_tests/conftest.py;src/condor_tests/ocu_helpers.py")
 			condor_pl_test(test_ocu_claim_loss "Verify an OCU recovers when its claim is killed under a running job" "quick;ctest" CTEST DEPENDS "src/condor_tests/ornithology;src/condor_tests/conftest.py;src/condor_tests/ocu_helpers.py")
+			condor_pl_test(test_ocu_time_limit "Verify jobs on an OCU are evicted after its OCUTimeLimit" "quick;ctest" CTEST DEPENDS "src/condor_tests/ornithology;src/condor_tests/conftest.py;src/condor_tests/ocu_helpers.py")
 			condor_pl_test(test_condor_rm_transfer "Test condor_rm -transfer option" "quick;ctest" CTEST DEPENDS "src/condor_tests/ornithology;src/condor_tests/conftest.py")
 			condor_pl_test(test_condor_rm_held "Test condor_rm -held option" "quick;ctest" CTEST DEPENDS "src/condor_tests/ornithology;src/condor_tests/conftest.py")
 			# LVM startd disk enforcement regression tests: Linux-only, and require root
