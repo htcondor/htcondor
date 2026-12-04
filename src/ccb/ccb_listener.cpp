@@ -127,19 +127,8 @@ CCBListener::SendMsgToCCB(ClassAd &msg,bool blocking)
 			return false;
 		}
 
-		// Specifying USE_TMP_SEC_SESSION to force a fresh security
-		// session.  Otherwise we can end up in a catch-22 where we
-		// are trying to reconnect to the CCB server and we try to use
-		// a cached security session which is no longer valid, but our
-		// CCB server cannot send us the invalidation message because
-		// we are trying to reconnect to it.  Expring this session
-		// right away is also a good idea, because if we are just
-		// starting up, the return address associated with it will not
-		// have any CCB information attached, which again means that
-		// the CCB server has no way to invalidate it.
-
 		if( blocking ) {
-			m_sock = ccb.startCommand( cmd, Stream::reli_sock, CCB_TIMEOUT, NULL, NULL, false, USE_TMP_SEC_SESSION );
+			m_sock = ccb.startCommand(cmd, Stream::reli_sock, CCB_TIMEOUT);
 			if( m_sock ) {
 				Connected();
 			}
@@ -167,8 +156,8 @@ CCBListener::SendMsgToCCB(ClassAd &msg,bool blocking)
 				[self](bool success, Sock *sock, CondorError * /*errstack*/,
 						const std::string & /*trust_domain*/, bool /*should_try_token_auth*/) {
 					self->handleCCBConnect(success, sock);
-				},
-				nullptr, false, USE_TMP_SEC_SESSION );
+				}
+			);
 			return false;
 		}
 	}
