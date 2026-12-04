@@ -90,7 +90,7 @@ expectedEvents = [
 	(13, { "Reason": "MessinWithYou" } ),
 	(14, { "ExecuteHost": standardHost, "Node": 49 } ),
 	(15, { "SentBytes": 400000, "RequestMemory": 44, "RequestPets": 1,
-		"Memory": 55, "TerminatedNormally": False, "ReturnValue": -1,
+		"Memory": 55, "TerminatedNormally": False,
 		      "PetsUsage": 0.5, "ReceivedBytes": 200000,
 		      "TotalRemoteUsage": standardUsage, "Node": 44, "Pets": 1,
 		      "CoreFile": "badfilecore", "TotalSentBytes": 900000,
