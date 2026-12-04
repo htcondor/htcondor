@@ -152,6 +152,8 @@
 - Fixed a bug that incorrectly calculated :ad-attr:`TransferOutQueued`
   :jira:`3987`
 
+*** 26.1.2 bugs
+
 *** 26.1.0 features
 
 - Added :tool:`htcondor cluster`, which caches a cluster's job data

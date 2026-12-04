@@ -1361,19 +1361,22 @@ fi
 # configuration
 
 %changelog
-* Thu Nov 26 2026 Tim Theisen <tim@cs.wisc.edu> - 26.0.2-1
-- HTCONDOR-4110
-
 * Fri Nov 27 2026 Tim Theisen <tim@cs.wisc.edu> - 24.0.25-1
 - HTCONDOR-4110
 
 * Fri Nov 27 2026 Tim Theisen <tim@cs.wisc.edu> - 24.12.25-1
 - HTCONDOR-4110
 
+* Thu Nov 26 2026 Tim Theisen <tim@cs.wisc.edu> - 26.0.2-1
+- HTCONDOR-4110
+
 * Thu Nov 26 2026 Tim Theisen <tim@cs.wisc.edu> - 25.0.16-1
 - HTCONDOR-4110
 
 * Thu Nov 26 2026 Tim Theisen <tim@cs.wisc.edu> - 25.15.16-1
+- HTCONDOR-4110
+
+* Thu Nov 26 2026 Tim Theisen <tim@cs.wisc.edu> - 26.1.1-1
 - HTCONDOR-4110
 
 * Wed Nov 11 2026 Tim Theisen <tim@cs.wisc.edu> - 26.1.0-1
