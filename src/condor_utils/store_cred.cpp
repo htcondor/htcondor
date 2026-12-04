@@ -757,6 +757,15 @@ UNIX_GET_CRED(const char *user, const char *domain, size_t & len)
 	dprintf(D_ALWAYS, "Unix get cred user %s domain %s\n", user, domain);
 	len = 0;
 
+	// The user name comes from the peer (CREDD_GET_PASSWD), so it must
+	// name a file directly in the credential directory.
+	if (!user || !user[0] || MATCH == strcmp(user, ".") || MATCH == strcmp(user, "..") ||
+		strchr(user, '/') || strchr(user, DIR_DELIM_CHAR))
+	{
+		dprintf(D_ALWAYS, "ERROR: got GET_CRED for invalid user name '%s'\n", user ? user : "");
+		return NULL;
+	}
+
 	auto_free_ptr cred_dir( param("SEC_CREDENTIAL_DIRECTORY") );
 	if(!cred_dir) {
 		dprintf(D_ALWAYS, "ERROR: got GET_CRED but SEC_CREDENTIAL_DIRECTORY not defined!\n");
@@ -874,7 +883,20 @@ char* getStoredPassword(const char *username, const char *domain)
 		dprintf(D_ALWAYS, "GOT UNIX GET CRED\n");
 		size_t len = 0;
 #if 1
-		return (char*)UNIX_GET_CRED(username, domain, len);
+		// Callers treat the result as a C string, but the file contents
+		// are not NUL-terminated; copy them into a terminated buffer.
+		unsigned char * buf = UNIX_GET_CRED(username, domain, len);
+		if ( ! buf) {
+			return NULL;
+		}
+		char * pw = (char *)malloc(len + 1);
+		if (pw) {
+			memcpy(pw, buf, len);
+			pw[len] = '\0';
+		}
+		SecureZeroMemory(buf, len);
+		free(buf);
+		return pw;
 #else
 		unsigned char * buf = UNIX_GET_CRED(username, domain, len);
 		if (buf) {
