@@ -1452,7 +1452,8 @@ SecManStartCommand::sendAuthInfo_inner()
 			dprintf(D_SECURITY,"Using requested session %s.\n",sid.c_str());
 		}
 		else {
-			dprintf(D_SECURITY,"Ignoring requested session, because it does not exist: %s\n",sid.c_str());
+			dprintf(D_SECURITY, "Requested session does not exist: %s\n",sid.c_str());
+			return StartCommandFailed;
 		}
 	}
 
