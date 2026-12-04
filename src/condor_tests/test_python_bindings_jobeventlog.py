@@ -69,7 +69,7 @@ expectedEvents = [
 	( 4, {
 		"RunRemoteUsage": standardUsage, "RunLocalUsage": standardUsage, "SentBytes": 1,
 		"TerminatedAndRequeued": True,
-		"TerminatedNormally": True, "ReceivedBytes": 2,
+		"TerminatedNormally": False, "CoreFile": "corefile", "ReceivedBytes": 2,
 		"Checkpointed": False, "Reason": "It misbehaved!",
 	} ),
 	( 5, {

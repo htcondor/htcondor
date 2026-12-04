@@ -6191,11 +6191,9 @@ Scheduler::WriteTerminateToUserLog(const JobQueueJob* job, int status)
 
 	if( WIFEXITED(status) ) {
 			// Normal termination
-		event.normal = true;
-		event.returnValue = WEXITSTATUS(status);
+		event.set_normal_term(WEXITSTATUS(status));
 	} else {
-		event.normal = false;
-		event.signalNumber = WTERMSIG(status);
+		event.set_abnormal_sig(WTERMSIG(status));
 	}
 	bool rval = ULog->writeEvent(&event, job);
 	delete ULog;
@@ -6233,11 +6231,9 @@ Scheduler::WriteRequeueToUserLog(const JobQueueJob* job, int status, const char 
 
 	if( WIFEXITED(status) ) {
 			// Normal termination
-		event.normal = true;
-		event.return_value = WEXITSTATUS(status);
+		event.set_normal_term(WEXITSTATUS(status));
 	} else {
-		event.normal = false;
-		event.signal_number = WTERMSIG(status);
+		event.set_abnormal_sig(WTERMSIG(status));
 	}
 	if (reason && reason[0]) {
 		event.setReason(reason);
