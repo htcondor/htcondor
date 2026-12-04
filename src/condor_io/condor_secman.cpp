@@ -1435,6 +1435,8 @@ SecManStartCommand::sendAuthInfo_inner()
 		}
 		else {
 			dprintf(D_SECURITY, "Requested session does not exist: %s\n",sid.c_str());
+			m_errstack->push("SECMAN", SECMAN_ERR_NO_SESSION,
+				"The requested security session doesn't exist." );
 			return StartCommandFailed;
 		}
 	}
