@@ -1,216 +1,230 @@
 *condor_submit*
 ===============
 
-Queue jobs for execution under HTCondor
-:index:`condor_submit<single: condor_submit; HTCondor commands>`\ :index:`condor_submit command`
+Place one or more jobs on an HTCondor Access Point for execution.
+
+:index:`condor_submit<double: condor_submit; HTCondor commands>`
 
 Synopsis
 --------
 
-**condor_submit** [**-terse** ] [**-verbose** ] [**-unused** ]
-[**-file** *submit_file*] [**-name** *schedd_name*]
-[**-remote** *schedd_name*] [**-addr** *<ip:port>*]
-[**-pool** *pool_name*] [**-disable** ]
-[**-password** *passphrase*] [**-debug** ] [**-append** *command*
-**...**][\ **-batch-name** *batch_name*] [**-spool** ]
-[**-dump** *filename*] [**-interactive** ] [**-factory** ]
-[**-allow-crlf-script** ] [**-dry-run** *file*]
-[**-maxjobs** *number-of-jobs*] [**-single-cluster** ]
-[**<submit-variable>=<value>** ]  [**-table** *table_file*] [*submit
-description file* ] [**-queue** *queue_arguments*]
+**condor_submit** **-help** [*topic*\ [,\ *topic*...]]
+
+**condor_submit** **-capabilities[:N]** [**-name** *name*] [**-pool** *hostname[:port]*]
+
+**condor_submit** [*OPTIONS*] [*<submit-variable>=<value>* ...] [*submit description file* | **-**]
+[**-queue** *queue_arguments* | **-iterate** *iterate_arguments* | **-table** *table_file*]
+
+where *OPTIONS* are
+
+[**-terse**] [**-verbose**] [**-unused**] [**-debug[:**\ *categories*\ **]**]
+[**-file** *submit_file*] [**-name** *name*] [**-remote** *name*]
+[**-addr** *"<a.b.c.d:port>"*] [**-pool** *hostname[:port]*] [**-disable**] [**-spool**]
+[**-append** *command* ...] [**-batch-name** *batch_name*] [**-batch-id** *batch_id*]
+[**-dump** *filename*] [**-dry-run[:**\ *options*\ **]** *file*] [**-interactive**] [**-factory**]
+[**-allow-crlf-script**] [**-maxjobs** *number-of-jobs*] [**-single-cluster**]
 
 Description
 -----------
 
-*condor_submit* is the program for submitting jobs for execution under
-HTCondor. *condor_submit* requires one or more submit description
-commands to direct the queuing of jobs. These commands may come from a
-file, standard input, the command line, or from some combination of
-these. One submit description may contain specifications for the queuing
-of many HTCondor jobs at once, contained in a job cluster.
-A cluster is a set of jobs specified in the submit description before
-the :subcom:`queue` command. It is advantageous to submit multiple jobs as
-a single cluster because you can then manage all the jobs in the cluster
-with a single :tool:`condor_rm`, or :tool:`condor_q` command.
+Place one or more jobs described by the :docman:`htcondor-jdl` (JDL) on an
+HTCondor Access Point for execution. *condor_submit* requires one or
+more JDL commands to direct the queueing of jobs. These commands may come
+from any combination of a file, standard input, or the command line.
 
-The job ClassAd attribute :ad-attr:`ClusterId` identifies a cluster.
+Multiple jobs can be queued at once, contained in a single set of jobs called
+a cluster. It is advantageous to queue multiple jobs into a single cluster
+because you can manage all those jobs as a single unit with other commands
+such as :docman:`condor_rm` and :docman:`condor_q`.
 
-The *submit description file* argument is the path and file name of the
-submit description file. If this optional argument is the dash character
-(``-``), then the commands are taken from standard input. If ``-`` is
-specified for the *submit description file*, **-verbose** is implied;
-this can be overridden by specifying **-terse**.
+Upon success, *condor_submit* reports the :ad-attr:`ClusterId` of each
+cluster created so that the jobs can be identified by other tools.
 
-If no *submit description file* argument is given, and no *-queue*
-argument is given, commands are taken automatically from standard input.
+.. note::
 
-Note that submission of jobs from a Windows machine requires a stashed
-password to allow HTCondor to impersonate the user submitting the job.
-To stash a password, use the *condor_store_cred* command. See the
-manual page for details.
-
-For lengthy lines within the submit description file, the backslash (\\)
-is a line continuation character. Placing the backslash at the end of a
-line causes the current line's command to be continued with the next
-line of the file. Submit description files may contain comments. A
-comment is any line beginning with a pound character (#).
+    Placement of jobs from a Windows machine requires a stashed password
+    to allow HTCondor to impersonate the submitting user. To stash a
+    password use :docman:`condor_store_cred`.
 
 Options
 -------
 
- **-terse**
-    Terse output - display JobId ranges only.
- **-verbose**
-    Verbose output - display the created job ClassAd
- **-unused**
-    As a default, causes no warnings to be issued about user-defined
-    macros not being used within the submit description file. The
-    meaning reverses (toggles) when the configuration variable
-    :macro:`WARN_ON_UNUSED_SUBMIT_FILE_MACROS` is set to the non
-    default value of ``False``. Printing the warnings can help identify
-    spelling errors of submit description file commands. The warnings
-    are sent to stderr.
- **-file** *submit_file*
-    Use *submit_file* as the submit description file. This is
-    equivalent to providing *submit_file* as an argument without the
-    preceding *-file*.
- **-name** *schedd_name*
-    Submit to the specified *condor_schedd*. Use this option to submit
-    to a *condor_schedd* other than the default local one.
-    *schedd_name* is the value of the ``Name`` ClassAd attribute on the
-    machine where the *condor_schedd* daemon runs.
- **-remote** *schedd_name*
-    Submit to the specified *condor_schedd*, spooling all required
-    input files over the network connection. *schedd_name* is the value
-    of the ``Name`` ClassAd attribute on the machine where the
-    *condor_schedd* daemon runs. This option is equivalent to using
-    both **-name** and **-spool**.
- **-addr** *<ip:port>*
-    Submit to the *condor_schedd* at the IP address and port given by
-    the sinful string argument *<ip:port>*.
- **-pool** *pool_name*
-    Look in the specified pool for the *condor_schedd* to submit to.
-    This option is used with **-name** or **-remote**.
- **-disable**
-    Disable file permission checks when submitting a job for read
-    permissions on all input files, such as those defined by commands
-    :subcom:`input` and :subcom:`transfer_input_files`,
-    as well as write permission to output files, such as a log file
-    defined by :subcom:`log` and output files defined with
-    :subcom:`output` or :subcom:`transfer_output_files`.
- **-debug**
-    Cause debugging information to be sent to ``stderr``, based on the
-    value of the configuration variable :macro:`TOOL_DEBUG`.
- **-append** *command*
-    Augment the commands in the submit description file with the given
-    *command*. This command will be considered to immediately precede
-    the **queue** command within the submit description file, and come
-    after all other previous commands. If the *command* specifies a
-    **queue** command, as in the example
-
-    ``condor_submit mysubmitfile -append "queue input in A, B, C"``
-
-    then the entire **-append** command line option and its arguments
-    are converted to
-
-    ``condor_submit mysubmitfile -queue input in A, B, C``
-
-    The submit description file is not modified. Multiple commands are
-    specified by using the **-append** option multiple times. Each new
-    command is given in a separate **-append** option. Commands with
-    spaces in them will need to be enclosed in double quote marks.
-
- **-batch-name** *batch_name*
-    Set the batch name for this submit. The batch name is displayed by
-    *condor_q* **-batch**. It is intended for use by users to give
-    meaningful names to their jobs and to influence how *condor_q*
-    groups jobs for display. Use of this argument takes precedence over
-    a batch name specified in the submit description file itself.
- **-spool**
-    Spool all required input files, job event log, and proxy over the
-    connection to the *condor_schedd*. After submission, modify local
-    copies of the files without affecting your jobs. Any output files
-    for completed jobs need to be retrieved with
-    *condor_transfer_data*.
- **-dump** *filename*
-    Sends all ClassAds to the specified file, instead of to the
-    *condor_schedd*.
- **-interactive**
-    Indicates that the user wants to run an interactive shell on an
-    execute machine in the pool. This is equivalent to creating a submit
-    description file of a vanilla universe sleep job, and then running
-    *condor_ssh_to_job* by hand. Without any additional arguments,
-    *condor_submit* with the -interactive flag creates a dummy vanilla
-    universe job that sleeps, submits it to the local scheduler, waits
-    for the job to run, and then launches *condor_ssh_to_job* to run
-    a shell. If the user would like to run the shell on a machine that
-    matches a particular
-    :subcom:`requirements`
-    expression, the submit description file is specified, and it will
-    contain the expression. Note that all policy expressions specified
-    in the submit description file are honored, but any
-    :subcom:`executable` or :subcom:`universe` commands are
-    overwritten to be sleep and vanilla. The job ClassAd attribute
-    ``InteractiveJob`` is set to ``True`` to identify interactive jobs
-    for *condor_startd* policy usage.
- **-factory**
-    Sends all of the jobs as a late materialization job factory.  A job factory
-    consists of a single cluster classad and a digest containing the submit
-    commands necessary to describe the differences between jobs.  If the ``Queue``
-    statement has itemdata, then the itemdata will be sent.  Using this option
-    is equivalent to using the :subcom:`max_materialize` submit command.
- **-allow-crlf-script**
-    Changes the check for an invalid line ending on the executable
-    script's ``#!`` line from an ERROR to a WARNING. The ``#!`` line
-    will be ignored by Windows, so it won't matter if it is invalid; but
-    Unix and Linux will not run a script that has a Windows/DOS line
-    ending on the first line of the script. So *condor_submit* will not
-    allow such a script to be submitted as the job's executable unless
-    this option is supplied.
- **-dry-run** *file*
-    Parse the submit description file, sending the resulting job ClassAd
-    to the file given by *file*, but do not submit the job(s). This
-    permits observation of the job specification, and it facilitates
-    debugging the submit description file contents. If *file* is **-**,
-    the output is written to ``stdout``.
- **-maxjobs** *number-of-jobs*
-    If the total number of jobs specified by the submit description file
-    is more than the integer value given by *number-of-jobs*, then no
-    jobs are submitted for execution and an error message is generated.
-    A 0 or negative value for the *number-of-jobs* causes no limit to be
-    imposed.
- **-single-cluster**
-    If the jobs specified by the submit description file causes more
-    than a single cluster value to be assigned, then no jobs are
-    submitted for execution and an error message is generated.
+ *submit description file*
+    Path to the file of submit commands. If ``-``, commands are read from
+    standard input and **-verbose** is implied (override with **-terse**).
  **<submit-variable>=<value>**
-    Defines a submit command or submit variable with a value, and parses
-    it as if it was placed at the beginning of the submit description
-    file. The submit description file is not changed. To correctly parse
-    the *condor_submit* command line, this option must be specified
-    without white space characters before and after the equals sign
-    (``=``), or the entire option must be surrounded by double quote
-    marks.
- **-table** *table_file*
-    Read the queue information from *table_file*.
-    Equivalent to *queue_arguments* of **from table** *table_file*
- **-iterate** *queue_arguments*
-    Alternate name for the **-queue** argument.
+    Set a submit command or variable as if it were the first line of the
+    submit description file. Use no white space around the ``=``, or quote
+    the entire argument.
+ **-help** [*topic*\ [,\ *topic*...]]
+    Display usage information and exit. Given one or more comma separated
+    *topic*\ s, instead print what *condor_submit* knows about:
+
+    - ``commands``: all submit commands.
+    - ``attributes``: job attributes set by submit commands. Combine with
+      ``commands`` to show each command, its attribute, and how it is processed.
+ **-terse**
+    Display only the range of job ids submitted.
+ **-verbose**
+    Display the full ClassAd of each job submitted.
+ **-unused**
+    Toggle the warnings about submit variables that are defined but never
+    used, which often reveal misspelled submit commands. Warnings are on
+    unless :macro:`WARN_ON_UNUSED_SUBMIT_FILE_MACROS` is ``False``.
+ **-debug**
+    Causes debugging information to be sent to ``stderr``, based on the
+    value of the configuration variable :macro:`TOOL_DEBUG`.
+ **-file** *submit_file*
+    Same as giving *submit_file* as the *submit description file* argument.
+ **-name** *name*
+    Submit to the named *condor_schedd* rather than the local one.
+ **-remote** *name*
+    Same as **-name** *name* **-spool**.
+ **-addr** *"<a.b.c.d:port>"*
+    Submit to the *condor_schedd* at the given sinful string address.
+ **-pool** *hostname[:port]*
+    Use the central manager *hostname* and optional port to locate the
+    *condor_schedd* given by **-name** or **-remote**.
+ **-capabilities[:**\ *N*\ **]**
+    Display the *condor_schedd*'s submit capabilities, such as late
+    materialization, job sets, and administrator defined extended submit
+    commands, then exit. When *N* is greater than 1, also print the raw
+    capabilities ClassAd.
+ **-disable**
+    Skip the checks that input files are readable and output files (such
+    as :subcom:`output` and :subcom:`log`) are writable. Implied by
+    **-spool**, **-remote**, **-factory**, and **-dump**.
+ **-spool**
+    Transfer the input files, job event log, and credentials to the
+    *condor_schedd* at submit time, so local copies may then change without
+    affecting the jobs. Retrieve output with :tool:`condor_transfer_data`.
+ **-a/-append** *command*
+    Add *command* after all commands in the submit description file but
+    before its **queue** statement. May be given multiple times. An
+    appended **queue** statement is treated as **-queue**. The file is not
+    modified.
+ **-batch-name** *batch_name*
+    Set :ad-attr:`JobBatchName`, which :tool:`condor_q` uses to group jobs.
+    Overrides :subcom:`batch_name` in the submit description file.
+ **-batch-id** *batch_id*
+    Set :ad-attr:`JobBatchId`. Overrides :subcom:`batch_id` in the submit
+    description file.
  **-queue** *queue_arguments*
-    A command line specification of how many jobs to queue, which is
-    only permitted if the submit description file does not have a
-    **queue** command. The *queue_arguments* are the same as may be
-    within a submit description file. The parsing of the
-    *queue_arguments* finishes at the end of the line or when a dash
-    character (``-``) is encountered. Therefore, its best placement
-    within the command line will be at the end of the command line.
+    Supply the **queue** statement, which the submit description file must
+    then not contain. Arguments are consumed until one begins with ``-``,
+    so place this option last.
 
-    On a Unix command line, the shell expands file globs before
-    parsing occurs.
+    .. note::
+        On a Unix command line, the shell expands file globs before parsing
+        occurs.
 
+ **-iterate** *iterate_arguments*
+    Like **-queue**, but supply an **Iterate** statement instead of a
+    **Queue** statement.
+ **-table** *table_file*
+    Supply an **Iterate FROM TABLE** *table_file* statement, which the
+    submit description file must then not contain.
+ **-factory**
+    Submit the jobs as a single late materialization job factory, the same
+    as setting :subcom:`max_materialize`.
+ **-maxjobs** *N*
+    Submit nothing and fail if more than *N* jobs would be queued.
+    ``0`` or ``-1`` means no limit. Has no effect when the jobs are
+    submitted as a late materialization factory (**-factory**,
+    :subcom:`max_materialize`, or :subcom:`max_idle`).
+ **-single-cluster**
+    Submit nothing and fail if more than one cluster would be created.
+
+    .. warning::
+
+        The use of multiple :subcom:`queue` statements in a submit
+        file is deprecated.
+
+ **-interactive**
+    Submit a sleeping vanilla universe job and, once it runs, open a shell
+    on it with :tool:`condor_ssh_to_job`. Policy expressions such as
+    :subcom:`requirements` from a given submit description file are kept,
+    but :subcom:`executable` and :subcom:`universe` are replaced. Sets
+    :classad:`InteractiveJob = True` in the job ClassAd.
+
+    .. note::
+        Not available on Windows.
+
+ **-allow-crlf-script**
+    Downgrade the error for an executable script whose ``#!`` line ends in
+    Windows (CRLF) line endings to a warning. Unix systems cannot run such
+    a script.
+ **-dry-run[:options]** *file*
+    Process the submit description file and write the result to *file*
+    (``-`` for ``stdout``) without submitting anything. By default, the
+    output is the attributes that would be sent to the *condor_schedd*,
+    where each job lists only what differs from its cluster. *options* is a
+    comma separated list of:
+
+    - ``full``: write each job's complete ClassAd instead.
+    - ``hash``: also print the submit variables, without defaults.
+    - ``def``: include default values when printing submit variables.
+    - ``tpl`` or ``template``: also print the submit templates in use.
+    - ``digest``: also print the late materialization digest.
+    - ``jobset``: also print the job set ClassAd.
+    - ``cluster=``\ *N*: pretend the next cluster id is *N*.
+    - ``oauth=``\ *N*: pretend OAuth credential checks succeed when *N* is
+      non-zero, or fail when it is zero.
+
+    Cannot be combined with **-dump**.
+ **-dump** *filename*
+    Write the job ClassAds to *filename* (``-`` for ``stdout``) instead of
+    submitting them. Cannot be combined with **-dry-run**.
+
+.. hidden::
+
+    The following options are not printed by **condor_submit -help** and
+    are subject to change without notice.
+
+    **-digest** *file*
+        With **-factory**, write the late materialization digest to *file*.
+    **-generator**
+        Same as **-factory**.
+    **-force-mpi-universe**
+        Allow submission of the obsolete MPI universe.
+
+General Remarks
+---------------
+
+If no *submit description file* argument is given and none of **-queue**,
+**-iterate**, or **-table** is given, commands are taken automatically from
+standard input.
+
+Lengthy lines within a *submit description file* can be split onto multiple
+lines using the backslash ``\`` line continuation character.
+
+Any line beginning with the pound character ``#`` will be treated as a comment
+within the *submit description file*.
+
+For security reasons, HTCondor will refuse to run any jobs submitted
+by user root (UID = 0) or by a user whose default group is group
+wheel (GID = 0). Jobs submitted by user root or a user with a default
+group of wheel will appear to sit forever in the queue in an idle
+state.
+
+All path names specified in the submit description file must be less
+than 256 characters in length, and command line arguments must be
+less than 4096 characters in length; otherwise, *condor_submit*
+gives a warning message but the jobs will not execute properly.
+
+Custom job attributes are set with ``My.<attribute> = <expression>`` (or
+``+<attribute> = <expression>``), either in the *submit description file* or
+on the command line (e.g. ``My.Project='"Genomics"'``). The value is a ClassAd
+expression, so strings need double quotes.
+
+.. warning::
+
+    Requesting multiple jobs to write/modify the same file or altering
+    any files accessed by a job in the queue will likely lead to incorrect
+    or bizarre behavior.
 
 Submit Description File Commands
----------------------------------
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 For the full list of submit description file commands, see
 :docman:`htcondor-jdl`.
@@ -224,117 +238,190 @@ For the full list of submit description file commands, see
 Exit Status
 -----------
 
-*condor_submit* will exit with a status value of 0 (zero) upon success,
-and a non-zero value upon failure.
+0  -  Success
+
+1  -  Failure, including exceeding **-maxjobs**, **-single-cluster**, or the
+:macro:`MAX_JOBS_PER_OWNER` / :macro:`MAX_JOBS_PER_SUBMISSION` limits
+
+255  -  The number of jobs in a single cluster exceeded
+:macro:`SUBMIT_MAX_PROCS_IN_CLUSTER` (appears as ``-1`` on Windows)
 
 Examples
 --------
 
--  Submit Description File Example 1: This submit description file
-   example queues 150 runs of program *foo* .
-   HTCondor will not attempt to run the processes on machines which have
-   less than 32 Megabytes of physical memory, and it will run them on
-   machines which have at least 64 Megabytes, if such machines are
-   available. Stdin, stdout, and stderr will refer to ``in.0``,
-   ``out.0``, and ``err.0`` for the first run of this program (process
-   0). Stdin, stdout, and stderr will refer to ``in.1``, ``out.1``, and
-   ``err.1`` for process 1, and so forth. A log file containing entries
-   about where and when HTCondor runs, transfers file, if it's evicted,
-   and when it terminates, among other things, the various processes in
-   this cluster will be written into file ``foo.log``.
+Submit the jobs described in the submit description file ``job.sub``:
 
-   .. code-block:: condor-submit
+.. code-block:: console
 
-             ####################
-             #
-             # Example 1: Show off some fancy features including
-             # use of pre-defined macros and logging.
-             #
-             ####################
+    $ condor_submit job.sub
 
-             Universe       = vanilla
-             Executable     = foo
-             Rank           = Memory >= 64
-             Request_Memory = 32 Mb
-             Request_Disk   = 100 Gb
+A simple submit description file that queues 10 jobs, each with its own
+input, output, and error files:
 
-             Error   = err.$(Process)
-             Input   = in.$(Process)
-             Output  = out.$(Process)
-             Log = foo.log
-             Queue 150
+.. code-block:: condor-submit
 
--  Submit Description File Example 2: This example targets the
-   */bin/sleep* program to run only on a platform running a RHEL 9
-   operating system. The example presumes that the pool contains
-   machines running more than one version of Linux, and this job needs
-   the particular operating system to run correctly.
+    executable     = analyze.sh
+    arguments      = $(Process)
+    input          = in.$(Process)
+    output         = out.$(Process)
+    error          = err.$(Process)
+    log            = analyze.log
 
-   .. code-block:: condor-submit
+    request_cpus   = 1
+    request_memory = 1GB
+    request_disk   = 1GB
 
-             ####################
-             #
-             # Example 2: Run on a RedHat 9 machine
-             #
-             ####################
-             Universe     = vanilla
-             Executable   = /bin/sleep
-             Arguments    = 30
-             Requirements = (OpSysAndVer == "RedHat9")
-             Request_Memory = 32 Mb
-             Request_Disk   = 100 Gb
+    queue 10
 
-             Error   = err.$(Process)
-             Input   = in.$(Process)
-             Output  = out.$(Process)
-             Log     = sleep.log
+Read the submit commands from standard input:
 
--  Command Line example: The following command uses the **-append**
-   option to add two commands before the job(s) is queued. A log file
-   and an error log file are specified. The submit description file is
-   unchanged.
+.. code-block:: console
 
-   .. code-block:: console
+    $ cat job.sub | condor_submit -
 
-       $ condor_submit -a "log = out.log" -a "error = error.log" mysubmitfile
+Print only the submitted job ids (e.g. ``42.0 - 42.9``), which is easy to
+parse in scripts:
 
-   Note that each of the added commands is contained within quote marks
-   because there are space characters within the command.
+.. code-block:: console
 
--  ``periodic_remove`` example: A job should be removed from the queue,
-   if the total suspension time of the job is more than half of the run
-   time of the job.
+    $ condor_submit -terse job.sub
 
-   Including the command
+Queue 100 jobs from a submit description file that has no **queue** statement:
 
-   .. code-block:: condor-submit
+.. code-block:: console
 
-          periodic_remove = CumulativeSuspensionTime >
-                            ((RemoteWallClockTime - CumulativeSuspensionTime) / 2.0)
+    $ condor_submit job.sub -queue 100
 
-   in the submit description file causes this to happen.
+Queue one job per ``.dat`` file in the current directory, with the file name
+available as ``$(infile)``:
 
-General Remarks
----------------
+.. code-block:: console
 
--  For security reasons, HTCondor will refuse to run any jobs submitted
-   by user root (UID = 0) or by a user whose default group is group
-   wheel (GID = 0). Jobs submitted by user root or a user with a default
-   group of wheel will appear to sit forever in the queue in an idle
-   state.
--  All path names specified in the submit description file must be less
-   than 256 characters in length, and command line arguments must be
-   less than 4096 characters in length; otherwise, *condor_submit*
-   gives a warning message but the jobs will not execute properly.
--  Somewhat understandably, behavior gets bizarre if the user makes the
-   mistake of requesting multiple HTCondor jobs to write to the same
-   file, and/or if the user alters any files that need to be accessed by
-   an HTCondor job which is still in the queue. For example, the
-   compressing of data or output files before an HTCondor job has
-   completed is a common mistake.
+    $ condor_submit job.sub -queue infile matching *.dat
+
+Queue one job per line of ``inputs.txt``:
+
+.. code-block:: console
+
+    $ condor_submit job.sub -queue infile from inputs.txt
+
+Queue one job for each item of a list:
+
+.. code-block:: console
+
+    $ condor_submit job.sub -queue name in alpha, beta, gamma
+
+Queue one job per row of a table of item data:
+
+.. code-block:: console
+
+    $ condor_submit job.sub -table params.tbl
+
+Override submit commands from the command line without editing the file:
+
+.. code-block:: console
+
+    $ condor_submit request_memory=4GB request_cpus=2 job.sub
+
+Add a custom attribute to every job ClassAd. String values must be quoted
+for both the shell and ClassAds:
+
+.. code-block:: console
+
+    $ condor_submit job.sub My.Project='"Genomics"'
+
+Add commands to the end of the submit description file. Each command is
+quoted because it contains spaces:
+
+.. code-block:: console
+
+    $ condor_submit -append "log = out.log" -append "error = error.log" job.sub
+
+Group the jobs under a batch name for display by :tool:`condor_q`:
+
+.. code-block:: console
+
+    $ condor_submit -batch-name nightly-run job.sub
+
+Refuse to submit anything if a submit description file (that is not a late
+materialization factory) would queue more than 1000 jobs:
+
+.. code-block:: console
+
+    $ condor_submit -maxjobs 1000 job.sub
+
+Submit the jobs as a late materialization factory, so the Access Point
+creates jobs gradually rather than all at once:
+
+.. code-block:: console
+
+    $ condor_submit -factory job.sub
+
+Submit to a specific *condor_schedd* in another pool:
+
+.. code-block:: console
+
+    $ condor_submit -name ap2.example.com -pool cm.example.com job.sub
+
+Submit to a remote *condor_schedd*, spooling the input files, then retrieve
+the output once the jobs complete:
+
+.. code-block:: console
+
+    $ condor_submit -remote ap2.example.com job.sub
+    $ condor_transfer_data -name ap2.example.com 42
+
+Show the complete job ClassAds that would be created, without submitting
+anything:
+
+.. code-block:: console
+
+    $ condor_submit -dry-run:full - job.sub
+
+Write the job ClassAds to a file instead of submitting them:
+
+.. code-block:: console
+
+    $ condor_submit -dump jobs.ads job.sub
+
+Start an interactive shell on an Execution Point:
+
+.. code-block:: console
+
+    $ condor_submit -interactive
+
+Start an interactive shell on an Execution Point that matches the
+requirements and resource requests in ``job.sub``:
+
+.. code-block:: console
+
+    $ condor_submit -interactive job.sub
+
+Show the submit capabilities of the local *condor_schedd*:
+
+.. code-block:: console
+
+    $ condor_submit -capabilities
+
+List every submit command and the job attribute it sets:
+
+.. code-block:: console
+
+    $ condor_submit -help commands,attributes
+
+Turn off the warnings about unused submit variables and print debugging
+messages for this submission:
+
+.. code-block:: console
+
+    $ condor_submit -unused -debug job.sub
 
 See Also
 --------
 
-:docman:`htcondor-jdl`
+:docman:`htcondor-jdl`, :docman:`condor_q`, :docman:`condor_rm`
 
+Availability
+------------
+
+Linux, MacOS, Windows
