@@ -66,6 +66,23 @@ static const int PROM_HTTP_HEADER_TIMEOUT = 20;  // to receive a complete reques
 static const int PROM_HTTP_WRITE_TIMEOUT  = 60;  // to write one response buffer
 static const int PROM_HTTP_IO_TIMEOUT     = 10;  // per-syscall SO_RCVTIMEO/SO_SNDTIMEO
 
+// Set a PROM_HTTP_IO_TIMEOUT timeout (SO_RCVTIMEO or SO_SNDTIMEO) on fd.  The
+// HTTP paths do blocking I/O inside the event loop and rely on this as their
+// only bound, so callers must drop the connection if this fails.
+static bool
+setPromIoTimeout(int fd, int optname, const char *optdesc, const char *peer)
+{
+	struct timeval tv = {PROM_HTTP_IO_TIMEOUT, 0};
+	if (setsockopt(fd, SOL_SOCKET, optname,
+	               &tv, static_cast<socklen_t>(sizeof(tv))) != 0) {
+		dprintf(D_ERROR,
+		        "PrometheusD: setsockopt(%s) failed for %s: %s; closing\n",
+		        optdesc, peer, strerror(errno));
+		return false;
+	}
+	return true;
+}
+
 // ---------------------------------------------------------------------------
 // Minimal OpenSSL function-pointer layer used only by the Prometheus HTTP
 // server.  We follow the same DLOPEN_SECURITY_LIBS pattern used elsewhere in
@@ -1172,11 +1189,10 @@ PrometheusD::handleHttpCommand(int /*cmd*/, Stream *s)
 
 		// Bound each handshake/read syscall.  This is not by itself a bound on
 		// the transaction; see the loop below.
-		struct timeval tv = {PROM_HTTP_IO_TIMEOUT, 0};
-		setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO,
-		           &tv, static_cast<socklen_t>(sizeof(tv)));
-		setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO,
-		           &tv, static_cast<socklen_t>(sizeof(tv)));
+		if (!setPromIoTimeout(fd, SO_RCVTIMEO, "SO_RCVTIMEO", sock->peer_description()) ||
+		    !setPromIoTimeout(fd, SO_SNDTIMEO, "SO_SNDTIMEO", sock->peer_description())) {
+			return FALSE;
+		}
 
 		SSL *ssl = g_SSL_new(static_cast<SSL_CTX*>(m_ssl_ctx));
 		if (!ssl) {
@@ -1253,10 +1269,8 @@ PrometheusD::handleHttpCommand(int /*cmd*/, Stream *s)
 	// Reads here use MSG_DONTWAIT, so the socket itself is left blocking and
 	// the response write would otherwise have no bound at all.  (The TLS path
 	// above already sets both.)
-	{
-		struct timeval tv = {PROM_HTTP_IO_TIMEOUT, 0};
-		setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO,
-		           &tv, static_cast<socklen_t>(sizeof(tv)));
+	if (!setPromIoTimeout(fd, SO_SNDTIMEO, "SO_SNDTIMEO", sock->peer_description())) {
+		return FALSE;
 	}
 
 	char buf[4096];
