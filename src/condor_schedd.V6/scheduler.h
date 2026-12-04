@@ -294,6 +294,7 @@ class match_rec
 	bool scheduled{false}; // For use by the DedicatedScheduler
 	bool needs_release_claim{false};
 	bool use_sec_session{false};
+	bool made_sec_session{false};
 	bool is_ocu{false}; // when true, hold forever, hand out to others
 	bool is_bundle{false}; // when true, this claim is held for a slot bundle
 	int  bundle_cluster{-1}; // job cluster of the bundle this claim belongs to

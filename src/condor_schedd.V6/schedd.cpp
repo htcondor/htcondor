@@ -521,12 +521,13 @@ match_rec::match_rec( char const* the_claim_id, char const* p, const JOB_ID_KEY 
 
 			if( rc ) {
 					// we're good to go; use the claimid security session
-				use_sec_session = true;
+				made_sec_session = true;
 			}
 			if( !rc ) {
-				dprintf(D_ALWAYS,"SEC_ENABLE_MATCH_PASSWORD_AUTHENTICATION: failed to create security session for %s, so will try to obtain a new security session\n",
+				dprintf(D_ERROR, "SEC_ENABLE_MATCH_PASSWORD_AUTHENTICATION: failed to create security session for %s, attempting to claim will fail\n",
 					this->publicClaimId(publicId));
 			}
+			use_sec_session = true;
 		}
 	}
 }
@@ -590,7 +591,7 @@ match_rec::~match_rec()
 		claim_requester = NULL;
 	}
 
-	if(use_sec_session) {
+	if(made_sec_session) {
 		// TODO: change SecMan so accept a string_view for session id
 		std::string strSessionId(claim_id_parser.secSessionId());
 		const char * session_id = strSessionId.c_str();
