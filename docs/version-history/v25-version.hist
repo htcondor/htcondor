@@ -1,4 +1,4 @@
-*** 25.0.16 bugs
+*** 25.0.17 bugs
 
 - Fixed a bug where multiple *condor_shadow* processes could rotate the
   :macro:`JOB_EPOCH_HISTORY` file at the same time, losing job epoch records.
