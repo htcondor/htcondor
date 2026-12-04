@@ -21,6 +21,10 @@
   that node's job again.  This bug was introduced in HTCondor 23.5.2.
   :jira:`4134`
 
+- Fixed a bug where :tool:`condor_wait` would omit the ``ReturnValue`` when
+  echoing the terminate event for a job that terminated normally with a negative exit code.
+  :jira:`4130`
+
 *** 26.0.2 bugs
 
 - :tool:`condor_tail` should now work on files larger than 2 Gb in size.
