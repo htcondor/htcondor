@@ -1,4 +1,4 @@
-*** 25.15.16 bugs
+*** 25.15.17 bugs
 
 - Fixed a bug where a large backlog of higher job priority jobs could
   exhaust the *condor_schedd*'s offer budget for a negotiation cycle and
@@ -17,7 +17,7 @@
   it from ever evicting jobs.
   :jira:`4090`
 
-*** 25.0.16 bugs
+*** 25.0.17 bugs
 
 - Fixed a bug where multiple *condor_shadow* processes could rotate the
   :macro:`JOB_EPOCH_HISTORY` file at the same time, losing job epoch records.
