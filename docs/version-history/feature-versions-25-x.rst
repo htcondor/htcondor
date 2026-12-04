@@ -1,27 +1,27 @@
 Version 25.x LTS Releases
 =========================
 
-HTCondor 25.x transitioned from feature to LTS with the release of 25.15.16.
+HTCondor 25.x transitioned from feature to LTS with the release of 25.15.17.
 These are Long Term Support (LTS) versions of HTCondor. As usual, only bug fixes
 (and potentially, ports to new platforms) will be provided in future
 25.15.y versions. New features will be added in the 26.x.y feature versions.
 
-Version 25.15.16
+Version 25.15.17
 ----------------
 
 Release Notes:
 
-.. HTCondor version 25.15.16 released on December 17, 2026.
+.. HTCondor version 25.15.17 released on December 17, 2026.
 
-- HTCondor version 25.15.16 planned release date is December 17, 2026.
+- HTCondor version 25.15.17 planned release date is December 17, 2026.
 
 New Features:
 
-.. include-history:: features 25.15.16 25.0.16
+.. include-history:: features 25.15.17 25.0.17
 
 Bugs Fixed:
 
-.. include-history:: bugs 25.15.16 25.0.16
+.. include-history:: bugs 25.15.17 25.0.17
 
 Version 25.x Feature Releases
 =============================

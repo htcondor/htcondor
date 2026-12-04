@@ -1,4 +1,4 @@
-*** 26.0.2 bugs
+*** 26.0.3 bugs
 
 - :tool:`condor_tail` should now work on files larger than 2 Gb in size.
   :jira:`4008`
