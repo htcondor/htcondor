@@ -4033,8 +4033,7 @@ NodeTerminatedEvent::toClassAd(bool event_time_utc)
 			delete myad;
 			return NULL;
 		}
-	} else
-	if (signalNumber >= 0) {
+	} else if (signalNumber >= 0) {
 		if( !myad->InsertAttr("TerminatedBySignal", signalNumber) ) {
 			delete myad;
 			return NULL;
