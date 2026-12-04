@@ -63,6 +63,9 @@
 
 #include <optional>
 #include "guidance.h"
+#ifdef WIN32
+#include <codecvt> // for utf8 to wchar
+#endif
 
 
 extern void main_shutdown_fast();
@@ -2032,56 +2035,18 @@ Starter::createTempExecuteDir( void )
 			jic->jobClassAd()->LookupBool(ATTR_ENCRYPT_EXECUTE_DIRECTORY,encrypt_execdir);
 		}
 		if (encrypt_execdir) {
-		
-			// dynamically load our encryption functions to preserve 
-			// compatability with NT4 :(
-			
-			typedef BOOL (WINAPI *FPEncryptionDisable)(LPCWSTR,BOOL);
-			typedef BOOL (WINAPI *FPEncryptFileA)(LPCSTR);
-			bool efs_support = true;
-			
-			HINSTANCE advapi = LoadLibrary("ADVAPI32.dll");
-			if ( !advapi ) {
-				dprintf(D_FULLDEBUG, "Can't load advapi32.dll\n");
-				efs_support = false;
-			} else {
-				FPEncryptionDisable EncryptionDisable = (FPEncryptionDisable) 
-					GetProcAddress(advapi,"EncryptionDisable");
-				if ( !EncryptionDisable ) {
-					dprintf(D_FULLDEBUG, "cannot get address for EncryptionDisable()\n");
-					efs_support = false;
-				}
-				FPEncryptFileA EncryptFile = (FPEncryptFileA) 
-					GetProcAddress(advapi,"EncryptFileA");
-				if ( !EncryptFile ) {
-					dprintf(D_FULLDEBUG, "cannot get address for EncryptFile()\n");
-					efs_support = false;
-				}
-			}
+			std::wstring_convert<std::codecvt_utf8_utf16<wchar_t>> utf8_converter;
+			std::wstring WorkingDir_w = utf8_converter.from_bytes(WorkingDir);
 
-			if ( efs_support ) {
-				size_t cch = WorkingDir.length()+1;
-				wchar_t *WorkingDir_w = new wchar_t[cch];
-				swprintf_s(WorkingDir_w, cch, L"%S", WorkingDir.c_str());
-
-				EncryptionDisable(WorkingDir_w, FALSE);
+			EncryptionDisable(WorkingDir_w.c_str(), FALSE);
 				
-				if ( EncryptFile(WorkingDir.c_str()) == 0 ) {
-					dprintf(D_ALWAYS, "Could not encrypt execute directory (err=%li)\n", GetLastError());
-				} else {
-					has_encrypted_working_dir = true;
-					dprintf(D_ALWAYS, "Encrypting execute directory \"%s\" to user %s\n", WorkingDir.c_str(), nobody_login);
-				}
-
-				delete[] WorkingDir_w;
-				FreeLibrary(advapi); // don't leak the dll library handle
-
+			if ( EncryptFile(WorkingDir.c_str()) == 0 ) {
+				dprintf(D_ALWAYS, "Could not encrypt execute directory (err=%li)\n", GetLastError());
 			} else {
-				// tell the user it didn't work out
-				dprintf(D_ALWAYS, "ENCRYPT_EXECUTE_DIRECTORY set to True, but the Encryption functions are unavailable!");
+				has_encrypted_working_dir = true;
+				dprintf(D_ALWAYS, "Encrypting execute directory \"%s\" to user %s\n", WorkingDir.c_str(), nobody_login);
 			}
-
-		} // ENCRYPT_EXECUTE_DIRECTORY is True
+		}
 	}
 
 	// We might need to load registry hives for encrypted execute dir to work
