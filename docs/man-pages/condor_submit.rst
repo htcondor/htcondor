@@ -71,9 +71,11 @@ Options
     Toggle the warnings about submit variables that are defined but never
     used, which often reveal misspelled submit commands. Warnings are on
     unless :macro:`WARN_ON_UNUSED_SUBMIT_FILE_MACROS` is ``False``.
- **-debug**
+ **-debug[:**\ *categories*\ **]**
     Causes debugging information to be sent to ``stderr``, based on the
-    value of the configuration variable :macro:`TOOL_DEBUG`.
+    value of the configuration variable :macro:`TOOL_DEBUG`. If
+    *categories* is given, it is used instead of :macro:`TOOL_DEBUG`, and
+    takes the same form (e.g. ``-debug:D_SECURITY,D_NETWORK``).
  **-file** *submit_file*
     Same as giving *submit_file* as the *submit description file* argument.
  **-name** *name*
@@ -171,10 +173,13 @@ Options
     - ``oauth=``\ *N*: pretend OAuth credential checks succeed when *N* is
       non-zero, or fail when it is zero.
 
-    Cannot be combined with **-dump**.
+    Requires an explicit *submit description file* argument (``-`` for
+    ``stdin``), so that *file* is not mistaken for the submit description
+    file. Cannot be combined with **-dump**.
  **-dump** *filename*
     Write the job ClassAds to *filename* (``-`` for ``stdout``) instead of
-    submitting them. Cannot be combined with **-dry-run**.
+    submitting them. Requires an explicit *submit description file* argument
+    (``-`` for ``stdin``). Cannot be combined with **-dry-run**.
 
 .. hidden::
 
