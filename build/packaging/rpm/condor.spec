@@ -1361,17 +1361,20 @@ fi
 # configuration
 
 %changelog
-* Mon Nov 16 2026 Tim Theisen <tim@cs.wisc.edu> - 26.1.0-2
-- For EL10, depend on apptainer 1.5.4, 1.5.5 not in EPEL
+* Thu Nov 26 2026 Tim Theisen <tim@cs.wisc.edu> - 26.0.2-1
+- HTCONDOR-4110
 
-* Mon Nov 16 2026 Tim Theisen <tim@cs.wisc.edu> - 26.0.1-2
-- For EL10, depend on apptainer 1.5.4, 1.5.5 not in EPEL
+* Fri Nov 27 2026 Tim Theisen <tim@cs.wisc.edu> - 24.0.25-1
+- HTCONDOR-4110
 
-* Mon Nov 16 2026 Tim Theisen <tim@cs.wisc.edu> - 25.15.15-2
-- For EL10, depend on apptainer 1.5.4, 1.5.5 not in EPEL
+* Fri Nov 27 2026 Tim Theisen <tim@cs.wisc.edu> - 24.12.25-1
+- HTCONDOR-4110
 
-* Mon Nov 16 2026 Tim Theisen <tim@cs.wisc.edu> - 25.0.15-2
-- For EL10, depend on apptainer 1.5.4, 1.5.5 not in EPEL
+* Thu Nov 26 2026 Tim Theisen <tim@cs.wisc.edu> - 25.0.16-1
+- HTCONDOR-4110
+
+* Thu Nov 26 2026 Tim Theisen <tim@cs.wisc.edu> - 25.15.16-1
+- HTCONDOR-4110
 
 * Wed Nov 11 2026 Tim Theisen <tim@cs.wisc.edu> - 26.1.0-1
 - Add htcondor cluster tool to profile jobs and identify problems

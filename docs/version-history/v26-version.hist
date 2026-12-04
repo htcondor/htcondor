@@ -1,4 +1,4 @@
-*** 26.2.0 features
+*** 26.2.2 features
 
 - Administrators can now cap the DAGMan throttles that users may set via
   new configuration options such as :macro:`DAGMAN_MAX_JOBS_IDLE_CEILING`
@@ -96,7 +96,7 @@
   use the :ref:`archive-librarian` database when available.
   :jira:`4041`
 
-*** 26.2.0 bugs
+*** 26.2.2 bugs
 
 - Fix several bugs that causes :ad-attr:`CPUsUsage` to be incorrect
   while the job was running.  It was always correct in the history
@@ -116,7 +116,7 @@
   being set to ``False``, and likewise for IPv6.
   :jira:`3970`
 
-*** 26.0.2 bugs
+*** 26.0.3 bugs
 
 - :tool:`condor_tail` should now work on files larger than 2 Gb in size.
   :jira:`4008`
@@ -148,6 +148,9 @@
   The bindings no longer always assume success, and you should see crashes
   when doing so much less frequently.  We're working on a complete fix.
   :jira:`4076`
+
+- Fixed a bug that incorrectly calculated :ad-attr:`TransferOutQueued`
+  :jira:`3987`
 
 *** 26.1.0 features
 
@@ -224,9 +227,6 @@
   :jira:`3065`
 
 *** 26.0.1 bugs
-
-- Fixed a bug that incorrectly calculated :ad-attr:`TransferOutQueued`
-  :jira:`3987`
 
 - Fixed a rare bug that could cause *condor_dagman* to crash when the
   AP is restarted.

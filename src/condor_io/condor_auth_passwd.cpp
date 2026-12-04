@@ -1698,6 +1698,14 @@ Condor_Auth_Passwd::hmac(unsigned char *sk, int sk_len,
     HMAC(EVP_sha1(), key, key_len, sk, sk_len, result, result_len);
 }
 
+void
+Condor_Auth_Passwd::hmac_sha256(unsigned char *sk, int sk_len,
+          unsigned char *key, int key_len,
+          unsigned char *result, unsigned int *result_len)
+{
+    HMAC(EVP_sha256(), key, key_len, sk, sk_len, result, result_len);
+}
+
 int
 Condor_Auth_Passwd::hkdf(const unsigned char *sk, size_t sk_len,
 	const unsigned char *salt, size_t salt_len,
@@ -3060,20 +3068,15 @@ Condor_Auth_Passwd::set_session_key(struct msg_t_buf *t_buf, struct sk_buf *sk)
 	if ( m_crypto_state ) delete m_crypto_state;
 	m_crypto_state = NULL;
 
-		// Calculate W based on K'
+		// Calculate W based on h'K'(rB)
+		// For version 2, use SHA-256 for h'
 	if (m_version == 1) {
 		hmac( t_buf->rb, AUTH_PW_KEY_LEN,
 			  sk->kb, sk->kb_len,
 			  key, &key_len );
 	} else {
-		if (hkdf( t_buf->rb, AUTH_PW_KEY_LEN,
-			(const unsigned char *)"session key", 11,
-			(const unsigned char *)"htcondor", 8,
-			key, key_strength_bytes()))
-		{
-			free(key);
-			return false;
-		}
+		// SHA-256 gives us our desired key length (32 bytes)
+		hmac_sha256(t_buf->rb, AUTH_PW_KEY_LEN, sk->kb, sk->kb_len, key, &key_len);
 	}
 
 	dprintf(D_SECURITY|D_VERBOSE, "Key length: %d\n", key_len);

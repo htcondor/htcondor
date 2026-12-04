@@ -282,6 +282,9 @@ class Condor_Auth_Passwd : public Condor_Auth_Base {
 	void hmac(unsigned char *sk, int sk_len,
 			  unsigned char *key, int key_len,
 			  unsigned char *result, unsigned int *result_len);
+	void hmac_sha256(unsigned char *sk, int sk_len,
+			  unsigned char *key, int key_len,
+			  unsigned char *result, unsigned int *result_len);
 
 		/** Fill the structure with NULLS. */
 	void init_sk(struct sk_buf *sk);
