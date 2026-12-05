@@ -864,13 +864,13 @@ BaseShadow::terminateJob( update_style_t kind ) // has a default argument of US_
 		int exit_code = 0;
 
 		getJobAdExitedBySignal(jobAd, exited_by_signal);
-		if (exited_by_signal == TRUE) {
+		if (exited_by_signal) {
 			getJobAdExitSignal(jobAd, exit_signal);
 		} else {
 			getJobAdExitCode(jobAd, exit_code);
 		}
 
-		if (exited_by_signal == TRUE) {
+		if (exited_by_signal) {
 			reason = JOB_COREDUMPED;
 			jobAd->Assign( ATTR_JOB_CORE_FILENAME, core_file_name );
 		} else {
@@ -1243,14 +1243,12 @@ BaseShadow::logTerminateEvent( int exitReason, update_style_t kind )
 		int exit_code = 0;
 
 		getJobAdExitedBySignal(jobAd, exited_by_signal);
-		if (exited_by_signal == TRUE) {
+		if (exited_by_signal) {
 			getJobAdExitSignal(jobAd, exit_signal);
-			event.normal = false;
-			event.signalNumber = exit_signal;
+			event.set_abnormal_sig(exit_signal);
 		} else {
 			getJobAdExitCode(jobAd, exit_code);
-			event.normal = true;
-			event.returnValue = exit_code;
+			event.set_normal_term(exit_code);
 		}
 
 		/* grab usage information out of job ad */
@@ -1312,11 +1310,9 @@ BaseShadow::logTerminateEvent( int exitReason, update_style_t kind )
 
 
 	if( exitedBySignal() ) {
-		event.normal = false;
-		event.signalNumber = exitSignal();
+		event.set_abnormal_sig(exitSignal());
 	} else {
-		event.normal = true;
-		event.returnValue = exitCode();
+		event.set_normal_term(exitCode());
 	}
 
 		// TODO: fill in local/total rusage
@@ -1413,11 +1409,9 @@ BaseShadow::logRequeueEvent( const char* reason )
 	event.terminate_and_requeued = true;
 
 	if( exitedBySignal() ) {
-		event.normal = false;
-		event.signal_number = exitSignal();
+		event.set_abnormal_sig(exitSignal());
 	} else {
-		event.normal = true;
-		event.return_value = exitCode();
+		event.set_normal_term(exitCode());
 	}
 			
 	if( exit_reason == JOB_COREDUMPED && core_file_name ) {
