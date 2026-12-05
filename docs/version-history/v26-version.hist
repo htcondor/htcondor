@@ -12,6 +12,12 @@
   to restart.
   :jira:`4096`
 
+- Fixed several bugs in :py:meth:`htcondor2.Credd.check_user_service_creds`
+  that caused it to always raise an exception.  Also fixed the
+  :py:class:`htcondor2.CredCheck` it returns, whose ``present`` attribute
+  and truth value were inverted, so that they are now ``True`` when the
+  credentials are present.
+  :jira:`4112`
 - Fixed a rare bug where a program reading a job event log, including
   *condor_dagman*, :tool:`condor_wait`, and :py:class:`htcondor2.JobEventLog`,
   could lose an event if it read the log while that event was being
