@@ -49,7 +49,8 @@ class CredCheck():
 
 
     def __bool__(self):
-        # As in version 1, a CredCheck is true if the credentials are present.
+        # Version 1 had no documented semantics for this class; now
+        # a CredCheck is true if the credentials are present.
         return self._url is None and self._error is None
 
 
