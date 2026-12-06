@@ -149,7 +149,29 @@ convert_classad_value_to_python(classad::Value & v) {
             bool b;
             (void) v.IsBooleanValue(b);
 
-            if(b) { Py_RETURN_TRUE; } else { Py_RETURN_FALSE; }
+//
+// Py_RETURN_TRUE and Py_RETURN_FALSE are macros, which is fine, except
+// that they both call the Py_INCREF() macro instead of the Py_IncRef()
+// function call; this means the total reference count of the system will
+// decrease* because we don't build our extension with Py_REF_DEBUG defined.
+// Switching to call the C API function ensures that that total reference
+// count is adjusted by the Python interpreter and not the compiled extension,
+// which should also avoid nasty issues around the switch to immortal objects
+// and version 3.12; see
+//   https://discuss.python.org/t/limited-c-api-implement-py-incref-and-py-decref-as-function-calls/27592
+// for more details.
+//
+// *: The debug build (correctly) decrements the global reference count on
+//    Py_True and Py_False when they go out of scope, so the fact that the
+//    extension doesn't increment the global reference count breaks things.
+//
+            if(b) {
+                Py_IncRef(Py_True);
+                return Py_True;
+            } else {
+                Py_IncRef(Py_False);
+                return Py_False;
+            }
             } break;
 
         case classad::Value::STRING_VALUE: {
@@ -611,7 +633,6 @@ _classad_parse_next( PyObject *, PyObject * args ) {
     // This looks silly -- we could certainly check if the returned offset
     // was the whole buffer -- but doing it this way simplifies the generator.
     if( from_string_length == 0 ) {
-        Py_INCREF(Py_None);
         return Py_BuildValue("Oi", Py_None, 0);
     }
 
@@ -640,7 +661,6 @@ _classad_parse_next( PyObject *, PyObject * args ) {
 
     if( numAttrs <= 0 ) {
         if( offset == (long)from_string_length ) {
-            Py_INCREF(Py_None);
             return Py_BuildValue("Oi", Py_None, 0);
         }
 
