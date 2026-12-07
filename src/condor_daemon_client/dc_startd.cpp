@@ -409,10 +409,7 @@ DCStartd::deactivateClaim(int cmd, bool got_job_done, bool *claim_is_closing, bo
 	}
 
 	// if this claim is associated with a security session
-	char const *sec_session = nullptr;
-	if (param_boolean("SEC_ENABLE_MATCH_PASSWORD_AUTHENTICATION", true) && cidp.secSessionInfo()[0] != '\0') {
-		sec_session = cidp.secSessionId();
-	}
+	char const *sec_session = cidp.secSessionId();
 
 	if (IsDebugLevel(D_COMMAND)) {
 		dprintf (D_COMMAND, "DCStartd::%s(%s,...) making connection to %s\n", _cmd_str.c_str(), getCommandStringSafe(cmd), _addr.c_str());
@@ -530,10 +527,7 @@ DCStartd::activateClaim( ClassAd* job_ad, ReliSock** claim_sock_ptr, ClassAd * r
 
 		// if this claim is associated with a security session
 	ClaimIdParser cidp(claim_id.c_str());
-	char const *sec_session = nullptr;
-	if (param_boolean("SEC_ENABLE_MATCH_PASSWORD_AUTHENTICATION", true) && cidp.secSessionInfo()[0] != '\0') {
-		sec_session = cidp.secSessionId();
-	}
+	char const *sec_session = cidp.secSessionId();
 
 	Sock* tmp;
 	tmp = startCommand( ACTIVATE_CLAIM, Stream::reli_sock, 20, NULL, NULL, false, sec_session ); 
@@ -830,10 +824,6 @@ DCStartd::delegateX509Proxy( const char* proxy, time_t expiration_time, time_t *
 
 		// if this claim is associated with a security session
 	ClaimIdParser cidp(claim_id.c_str());
-	const char* sec_session = nullptr;
-	if (param_boolean("SEC_ENABLE_MATCH_PASSWORD_AUTHENTICATION", true) && cidp.secSessionInfo()[0] != '\0') {
-		sec_session = cidp.secSessionId();
-	}
 
 	//
 	// 1) begin the DELEGATE_GSI_CRED_STARTD command
@@ -841,7 +831,7 @@ DCStartd::delegateX509Proxy( const char* proxy, time_t expiration_time, time_t *
 	ReliSock* tmp = (ReliSock*)startCommand( DELEGATE_GSI_CRED_STARTD,
 	                                         Stream::reli_sock,
 	                                         20, NULL, NULL, false,
-	                                         sec_session );
+											 cidp.secSessionId() ); 
 	if( ! tmp ) {
 		newError( CA_COMMUNICATION_ERROR,
 				  "DCStartd::delegateX509Proxy: Failed to send command DELEGATE_GSI_CRED_STARTD to the startd" );
@@ -1043,10 +1033,7 @@ DCStartd::_suspendClaim( )
 
 	// if this claim is associated with a security session
 	ClaimIdParser cidp(claim_id.c_str());
-	char const *sec_session = nullptr;
-	if (param_boolean("SEC_ENABLE_MATCH_PASSWORD_AUTHENTICATION", true) && cidp.secSessionInfo()[0] != '\0') {
-		sec_session = cidp.secSessionId();
-	}
+	char const *sec_session = cidp.secSessionId();
 	
 	if (IsDebugLevel(D_COMMAND)) {
 		int cmd = SUSPEND_CLAIM;
@@ -1104,10 +1091,7 @@ DCStartd::_continueClaim( )
 
 	// if this claim is associated with a security session
 	ClaimIdParser cidp(claim_id.c_str());
-	char const *sec_session = nullptr;
-	if (param_boolean("SEC_ENABLE_MATCH_PASSWORD_AUTHENTICATION", true) && cidp.secSessionInfo()[0] != '\0') {
-		sec_session = cidp.secSessionId();
-	}
+	char const *sec_session = cidp.secSessionId();
 	
 	if (IsDebugLevel(D_COMMAND)) {
 		int cmd = CONTINUE_CLAIM;

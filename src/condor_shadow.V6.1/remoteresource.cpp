@@ -402,9 +402,7 @@ RemoteResource::killStarter( bool graceful, bool final_transfer )
 	jobAd->LookupBool(ATTR_RELEASE_CLAIM, wantReleaseClaim);
 	if (wantReleaseClaim) {
 		classy_counted_ptr<DCClaimIdMsg> msg = new DCClaimIdMsg(RELEASE_CLAIM, dc_startd->getClaimId());
-		if (param_boolean("SEC_ENABLE_MATCH_PASSWORD_AUTHENTICATION", true) && m_claim_session.secSessionInfo()[0] != '\0') {
-			msg->setSecSessionId(m_claim_session.secSessionId());
-		}
+		msg->setSecSessionId(m_claim_session.secSessionId());
 		msg->setSuccessDebugLevel(D_ALWAYS);
 		msg->setTimeout( 20);
 		msg->setStreamType(Stream::reli_sock);
