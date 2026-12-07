@@ -9302,32 +9302,37 @@ DaemonCore::Inherit( void )
 				PROCESS_QUERY_INFORMATION, FALSE, ppid );
 
 
-		// We want to avoid trying to watch the ppid if it turns out
-		// that we can't open a handle to it because we have insufficient
-		// permissions. In the case of dagman, it runs as a user, which
-		// doesn't necessarily have the perms to open a handle to the
-		// schedd process. If we fail to get the handle for some reason
-		// other than ACCESS_DENIED however, we want to try to watch the
-		// pid, and consequently cause the assert() to blow.
-
-		bool watch_ppid = true;
+		// We can't watch the ppid without a handle to it.  If we lack
+		// the permissions to open one, carry on unwatched: dagman, for
+		// one, runs as a user, which doesn't necessarily have the perms
+		// to open a handle to the schedd process.  Any other failure,
+		// most likely ERROR_INVALID_PARAMETER because no process has that
+		// pid any more, means our parent is already gone, so shut down
+		// fast as HandleProcessExit() does when a watched parent exits.
 
 		if ( pidtmp.hProcess == NULL ) {
-			if ( GetLastError() == ERROR_ACCESS_DENIED ) {
+			DWORD open_err = GetLastError();
+			if ( open_err == ERROR_ACCESS_DENIED ) {
 				dprintf(D_FULLDEBUG, "OpenProcess() failed - "
 						"ACCESS DENIED. We can't watch parent process.\n");
-				watch_ppid = false;
 			} else {
-				dprintf(D_ALWAYS, "OpenProcess() failed - Error %d\n",
-					   	GetLastError());
+				dprintf(D_ALWAYS, "OpenProcess() on our parent process "
+						"(pid %lu) failed - Error %lu; assuming it is gone, "
+						"shutting down fast\n",
+						(unsigned long)ppid, (unsigned long)open_err);
+					// We are still initializing: no SIGQUIT handler is
+					// registered yet, and the daemon's main_init() hasn't
+					// run.  Raise SIGQUIT from the first timer pass instead.
+				Register_Timer(0, TIMER_NEVER,
+					[this](int /* tid */) { Signal_Myself(SIGQUIT); },
+					"ParentGoneAtStartup");
 			}
 		}
 
 		pidtmp.hThread = NULL;		// do not allow child to suspend parent
 		pidtmp.pipeEnd = NULL;
 		pidtmp.deallocate = 0L;
-		if ( watch_ppid ) {
-			assert(pidtmp.hProcess);
+		if ( pidtmp.hProcess != NULL ) {
 			WatchPid(&pidtmp);
 		}
 #endif
