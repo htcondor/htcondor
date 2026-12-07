@@ -1635,10 +1635,10 @@ static PyObject *
 _schedd_get_claims(PyObject *, PyObject * args) {
 
     char *addr = nullptr;
-    const char * constraint = NULL;
-    const char * projection = NULL;
+    const char * constraint = nullptr;
+    const char * projection = nullptr;
 
-    if (!PyArg_ParseTuple( args, "zzs", &addr, &constraint, &projection)) {
+    if (!PyArg_ParseTuple( args, "zzz", &addr, &constraint, &projection)) {
         // PyArg_ParseTuple() has already set an exception for us.
         return nullptr;
     }
@@ -1649,11 +1649,15 @@ _schedd_get_claims(PyObject *, PyObject * args) {
     std::vector<std::unique_ptr<ClassAd>> results;
 
     ClassAd queryAd;
-    if (constraint) {
-        queryAd.AssignExpr(ATTR_REQUIREMENTS, constraint);
+    // A null or empty constraint means "all claims".
+    if (constraint && *constraint) {
+        if (!queryAd.AssignExpr(ATTR_REQUIREMENTS, constraint)) {
+            PyErr_SetString(PyExc_ValueError, "Invalid constraint expression");
+            return nullptr;
+        }
     }
 
-    if (projection) {
+    if (projection && *projection) {
         queryAd.Assign(ATTR_PROJECTION, projection);
     }
 
