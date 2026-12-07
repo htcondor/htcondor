@@ -2498,6 +2498,13 @@ void Dag::DumpNodeStatus(bool held, bool removed) {
 		return;
 	}
 
+	auto increment_classad_int = [](ClassAd& ad, const char* attr, long long step = 1) {
+		long long value = 0;
+		ad.LookupInteger(attr, value);
+		value += step;
+		ad.Assign(attr, value);
+	};
+
 	auto node_status_printer = [outfile, this](const ClassAd& ad) {
 		std::string buf;
 
@@ -2643,6 +2650,37 @@ void Dag::DumpNodeStatus(bool held, bool removed) {
 
 	node_status_printer(statusAd);
 
+	std::map<std::string_view, ClassAd> groupby;
+	ClassAd remaining; // Summary of nodes not assigned to any group
+	remaining.InsertAttr("NodesTotal", 0);
+	remaining.InsertAttr("NodesDone", 0);
+	remaining.InsertAttr("NodesPre", 0);
+	remaining.InsertAttr("NodesQueued", 0);
+	remaining.InsertAttr("NodesPost", 0);
+	remaining.InsertAttr("NodesReady", 0);
+	remaining.InsertAttr("NodesUnready", 0);
+	remaining.InsertAttr("NodesFutile", 0);
+	remaining.InsertAttr("NodesFailed", 0);
+	remaining.InsertAttr("JobProcsSubmitted", 0);
+	remaining.InsertAttr("JobProcsQueued", 0);
+	remaining.InsertAttr("JobProcsRunning", 0);
+	remaining.InsertAttr("JobProcsIdle", 0);
+	remaining.InsertAttr("JobProcsHeld", 0);
+	remaining.InsertAttr("JobProcsCompleted", 0);
+	remaining.InsertAttr("JobProcsFailed", 0);
+
+	if (m_node_status_by_category) {
+		remaining.InsertAttr(ATTR_MY_TYPE, "CategoryStatus");
+		for (const auto& [name, category] : m_categories) {
+			// Deep copy of the zeroed remaining ad (no chaining/parent reference)
+			auto [it, _] = groupby.emplace(name, remaining);
+			it->second.InsertAttr(ATTR_DAG_NODE_CATEGORY, name.data());
+			if (category.HasLimit()) {
+				it->second.InsertAttr("MaxNodesQueued", category.GetLimit());
+			}
+		}
+	}
+
 	// Print status of all nodes.
 	for (auto& node : _nodes) {
 		ClassAd ad;
@@ -2735,21 +2773,75 @@ void Dag::DumpNodeStatus(bool held, bool removed) {
 			nodeNote = "User defined as DONE";
 		}
 
-		ad.InsertAttr("Node", node->GetNodeName());
-		ad.InsertAttr("NodeStatus", status);
+		if (m_node_status_by_category) {
+			ClassAd& group = node->HasCategory() ? groupby.at(node->GetCategory()) : remaining;
 
-		ad.InsertAttr("StatusDetails", nodeNote);
-		ad.InsertAttr("RetryCount", node->GetRetries());
+			increment_classad_int(group, "NodesTotal");
 
-		ad.InsertAttr("JobProcsSubmitted", node->NumSubmitted());
-		ad.InsertAttr("JobProcsQueued", idle + held + run);
-		ad.InsertAttr("JobProcsRunning", run);
-		ad.InsertAttr("JobProcsIdle", idle);
-		ad.InsertAttr("JobProcsHeld", held);
-		ad.InsertAttr("JobProcsCompleted", success);
-		ad.InsertAttr("JobProcsFailed", term - success);
+			switch (status) { // compiler should warn if missing enum case
+			case Node::STATUS_READY:
+				increment_classad_int(group, "NodesReady");
+				break;
+			case Node::STATUS_NOT_READY:
+				increment_classad_int(group, "NodesUnready");
+				break;
+			case Node::STATUS_PRERUN:
+				increment_classad_int(group, "NodesPre");
+				break;
+			case Node::STATUS_SUBMITTED:
+				increment_classad_int(group, "NodesQueued");
+				break;
+			case Node::STATUS_POSTRUN:
+				increment_classad_int(group, "NodesPost");
+				break;
+			case Node::STATUS_DONE:
+				increment_classad_int(group, "NodesDone");
+				break;
+			case Node::STATUS_ERROR:
+				increment_classad_int(group, "NodesFailed");
+				break;
+			case Node::STATUS_FUTILE:
+				increment_classad_int(group, "NodesFutile");
+				break;
+			}
 
-		node_status_printer(ad);
+			increment_classad_int(group, "JobProcsSubmitted", node->NumSubmitted());
+			increment_classad_int(group, "JobProcsQueued", idle + held + run);
+			increment_classad_int(group, "JobProcsRunning", run);
+			increment_classad_int(group, "JobProcsIdle", idle);
+			increment_classad_int(group, "JobProcsHeld", held);
+			increment_classad_int(group, "JobProcsCompleted", success);
+			increment_classad_int(group, "JobProcsFailed", term - success);
+		} else {
+			ad.InsertAttr("Node", node->GetNodeName());
+			ad.InsertAttr("NodeStatus", status);
+
+			ad.InsertAttr("StatusDetails", nodeNote);
+			ad.InsertAttr("RetryCount", node->GetRetries());
+
+			ad.InsertAttr("JobProcsSubmitted", node->NumSubmitted());
+			ad.InsertAttr("JobProcsQueued", idle + held + run);
+			ad.InsertAttr("JobProcsRunning", run);
+			ad.InsertAttr("JobProcsIdle", idle);
+			ad.InsertAttr("JobProcsHeld", held);
+			ad.InsertAttr("JobProcsCompleted", success);
+			ad.InsertAttr("JobProcsFailed", term - success);
+
+			node_status_printer(ad);
+		}
+	}
+
+	if (m_node_status_by_category) {
+		for (const auto& [_, ad] : groupby) {
+			node_status_printer(ad);
+		}
+
+		// Only report remaining (ungrouped) nodes if there are any
+		long long num_remaining = 0;
+		remaining.LookupInteger("NodesTotal", num_remaining);
+		if (num_remaining > 0) {
+			node_status_printer(remaining);
+		}
 	}
 
 	ClassAd endAd;
@@ -3015,7 +3107,7 @@ void Dag::CheckThrottleCats() {
 
 		if ( ! category.HasLimit()) {
 			debug_printf(DEBUG_DEBUG_1, "Warning: category %s has no throttle value set\n", name.data());
-			check_warning_strictness(DAG_STRICT_2);
+			check_warning_strictness(DAG_STRICT_3);
 		}
 	}
 }

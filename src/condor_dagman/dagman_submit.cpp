@@ -36,6 +36,8 @@
 #include "write_user_log.h"
 #include "call_before_exit.h"
 
+#include <format>
+
 namespace deep = DagmanDeepOptions;
 namespace conf = DagmanConfigOptions;
 
@@ -242,6 +244,11 @@ std::vector<CustomVar> DagSubmit::InitVars(const Node& node) {
 	}
 
 	for (const auto& [key, val] : dm.inheritAttrs) { vars.emplace_back(std::string("My.") + key, val, false); }
+
+	if (node.HasCategory()) {
+		std::string category = std::format("\"{}\"", node.GetCategory());
+		vars.emplace_back("My." ATTR_DAG_NODE_CATEGORY, category, true);
+	}
 
 	vars.emplace_back(ATTR_DAG_NODE_NAME_ALT, nodeName, true);
 	vars.emplace_back(SUBMIT_KEY_LogNotesCommand, std::string("DAG Node: ") + nodeName, true);

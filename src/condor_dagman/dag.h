@@ -387,6 +387,7 @@ public:
 	// Node Status file helper functions
 	void SetNodeStatusFileName(const char *statusFileName, int minUpdateTime, bool alwaysUpdate = false);
 	void SetNodeStatusFormat(const DAG::NodeStatusFmt fmt, const bool c) { _node_status_fmt = fmt; _node_status_compact = c; }
+	void SetNodeStatusGroupByCategory(const bool gbc) { m_node_status_by_category = gbc; }
 	void DumpNodeStatus(bool held, bool removed);
 
 	// JobState log helper functions
@@ -609,6 +610,7 @@ private:
 	bool _dagIsAborted{false}; // DAG has been aborted. Needed because ABORT-DAG-ON w/ return 0 is DAG_STATUS_OK
 
 	bool _node_status_compact{false}; // Is node status file multiline or single line
+	bool m_node_status_by_category{false}; // Group/aggregate node status file by categories
 
 	// Information for producing dot files, which can be used to visualize
 	// DAG files. Dot is part of the graphviz package, which is available from
