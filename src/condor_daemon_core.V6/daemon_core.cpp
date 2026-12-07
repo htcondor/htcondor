@@ -1623,7 +1623,12 @@ DaemonCore::Register_Signal( int sig, const char * sig_descrip,
 			if( except_if_duplicate ) {
 				EXCEPT("DaemonCore: Same signal registered twice");
 			} else {
-				for( size_t i = 0; i < sigEntry.handlers.size(); ++i ) {
+				// If this signal is being dispatched, append rather than
+				// reuse a cancelled entry, so that a handler registered
+				// during dispatch is never called by that dispatch.
+				const bool dispatching = std::ranges::any_of(sigEntry.handlers,
+					[](const auto &he) { return he.in_handler; });
+				for( size_t i = 0; !dispatching && i < sigEntry.handlers.size(); ++i ) {
 					// Don't reuse an entry cancelled from within its own
 					// handler until callSignalHandlers releases it.
 					if(! sigEntry.handlers[i].valid && ! sigEntry.handlers[i].release_pending) {
@@ -3748,9 +3753,8 @@ DaemonCore::callSignalHandlers(double & runtime) {
 				// signal handlers, so index rather than iterate (push_back
 				// invalidates deque iterators, but not references), and stop
 				// if this signal is cancelled out from under us.  Handlers
-				// appended during this dispatch are not called for this
-				// signal, but one registered into a reused slot below
-				// num_handlers may be.
+				// registered during this dispatch are always appended (see
+				// Register_Signal), so they are not called for this signal.
 				const int sig = sigEntry.num;
 				const size_t num_handlers = sigEntry.handlers.size();
 				for( size_t h = 0; h < num_handlers && h < sigEntry.handlers.size() && sigEntry.num == sig; ++h ) {
