@@ -321,7 +321,7 @@ void startShadow( ClassAd *ad )
 {
 	if (param_boolean("SEC_ENABLE_MATCH_PASSWORD_AUTHENTICATION", true)) {
 		IpVerify* ipv = daemonCore->getIpVerify();
-		if (!ipv->PunchHole(WRITE, EXECUTE_SIDE_MATCHSESSION_FQU) ||
+		if (!ipv->PunchHole(DAEMON, EXECUTE_SIDE_MATCHSESSION_FQU) ||
 			!ipv->PunchHole(CLIENT_PERM, EXECUTE_SIDE_MATCHSESSION_FQU)) {
 			dprintf(D_ALWAYS,
 			        "WARNING: IpVerify::PunchHole error for %s: "
