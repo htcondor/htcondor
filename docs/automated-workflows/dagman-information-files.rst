@@ -203,7 +203,7 @@ the DAG. To have DAGMan write the node status file, simply use the
 
 .. code-block:: condor-dagman
 
-    NODE_STATUS_FILE filename [minimumUpdateTime] [ALWAYS-UPDATE] [CLASSAD | JSON] [COMPACT]
+    NODE_STATUS_FILE filename [minimumUpdateTime] [ALWAYS-UPDATE] [CLASSAD | JSON] [COMPACT] [GROUP-BY CATEGORY]
 
 The node status file is a collection of ads: one for the overall status of
 the DAG, one for the status of each node, and one with the time at which
@@ -233,6 +233,27 @@ or more:
     :caption: Example DAG description declaring node status file
 
     NODE_STATUS_FILE my.dag.status 30
+
+.. _node-status-group-by-category:
+
+Grouping Node Status by Category
+''''''''''''''''''''''''''''''''
+
+For DAGs with many nodes, the optional *GROUP-BY CATEGORY* keywords replace
+the per node status ads with one ``CategoryStatus`` summary ad per node
+category (see :ref:`DAG throttling cmds`):
+
+.. code-block:: condor-dagman
+    :caption: Example DAG description summarizing node status by category
+
+    NODE_STATUS_FILE my.dag.status 30 GROUP-BY CATEGORY
+
+Each summary ad contains the number of nodes and job procs in each state for
+its category, the category name (``DAGManNodeCategory``), and the category's
+:dag-cmd:`MAXJOBS` limit (``MaxNodesQueued``) if one is set. Categories local
+to a splice are named by their scoped name (i.e. ``SpliceName+CategoryName``).
+Nodes not assigned to any category are summarized in one additional ad without
+a ``DAGManNodeCategory`` attribute.
 
 Possible ``DagStatus`` and ``NodeStatus`` attribute values are:
 
