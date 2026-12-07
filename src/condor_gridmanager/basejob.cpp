@@ -1094,32 +1094,32 @@ WriteTerminateEventToUserLog( ClassAd *job_ad )
 	if( job_ad->LookupBool(ATTR_ON_EXIT_BY_SIGNAL, bool_val) ) {
 		if( bool_val ) {
 			if( job_ad->LookupInteger(ATTR_ON_EXIT_SIGNAL, int_val) ) {
-				event.signalNumber = int_val;
-				event.normal = false;
+				event.set_abnormal_sig(int_val);
 			} else {
 				dprintf( D_ALWAYS, "(%d.%d) Job ad lacks %s.  "
 						 "Signal code unknown.\n", cluster, proc, 
 						 ATTR_ON_EXIT_SIGNAL);
-				event.normal = false;
+				event.set_abnormal_sig();
 					// TODO What about event.signalNumber?
 			}
 		} else {
 			if( job_ad->LookupInteger(ATTR_ON_EXIT_CODE, int_val) ) {
-				event.normal = true;
-				event.returnValue = int_val;
+				event.set_normal_term(int_val);
 			} else {
 				dprintf( D_ALWAYS, "(%d.%d) Job ad lacks %s.  "
 						 "Return code unknown.\n", cluster, proc, 
 						 ATTR_ON_EXIT_CODE);
-				event.normal = false;
+				event.set_abnormal_sig();
 					// TODO What about event.signalNumber?
 			}
 		}
+	} else if( job_ad->LookupInteger(ATTR_ON_EXIT_CODE, int_val) ) {
+		event.set_normal_term(int_val);
 	} else {
 		dprintf( D_ALWAYS,
-				 "(%d.%d) Job ad lacks %s.  Final state unknown.\n",
-				 cluster, proc, ATTR_ON_EXIT_BY_SIGNAL);
-		event.normal = false;
+				 "(%d.%d) Job ad lacks " ATTR_ON_EXIT_BY_SIGNAL " and " ATTR_ON_EXIT_CODE ".  Final state unknown.\n",
+				 cluster, proc);
+		event.set_abnormal_sig();
 			// TODO What about event.signalNumber?
 	}
 

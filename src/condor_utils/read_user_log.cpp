@@ -1198,6 +1198,20 @@ ULogEventOutcome ReadUserLog::readEventNormal( ULogEvent *& event )
 		if (ulf.atEnd()) {
 			ulf.clearEof();
 			ulf.attach(nullptr);
+			// If we read part of a line before hitting EOF, the writer is
+			// still writing this event's header: a single write() that
+			// crosses a page boundary can be seen half done.  Rewind so the
+			// whole header is read on the next call.  Otherwise the partial
+			// header is lost, the rest of the line fails to parse, and the
+			// event is lost.
+			if (headbuf[0] != '\0') {
+				int r = fseek(m_fp, filepos, SEEK_SET);
+				if (r != 0) {
+					dprintf(D_ALWAYS, "ReadUserLog: fseek() to %ld failed after partial event header, errno %d\n", filepos, errno);
+					Unlock();
+					return ULOG_UNK_ERROR;
+				}
+			}
 			Unlock();
 			return ULOG_NO_EVENT;
 		}

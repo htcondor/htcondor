@@ -157,6 +157,25 @@
   being set to ``False``, and likewise for IPv6.
   :jira:`3970`
 
+- Fixed several bugs in :py:meth:`htcondor2.Credd.check_user_service_creds`
+  that caused it to always raise an exception.  Also fixed the
+  :py:class:`htcondor2.CredCheck` it returns, whose ``present`` attribute
+  and truth value were inverted, so that they are now ``True`` when the
+  credentials are present.
+  :jira:`4112`
+- Fixed a rare bug where a program reading a job event log, including
+  *condor_dagman*, :tool:`condor_wait`, and :py:class:`htcondor2.JobEventLog`,
+  could lose an event if it read the log while that event was being
+  written.  When *condor_dagman* lost a job's terminate or abort event,
+  the DAG could stop making progress until DAGMan's periodic queue check
+  aborted it with a rescue DAG, and resubmitting the rescue DAG would run
+  that node's job again.  This bug was introduced in HTCondor 23.5.2.
+  :jira:`4134`
+
+- Fixed a bug where :tool:`condor_wait` would omit the ``ReturnValue`` when
+  echoing the terminate event for a job that terminated normally with a negative exit code.
+  :jira:`4130`
+
 *** 26.0.2 bugs
 
 - :tool:`condor_tail` should now work on files larger than 2 Gb in size.

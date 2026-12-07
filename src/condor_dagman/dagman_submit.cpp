@@ -96,9 +96,7 @@ SubmitResult DagSubmit::FakeSubmit(Node& node, CondorID& condorID, const std::st
 	termEvent.cluster = condorID._cluster;
 	termEvent.proc = condorID._proc;
 	termEvent.subproc = condorID._subproc;
-	termEvent.normal = true;
-	termEvent.returnValue = 0;
-	termEvent.signalNumber = 0;
+	termEvent.set_normal_term(0);
 
 	if (!ulog.writeEvent(&termEvent)) {
 		EXCEPT("Error: writing dummy terminated event for NOOP node failed!");
