@@ -522,6 +522,7 @@ endif()
 			endif()
 			condor_pl_test(test_dag_node_weak_dependencies "Test DAG node weak parent/child dependencies" "dagman;quick;ctest" CTEST DEPENDS "src/condor_tests/ornithology;src/condor_tests/conftest.py")
 			condor_pl_test(test_dagman_node_status_formats "Test DAGMan NODE_STATUS_FILE CLASSAD/JSON x pretty/compact print formats" "dagman;quick;ctest" CTEST DEPENDS "src/condor_tests/ornithology;src/condor_tests/conftest.py")
+			condor_pl_test(test_dagman_node_status_group_by_category "Test DAGMan NODE_STATUS_FILE GROUP-BY CATEGORY summaries" "dagman;quick;ctest" CTEST DEPENDS "src/condor_tests/ornithology;src/condor_tests/conftest.py")
 			if (NOT WINDOWS)
 				condor_pl_test(test_vault_credential "Test handling of vault credentials" "quick;ctest" CTEST DEPENDS "src/condor_tests/ornithology;src/condor_tests/conftest.py")
 
