@@ -22,7 +22,6 @@
 
 #include "condor_common.h"      /* for <stdio.h> */
 #include "condor_id.h"
-#include "throttle_by_category.h"
 #include "read_multiple_logs.h"
 #include "CondorError.h"
 #include "submit_utils.h"
@@ -33,7 +32,6 @@
 #include <functional>
 #include <set>
 
-class ThrottleByCategory;
 class Dag;
 
 // Local DAGMan includes
@@ -359,9 +357,17 @@ public:
 	int GetSubPrio() const { return subPriority; }
 
 	// Set node category
-	void SetCategory(const char *categoryName, ThrottleByCategory &catThrottles);
-	// Get node throttle category
-	ThrottleByCategory::ThrottleInfo* GetThrottleInfo() { return _throttleInfo; }
+	void SetCategory(const std::string_view name) {
+		ASSERT(_type != NodeType::FINAL);
+		ASSERT(_type != NodeType::SERVICE);
+
+		// Take new reference before releasing the old in case they are the same string
+		std::string_view old = m_category;
+		m_category = DAG::STRING_SPACE::DEDUP(name);
+		if ( ! old.empty()) { DAG::STRING_SPACE::FREE(old); }
+	}
+	std::string_view GetCategory() const { return m_category; }
+	bool HasCategory() const { return !m_category.empty(); }
 
 	// Get the jobstate.log job tag for this node.
 	const char* GetJobstateJobTag();
@@ -461,7 +467,6 @@ private:
 
 	CondorID _CondorID{}; // Associated job ID (24 bytes)
 
-	ThrottleByCategory::ThrottleInfo *_throttleInfo{nullptr}; // Node category throttle (node doesn't own pointer)
 	std::vector<JobDetails> jobs{}; // Vector of information pertaining to one job
 	std::vector<NodeVar> varsFromDag{}; // Variables add to job list at submit time
 
@@ -472,6 +477,7 @@ private:
 	std::string_view _cmdFile{}; // Job list submit file... Do not malloc or free!
 	std::string_view _dagFile{}; // SubDAG filename
 	std::string_view _jobTag{}; // Nodes job tag for the jobstate log ("-" if not specified)
+	std::string_view m_category{}; // Category name to which this node belongs
 
 	time_t _lastEventTime{0}; // The time of the most recent event related to this job.
 

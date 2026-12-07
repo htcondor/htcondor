@@ -113,6 +113,10 @@ Dag::~Dag() {
 
 	for (auto& [_, splice] : _splices) { delete splice; }
 
+	// Release string space references held as category names
+	for (const auto& [name, _] : m_categories) { DAG::STRING_SPACE::FREE(name); }
+	m_categories.clear();
+
 	// And remove them from the vector
 	_nodes.clear();
 	_service_nodes.clear();
@@ -1369,6 +1373,43 @@ Node* Dag::FindNodeByEventID(const CondorID condorID) const {
 	return node;
 }
 
+//---------------------------------------------------------------------------
+Category& Dag::CreateOrGetCategory(const std::string_view name) {
+	auto it = m_categories.find(name);
+	if (it != m_categories.end()) { return it->second; }
+
+	// Only take a string space reference when creating a new category
+	auto [new_it, _] = m_categories.emplace(DAG::STRING_SPACE::DEDUP(name), Category{});
+	return new_it->second;
+}
+
+//---------------------------------------------------------------------------
+// Global categories (names beginning with '+') are shared across splices
+static bool IsGlobalCategory(const std::string_view name) { return name.starts_with('+'); }
+
+//---------------------------------------------------------------------------
+void Dag::PrefixAllCategoryNames(const std::string& prefix) {
+	std::map<std::string_view, Category> prefixed{};
+
+	for (auto& [name, category] : m_categories) {
+		// Don't change category names for global categories (names
+		// starting with '+') (allows nodes in different splices to
+		// be in the same category).
+		std::string_view new_name = IsGlobalCategory(name)
+			? DAG::STRING_SPACE::DEDUP(name)
+			: DAG::STRING_SPACE::DEDUP(prefix + std::string(name));
+
+		for (Node* node : category.Nodes()) { node->SetCategory(new_name); }
+
+		auto [_, inserted] = prefixed.emplace(new_name, std::move(category));
+		if ( ! inserted) { EXCEPT("Error prefixing category %s with %s", name.data(), prefix.c_str()); }
+
+		DAG::STRING_SPACE::FREE(name);
+	}
+
+	m_categories = std::move(prefixed);
+}
+
 //-------------------------------------------------------------------------
 void Dag::PrintDagFiles(const std::list<std::string>& dagFiles) {
 	if (dagFiles.size() > 1) {
@@ -1573,10 +1614,9 @@ int Dag::SubmitReadyNodes(const Dagman& dm) {
 		}
 
 		// Check for throttling by node category.
-		ThrottleByCategory::ThrottleInfo* catThrottle = node->GetThrottleInfo();
-		if (catThrottle && catThrottle->isSet() && catThrottle->_currentJobs >= catThrottle->_maxJobs) {
+		if (node->HasCategory() && GetCategory(node->GetCategory()).Throttle()) {
 			debug_printf(DEBUG_DEBUG_1, "Node %s deferred by category throttle (%s, %d)\n", node->GetNodeName(),
-			             catThrottle->_category->c_str(), catThrottle->_maxJobs);
+			             node->GetCategory().data(), GetCategory(node->GetCategory()).GetLimit());
 			deferredNodes.push_back(node);
 			_catThrottleDeferredCount++;
 		} else if (dagOpts[shallow::b::DryRun]) {
@@ -2961,22 +3001,20 @@ void Dag::PrintPendingNodes() const {
 
 //-------------------------------------------------------------------------
 void Dag::CheckThrottleCats() {
-	for (const auto& throttle : *_catThrottles.GetThrottles()) {
-		ThrottleByCategory::ThrottleInfo* info = throttle.second;
-		debug_dprintf(D_TEST, DEBUG_NORMAL, "CHECK CATEGORY %s %d %d\n", info->_category->c_str(), info->_totalJobs,
-		              info->_maxJobs);
-		debug_printf(DEBUG_DEBUG_1, "Category %s has %d jobs, throttle setting of %d\n", info->_category->c_str(), info->_totalJobs,
-		             info->_maxJobs);
-		ASSERT(info->_totalJobs >= 0);
-		if (info->_totalJobs < 1) {
+	for (const auto& [name, category] : m_categories) {
+		debug_dprintf(D_TEST, DEBUG_NORMAL, "CHECK CATEGORY %s %zu %d\n", name.data(), category.size(), category.GetLimit());
+		debug_printf(DEBUG_DEBUG_1, "Category %s has %zu nodes, throttle setting of %d\n", name.data(), category.size(),
+		             category.GetLimit());
+
+		if (category.empty()) {
 			debug_printf(DEBUG_NORMAL,
 			             "Warning: category %s has no assigned nodes, so the throttle setting (%d) will have no effect\n",
-			             info->_category->c_str(), info->_maxJobs);
+			             name.data(), category.GetLimit());
 			check_warning_strictness(DAG_STRICT_2);
 		}
 
-		if (!info->isSet()) {
-			debug_printf(DEBUG_NORMAL, "Warning: category %s has no throttle value set\n", info->_category->c_str());
+		if ( ! category.HasLimit()) {
+			debug_printf(DEBUG_DEBUG_1, "Warning: category %s has no throttle value set\n", name.data());
 			check_warning_strictness(DAG_STRICT_2);
 		}
 	}
@@ -3592,9 +3630,10 @@ void Dag::UpdateNodeCounts(Node* node, int change) {
 	_numNodesSubmitted += change;
 	ASSERT(_numNodesSubmitted >= 0);
 
-	if (node->GetThrottleInfo()) {
-		node->GetThrottleInfo()->_currentJobs += change;
-		ASSERT(node->GetThrottleInfo()->_currentJobs >= 0);
+	if (node->HasCategory()) {
+		Category& category = GetCategory(node->GetCategory());
+		ASSERT(change >= 0 || category.Active() >= static_cast<size_t>(-change));
+		category.UpdateActive(change);
 	}
 }
 
@@ -3845,7 +3884,11 @@ OwnedMaterials* Dag::RelinquishNodeOwnership(void) {
 	_nodes.clear();
 
 	// shove it into a packet and give it back
-	return new OwnedMaterials(nodes, &_catThrottles, _reject, _firstRejectLoc);
+	// 2. Hand off categories (and their string space name references)
+	auto* om = new OwnedMaterials(nodes, std::move(m_categories), _reject, _firstRejectLoc);
+	m_categories.clear();
+
+	return om;
 }
 
 //---------------------------------------------------------------------------
@@ -3929,20 +3972,32 @@ void Dag::AssumeOwnershipofNodes(const std::string& spliceName, OwnedMaterials* 
 
 	// Note: by the time we get to here, all category names have already
 	// been prefixed with the proper scope.
-	ThrottleByCategory::ThrottleInfo* spliceThrottle;
-	for (const auto& throttle : *om->throttles->GetThrottles()) {
-		spliceThrottle = throttle.second;
-		ThrottleByCategory::ThrottleInfo* mainThrottle = _catThrottles.GetThrottleInfo(spliceThrottle->_category);
-		if (mainThrottle && mainThrottle->isSet() && mainThrottle->_maxJobs != spliceThrottle->_maxJobs) {
+	for (auto& [name, splice_cat] : om->categories) {
+		auto it = m_categories.find(name);
+		if (it == m_categories.end()) {
+			// New category to this DAG: take the category and its name reference as is
+			m_categories.emplace(name, std::move(splice_cat));
+			continue;
+		}
+
+		Category& main_cat = it->second;
+		if (main_cat.HasLimit() && main_cat.GetLimit() != splice_cat.GetLimit()) {
 			debug_printf(DEBUG_NORMAL,
 			             "Warning: higher-level (%s) maxjobs value of %d for category %s overrides splice %s value of %d\n",
-			             _spliceScope.c_str(), mainThrottle->_maxJobs, mainThrottle->_category->c_str(), spliceName.c_str(),
-			             spliceThrottle->_maxJobs);
+			             _spliceScope.c_str(), main_cat.GetLimit(), name.data(), spliceName.c_str(),
+			             splice_cat.GetLimit());
 			check_warning_strictness(DAG_STRICT_2);
 		} else {
-			_catThrottles.SetThrottle(spliceThrottle->_category, spliceThrottle->_maxJobs);
+			main_cat.SetLimit(splice_cat.GetLimit());
 		}
+
+		// Merge splice category nodes into the existing category
+		for (Node* node : splice_cat.Nodes()) { main_cat.push_back(node); }
+
+		// This DAG already holds a reference to the name, so release the splice's
+		DAG::STRING_SPACE::FREE(name);
 	}
+	om->categories.clear();
 
 	// 1. Take ownership of the nodes
 
@@ -3956,19 +4011,8 @@ void Dag::AssumeOwnershipofNodes(const std::string& spliceName, OwnedMaterials* 
 		if ((*nodes)[i]->NoChildren()) { _splice_terminal_nodes.push_back((*nodes)[i]); }
 	}
 
-	// 1. Take ownership of the nodes
-	// 1b. Re-set the node categories (if any) so they point to the
-	// ThrottleByCategory object in *this* DAG rather than the splice
-	// DAG (which will be deleted soon).
-	for (i = 0; i < nodes->size(); i++) {
-		Node* tmpNode = (*nodes)[i];
-		spliceThrottle = tmpNode->GetThrottleInfo();
-		if (spliceThrottle) {
-			// Now re-set the category in the node, so that the
-			// category info points to the upper DAG rather than the splice DAG.
-			tmpNode->SetCategory(spliceThrottle->_category->c_str(), _catThrottles);
-		}
-	}
+	// Note: Nodes only reference their category by name (already prefixed
+	// with the proper scope), so no per-node category fixup is required.
 
 	// 1c. Copy the nodes into _nodes.
 	for (i = 0; i < nodes->size(); i++) { _nodes.push_back((*nodes)[i]); }

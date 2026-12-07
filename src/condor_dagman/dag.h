@@ -28,7 +28,6 @@
 #include "read_multiple_logs.h"
 #include "check_events.h"
 #include "condor_id.h"
-#include "throttle_by_category.h"
 #include "../condor_utils/dagman_utils.h"
 #include "jobstate_log.h"
 #include "dagman_classad.h"
@@ -37,10 +36,14 @@
 #include "dagman_submit.h"
 #include "throttles.hpp"
 #include "edge.h"
+#include "category.hpp"
 #include <ranges>
 #include <filesystem>
 #include <system_error>
 #include <numeric>
+#include <map>
+#include <string>
+#include <string_view>
 
 #include <queue>
 
@@ -126,9 +129,9 @@ class OwnedMaterials
 	public:
 		// this structure owns the containers passed to it, but not the memory 
 		// contained in the containers...
-		OwnedMaterials(std::vector<Node*> *a, ThrottleByCategory *tr,
+		OwnedMaterials(std::vector<Node*> *a, std::map<std::string_view, Category>&& cats,
 				bool reject, std::string firstRejectLoc ) :
-				nodes (a), throttles (tr), _reject(reject),
+				nodes (a), categories (std::move(cats)), _reject(reject),
 				_firstRejectLoc(firstRejectLoc) {};
 		~OwnedMaterials() 
 		{
@@ -136,7 +139,9 @@ class OwnedMaterials
 		};
 
 	std::vector<Node*> *nodes;
-	ThrottleByCategory *throttles;
+	// Category names (keys) are string space references owned by this object
+	// until handed off to (or released by) the receiving DAG
+	std::map<std::string_view, Category> categories;
 	bool _reject;
 	std::string _firstRejectLoc;
 };
@@ -229,6 +234,13 @@ public:
 		}
 	};
 	bool NodeExists(const char *nodeName) const; // Check if node with provided name exists in DAG
+
+	// Get named category, creating it if it does not exist
+	Category& CreateOrGetCategory(const std::string_view name);
+	// Get existing named category
+	Category& GetCategory(const std::string_view name) { return m_categories.at(name); }
+	// Prefix all non-global category names with the provided splice scope
+	void PrefixAllCategoryNames(const std::string& prefix);
 
 	inline void SetStatus(DagStatus status, bool force = false) {
 		if (force) {
@@ -405,7 +417,6 @@ public:
 	const DagmanOptions &dagOpts; // DAGMan command line options
 	const DagmanConfig &config; // DAGMan configuration values
 	const Throttles& throttles; // DAGMan configured throttles
-	ThrottleByCategory _catThrottles;
 
 	const int MAX_SIGNAL{64}; // Maximum signal number we can deal with in error handling
 
@@ -512,6 +523,8 @@ private:
 	std::map<node_id_t, Node*> _nodeIDHash{};
 	std::map<int, Node*> _condorIDHash{};
 	std::map<int, Node*> _noopIDHash{};
+
+	std::map<std::string_view, Category> m_categories{};
 
 	std::map<std::string, Dag*> _splices{};
 	std::vector<Node*> _splice_initial_nodes{}; // All nodes with no parents

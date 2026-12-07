@@ -233,8 +233,13 @@ bool DagProcessor::ProcessCommand(const Dagman& dm, const DagCmd& cmd, Dag& dag,
 		break;
 	case DAG::CMD::MAXJOBS: {
 		const MaxJobsCommand* mjc = DAG::DERIVE_CMD<MaxJobsCommand>(cmd);
-		std::string category = mjc->GetCategory();
-		dag._catThrottles.SetThrottle(&category, mjc->GetLimit());
+		Category& category = dag.CreateOrGetCategory(mjc->GetCategory());
+		if (category.HasLimit() && category.GetLimit() != mjc->GetLimit()) {
+			debug_printf(DEBUG_NORMAL, "Warning: new maxjobs value %d for category %s overrides old value %d\n",
+			             mjc->GetLimit(), mjc->GetCategory().c_str(), category.GetLimit());
+			check_warning_strictness(DAG_STRICT_3);
+		}
+		category.SetLimit(mjc->GetLimit());
 	} break;
 	case DAG::CMD::CONNECT: {
 		const auto& [s1, s2] = (DAG::DERIVE_CMD<ConnectCommand>(cmd))->GetSplices();
@@ -395,7 +400,7 @@ bool DagProcessor::ProcessSplice(const Dagman& dm, Dag& dag, const SpliceCommand
 	}
 
 	splice_dag->PrefixAllNodeNames(scope);
-	splice_dag->_catThrottles.PrefixAllCategoryNames(scope);
+	splice_dag->PrefixAllCategoryNames(scope);
 
 	// Print out a useful piece of debugging...
 	if (DEBUG_LEVEL(DEBUG_DEBUG_1)) {
@@ -741,7 +746,24 @@ bool DagProcessor::ProcessCategory(const CategoryCommand* cat, Dag& dag, int dag
 				return false;
 			}
 
-			node->SetCategory(cat->GetCategory().c_str(), dag._catThrottles);
+			// Check if this node already has a category
+			if (node->HasCategory()) {
+				// If adding node to same category then continue to next node
+				if (node->GetCategory() == cat->GetCategory()) {
+					continue;
+				}
+
+				debug_printf(DEBUG_NORMAL, "Warning: new category %s for node %s overrides old value %s\n",
+				             cat->GetCategory().c_str(), node->GetNodeName(), node->GetCategory().data());
+				check_warning_strictness(DAG_STRICT_3);
+
+				// Remove this node from the current old category
+				dag.GetCategory(node->GetCategory()).erase(node);
+			}
+
+			// Create/Get new category then associate node to it & it to node
+			dag.CreateOrGetCategory(cat->GetCategory()).push_back(node);
+			node->SetCategory(cat->GetCategory());
 		}
 
 		if (!found_a_node) {
