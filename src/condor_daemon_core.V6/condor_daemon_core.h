@@ -2132,7 +2132,7 @@ class DaemonCore : public Service
 		bool            release_pending{false};
 
 		bool registered() const {
-			return !release_pending && (handler || handlercpp || std_handler);
+			return (!release_pending) && (handler || handlercpp || std_handler);
 		}
     };
 
