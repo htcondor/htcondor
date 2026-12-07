@@ -208,6 +208,10 @@ public:
 	}
 	HandlerDispatchGuard(const HandlerDispatchGuard &) = delete;
 	HandlerDispatchGuard &operator=(const HandlerDispatchGuard &) = delete;
+	// Not movable either: a moved-from guard would still restore in_handler
+	// and release std_handler in its destructor.
+	HandlerDispatchGuard(HandlerDispatchGuard &&) = delete;
+	HandlerDispatchGuard &operator=(HandlerDispatchGuard &&) = delete;
 private:
 	Ent &m_ent;
 	bool m_was_in_handler;
