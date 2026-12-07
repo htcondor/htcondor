@@ -145,6 +145,7 @@ class Condor:
         submit_user : str = None,
         condor_user : str = None,
         use_sudo: Optional[bool] = None,
+        master_env: Optional[Mapping[str, str]] = None,
     ):
         """
         Parameters
@@ -167,6 +168,11 @@ class Condor:
             If ``True``, start condor_master with sudo. If ``None`` (default),
             checks HTCONDOR_TEST_USE_SUDO environment variable. If ``False``,
             never use sudo even if environment variable is set.
+        master_env
+            Environment variables to set for the condor_master (and so for
+            every daemon it starts), on top of this process's environment.
+            Use this, rather than setting ``os.environ``, for anything the
+            daemons need: sudo does not pass this process's environment on.
         """
         self.submit_user = submit_user
         
@@ -198,6 +204,7 @@ class Condor:
         if config is None:
             config = {}
         self.config = {k: v if v is not None else "" for k, v in config.items()}
+        self.master_env = dict(master_env or {})
         self.raw_config = raw_config or ""
 
         self.clean_local_dir_before = clean_local_dir_before
@@ -393,19 +400,30 @@ class Condor:
             master_bin = shutil.which("condor_master")
             cmd = [master_bin, "-f"]
             
+            popen_env = None
             if self.use_sudo:
+                if self.master_env:
+                    # Set these with env(1), running as root, rather than
+                    # as VAR=value arguments to sudo: sudo refuses some
+                    # variables (e.g. KRB5_CONFIG, KRB5_KTNAME) as unsafe.
+                    cmd = [shutil.which("env")] + [
+                        f"{k}={v}" for k, v in self.master_env.items()
+                    ] + cmd
                 # Pass CONDOR_CONFIG explicitly: sudo-rs (the default sudo
                 # on Ubuntu 26.04+) ignores a bare -E.
                 cmd = ["sudo", f"CONDOR_CONFIG={self.config_file.as_posix()}"] + cmd
                 logger.info(
                     f"Starting condor_master with sudo (will run as {self.condor_user or 'root'})"
                 )
+            elif self.master_env:
+                popen_env = dict(os.environ)
+                popen_env.update(self.master_env)
 
             # Keep the master's stdout/stderr, so that a master which dies
             # before it can write its log leaves some trace of why.
             with self.master_stderr_file.open(mode="a") as out:
                 self.condor_master = subprocess.Popen(
-                    cmd, stdout=out, stderr=subprocess.STDOUT
+                    cmd, stdout=out, stderr=subprocess.STDOUT, env=popen_env
                 )
 
             logger.debug(

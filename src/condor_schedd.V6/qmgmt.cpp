@@ -98,8 +98,9 @@ ClassAdLog<K,AD>::filter_iterator::operator++(int)
 		AD tmp_ad;
 		if (m_options & JOB_QUEUE_ITERATOR_OPT_CLUSTER_BEFORE_PROC) {
 			if (m_aux) { // m_aux will be the job ad as we iterate the joblist for a cluster
+				// m_aux is only ever set from FirstJob()/NextJob(), so it is always a JobQueueJob
 				tmp_ad = m_aux;
-				JobQueueJob* job = dynamic_cast<JobQueueJob*>(tmp_ad);
+				JobQueueJob* job = static_cast<JobQueueJob*>(tmp_ad);
 				JobQueueCluster* cad = job->Cluster();
 				ASSERT(cad->jid.cluster == job->jid.cluster);
 				m_aux = cad->NextJob(job);
@@ -108,7 +109,7 @@ ClassAdLog<K,AD>::filter_iterator::operator++(int)
 				if (tmp_ad) {
 					if (tmp_ad->IsCluster()) {
 						// next job is the first proc ad.
-						m_aux = dynamic_cast<JobQueueCluster*>(tmp_ad)->FirstJob();
+						m_aux = static_cast<JobQueueCluster*>(tmp_ad)->FirstJob();
 					} else if (tmp_ad->IsJob()) {
 						// we skip jobs that we iterate out of the hashtable, because
 						// we also see them as we iterate the joblist for each cluster
@@ -9027,7 +9028,7 @@ rewriteSpooledJobAd(ClassAd *job_ad, int cluster, int proc, bool modify_ad)
 		std::vector<std::string> old_paths;
 		std::string new_paths;
 		if ( AttrIsList[attrIndex] ) {
-			old_paths = split(buf);
+			old_paths = split(buf, ",");
 		} else {
 			old_paths.emplace_back(buf);
 		}

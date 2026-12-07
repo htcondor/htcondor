@@ -94,7 +94,7 @@ the negotiation cycle is to match slots to submitters and their jobs.
    This is the equivalent of running :tool:`condor_status`.  If
    :macro:`NEGOTIATOR_CONSIDER_PREEMPTION` is false, only use idle slots.
    This means preemption can't happen, but negotiation will be much faster.
-#. Obtain a list of all job submitters
+#. Obtain a list of all job submitters, subject to :macro:`NEGOTIATOR_SUBMITTER_CONSTRAINT`.
    This is the equivalent of running :tool:`condor_status` -submitters.
 #. Sort the list of all job submitters based on the Effective User Priority (EUP) (see
    below for an explanation of EUP). The submitter with the lowest numerical priority is first.
