@@ -4075,6 +4075,25 @@ Starter::updateX509Proxy( int cmd, Stream* s )
 	ASSERT(s);
 	ReliSock* rsock = (ReliSock*)s;
 	ASSERT(jic);
+
+		// This replaces the job's X.509 proxy with whatever the peer
+		// sends.  It is registered at WRITE, which the recommended
+		// configuration gives to any authenticated peer, so check that
+		// the peer is the job's shadow (over the claim session), the job
+		// owner, or a daemon, as for the other job-owner commands.
+	char const *fqu = rsock->getFullyQualifiedUser();
+	std::string job_owner;
+	getJobOwnerFQUOrDummy(job_owner);
+	bool authorized = fqu && (
+		strcmp(fqu, SUBMIT_SIDE_MATCHSESSION_FQU) == 0 ||
+		job_owner == fqu ||
+		daemonCore->Verify(getCommandStringSafe(cmd), DAEMON, rsock->peer_addr(), fqu));
+	if ( ! authorized) {
+		dprintf(D_ALWAYS, "Unauthorized attempt to update the job's X.509 proxy by '%s' from %s\n",
+			fqu ? fqu : "", rsock->peer_description());
+		return FALSE;
+	}
+
 	return jic->updateX509Proxy(cmd,rsock) ? TRUE : FALSE;
 }
 
