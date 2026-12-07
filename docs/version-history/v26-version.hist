@@ -19,6 +19,12 @@
 
 *** 26.3.0 bugs
 
+- Fixed a bug where if the *condor_schedd* crashed hard, any *condor_dagman*
+  processes running would not notice their parent had gone away, and would
+  keep running.  If the *condor_schedd* then restarted, it would try to
+  start a new instance of *condor_dagman*, which would fail to start.
+  :jira:`4139`
+
 *** 26.0.3 bugs
 
 - Fixed a rare bug that would cause the *condor_procd*, and then
@@ -32,6 +38,7 @@
   immediately at job exit time, instead of waiting for the *condor_schedd*
   to restart.
   :jira:`4096`
+
 *** 26.3.0 bugs
 
 - HTCondor now uses CCB streaming mode whenever the target's contact is
