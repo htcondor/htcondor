@@ -6530,6 +6530,10 @@ void CreateProcessForkit::exec() {
 		if( !m_privateinheritbuf.empty() ) {
 			m_envobject.SetEnv( ENV_CONDOR_PRIVATE, m_privateinheritbuf.c_str() );
 		}
+	} else if( HAS_DCJOBOPT_PASS_CONDOR_INHERIT_ONLY(m_job_opt_mask) ) {
+			// Clean environment, but the child still gets the public
+			// inherit buffer (our pid and address); never the private one.
+		m_envobject.SetEnv( ENV_CONDOR_INHERIT, m_inheritbuf.c_str() );
 	}
 
 		// Now we add/override  things that must ALWAYS be in the child's 
@@ -7691,6 +7695,9 @@ int DaemonCore::Create_Process(
 			if( !privateinheritbuf.empty() ) {
 				job_environ.SetEnv( ENV_CONDOR_PRIVATE, privateinheritbuf.c_str() );
 			}
+		} else if( HAS_DCJOBOPT_PASS_CONDOR_INHERIT_ONLY(job_opt_mask) ) {
+				// See the matching comment in CreateProcessForkit::exec().
+			job_environ.SetEnv( ENV_CONDOR_INHERIT, inheritbuf.c_str() );
 		}
 
 

@@ -677,11 +677,20 @@ DCTokenRequester::daemonUpdateCallback(bool success, Sock *sock, CondorError *er
 void
 check_parent(int /* tid */)
 {
-	if ( daemonCore->Is_Pid_Alive( daemonCore->getppid() ) == FALSE ) {
+	pid_t parent_pid = daemonCore->getppid();
+
+		// Circuit breaker: with no CONDOR_INHERIT, ppid is 0, and probing
+		// it would mean kill(0, 0) -- a signal to our own process group,
+		// which always "succeeds".  Never send a signal to a pid below 1.
+	if ( parent_pid < 1 ) {
+		return;
+	}
+
+	if ( daemonCore->Is_Pid_Alive( parent_pid ) == FALSE ) {
 		// our parent is gone!
 		dprintf(D_ALWAYS,
 			"Our parent process (pid %d) went away; shutting down fast\n",
-			daemonCore->getppid());
+			parent_pid);
 		daemonCore->Signal_Myself(SIGQUIT); // SIGQUIT means shutdown fast
 	}
 }

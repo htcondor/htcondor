@@ -12826,6 +12826,8 @@ Scheduler::start_sched_universe_job(const PROC_ID & job_id)
 	bool wrote_job_ad = false;
 	bool directory_exists = false;
 	bool success = false;
+	bool is_daemon_core = false;
+	int job_opt_mask = DCJOBOPT_NO_ENV_INHERIT;
 	FamilyInfo fi;
 
 	fi.max_snapshot_interval = 15;
@@ -13187,6 +13189,15 @@ Scheduler::start_sched_universe_job(const PROC_ID & job_id)
 		envobject.SetEnv(ENV_CONDOR_SEC_SESSION, cmd_secret.c_str());
 	} // End Scope
 
+	// A DaemonCore scheduler universe job (DAGMan sets IsDaemonCore unless
+	// DAGMAN_DISABLE_PORT, in which case it never reads CONDOR_INHERIT anyway)
+	// still gets a clean environment, but is told our pid via CONDOR_INHERIT
+	// so its parent check can notice if we die and it is orphaned.
+	userJob->LookupBool(ATTR_IS_DAEMON_CORE, is_daemon_core);
+	if (is_daemon_core) {
+		job_opt_mask |= DCJOBOPT_PASS_CONDOR_INHERIT_ONLY;
+	}
+
 	// Scheduler universe jobs should not be told about the shadow
 	// command socket in the inherit buffer.
 	daemonCore->SetInheritParentSinful(nullptr);
@@ -13199,7 +13210,7 @@ Scheduler::start_sched_universe_job(const PROC_ID & job_id)
 		 .env(&envobject)
 		 .std(inouterr)
 		 .niceInc(niceness)
-		 .jobOptMask(DCJOBOPT_NO_ENV_INHERIT)
+		 .jobOptMask(job_opt_mask)
 		 .coreHardLimit(core_size_ptr)
 		 );
 
