@@ -170,6 +170,12 @@
   and truth value were inverted, so that they are now ``True`` when the
   credentials are present.
   :jira:`4112`
+
+- Fixed a bug with the python method :py:meth:`htcondor2.Schedd.get_claims` 
+  that returned no claims when given no constraint.  Now it correctly returns
+  all claims when given no constraint.
+  :jira:`4144`
+
 - Fixed a rare bug where a program reading a job event log, including
   *condor_dagman*, :tool:`condor_wait`, and :py:class:`htcondor2.JobEventLog`,
   could lose an event if it read the log while that event was being
