@@ -165,7 +165,7 @@ bool LibrarianClient::IsTrackingFile([[maybe_unused]] const std::string& path) c
 	// The tracked (live) history file is not rotated and not deleted
 	static const char* sql =
 		"SELECT FileName, FileInode FROM Files"
-		" WHERE DateOfDeletion IS NULL AND (DateOfRotation IS NULL OR DateOfRotation = 0)";
+		" WHERE DateOfDeletion IS NULL AND DateOfRotation IS NULL";
 	sqlite3_stmt* stmt = nullptr;
 	if (sqlite3_prepare_v2(m_impl->db, sql, -1, &stmt, nullptr) != SQLITE_OK) {
 		dprintf(D_ERROR, "LibrarianClient: prepare failed: %s\n", sqlite3_errmsg(m_impl->db));
