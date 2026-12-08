@@ -1,0 +1,165 @@
+#!/usr/bin/env python3
+
+import json
+import time
+import urllib
+import requests
+import contextlib
+
+from typing import Optional, Dict, Any
+
+import classad2
+import htcondor2
+
+class RabbitMQHTTPSender:
+
+    def __init__(self,
+        host: str,
+        username: str,
+        password: str,
+        vhost: str,
+        routing_key: str,
+        exchange: str,
+    ):
+        self.host = host
+        self.url = f"https://{self.host}"
+        self.auth = (username, password)
+        self.headers = {"Content-Type": "application/json"}
+
+        self.vhost = urllib.parse.quote(vhost, safe="")
+        self.routing_key = routing_key
+        self.exchange = exchange
+
+        self.send_url       = f"{self.url}/api/exchanges/{self.vhost}/{self.exchange}/publish"
+        self.recv_url       = f"{self.url}/api/queues/{self.vhost}/{self.routing_key}/get"
+        self.declare_url    = f"{self.url}/api/queues/{self.vhost}/{self.routing_key}"
+
+
+    @contextlib.contextmanager
+    def session(self, verify: str = None):
+        session = requests.Session()
+        session.verify = verify
+        session.headers = self.headers
+        session.auth = self.auth
+
+        adapter = requests.adapters.HTTPAdapter(
+            pool_connections=1,
+            pool_maxsize=1,
+            pool_block=True,
+        )
+        session.mount("https://", adapter)
+
+        yield session
+
+
+    def get_ads(self,
+        session,
+        properties: Optional[Dict[str, Any]] = None
+    ) -> classad2.ClassAd:
+        payload = {
+            "count":    1024,
+            "ackmode":  "ack_requeue_false",
+            "encoding": "auto",
+        }
+
+        try:
+            response = session.post(
+                self.recv_url,
+                data=json.dumps(payload),
+                timeout=30,
+            )
+
+            blob = response.json()
+            classads = [classad2.ClassAd(entry["payload"]) for entry in blob]
+            return classads
+
+        except requests.exceptions.RequestException as re:
+            htcondor2.log(
+                htcondor2.LogLevel.Always,
+                f"requests.post() failed: {re}\n"
+            )
+        else:
+           if response.ok:
+                htcondor2.log(
+                    htcondor2.LogLevel.Verbose,
+                    "requests.post() succeeded"
+                )
+                return response
+           else:
+                htcondor2.log(
+                    htcondor2.LogLevel.Always,
+                    f"requests.post() failed: {response}\n{response.raw.data}"
+                )
+                return None
+
+
+def main():
+    htcondor2.set_subsystem('DASHBOARD_SINK')
+    htcondor2.enable_log()
+
+    host = htcondor2.param['DASHBOARD_HTTPS_HOST']
+    username = htcondor2.param['DASHBOARD_HTTPS_USERNAME']
+    password = htcondor2.param['DASHBOARD_HTTPS_PASSWORD']
+    vhost = htcondor2.param['DASHBOARD_HTTPS_VHOST']
+    routing_key = htcondor2.param['DASHBOARD_HTTPS_ROUTING_KEY']
+    exchange = htcondor2.param['DASHBOARD_HTTPS_EXCHANGE']
+
+    sender = RabbitMQHTTPSender(
+        host,
+        username,
+        password,
+        vhost,
+        routing_key,
+        exchange
+    )
+
+    pool = htcondor2.param.get('DASHBOARD_SINK_COLLECTOR')
+    i = htcondor2.param['DASHBOARD_SINK_INTERVAL']
+    try:
+        interval = int(i)
+    except ValueError:
+        htcondor2.log(
+                htcondor2.LogLevel.Always,
+                f"DASHBOARD_SINK_INTERVAL ('{i}') is not an integer"
+        )
+        return
+    collector = htcondor2.Collector(pool=pool)
+
+
+    with sender.session(verify="/home/tlmiller/condor/test/rabbitmq/ca_cert.pem") as session:
+        while True:
+            all_ads = list()
+
+            while True:
+                htcondor2.log(
+                    htcondor2.LogLevel.Always,
+                    f"Getting ads from broker..."
+                )
+                ads = sender.get_ads(session)
+                if len(ads) == 0:
+                    break
+                all_ads.extend(ads)
+
+            if len(all_ads) == 0:
+                htcondor2.log(
+                    htcondor2.LogLevel.Always,
+                    f"Broker had no ads, sleeping for {interval} seconds..."
+                )
+                time.sleep(interval)
+                continue
+
+            htcondor2.log(
+                htcondor2.LogLevel.Always,
+                f"Sending {len(all_ads)} ads to the collector..."
+            )
+            try:
+                collector.advertise(all_ads, 'UPDATE_STARTD_AD')
+            except htcondor2.HTCondorException:
+                htcondor2.log(
+                    htcondor2.LogLevel.Always,
+                    f"Failed to advertise ad."
+                )
+
+
+if __name__ == "__main__":
+    main()
