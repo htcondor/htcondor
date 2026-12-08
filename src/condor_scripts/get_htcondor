@@ -613,7 +613,7 @@ do_download() {
 }
 
 # Set global defaults
-CHANNEL_DIR="25.x"
+CHANNEL_DIR="26.x"
 DOWNLOAD_URL="https://htcss-downloads.chtc.wisc.edu"
 DRY_RUN=1
 sh_c='sh -c'
@@ -691,17 +691,17 @@ while [ $# -gt 0 ]; do
             ;;
         --channel)
             case $2 in
-                24.0|oldlts)
-                    CHANNEL_DIR="24.0"
-                    ;;
-                24.x)
-                    CHANNEL_DIR="24.x"
-                    ;;
-                25.0|lts|stable)
+                25.0|oldlts)
                     CHANNEL_DIR="25.0"
                     ;;
-                25.x|feature|current|latest|developer)
+                25.x)
                     CHANNEL_DIR="25.x"
+                    ;;
+                26.0|lts|stable)
+                    CHANNEL_DIR="26.0"
+                    ;;
+                26.x|feature|current|latest|developer)
+                    CHANNEL_DIR="26.x"
                     ;;
                 *)
                     echo "Illegal option $2 for --channel"
