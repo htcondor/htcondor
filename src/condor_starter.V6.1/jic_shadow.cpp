@@ -3526,7 +3526,7 @@ JICShadow::refreshSandboxCredentialsKRB()
 	const char * ccfilename = NULL;
 	const char * sandboxccfilename = NULL;
 	const char * user = nullptr;
-	char* cred_dir = nullptr;
+	std::string cred_dir;
 
 	if (!user_priv_is_initialized) {
 		dprintf(D_ERROR, "ERROR: in refreshSandboxCredentialsKRB() but user priv isn't initialized\n");
@@ -3543,19 +3543,18 @@ JICShadow::refreshSandboxCredentialsKRB()
 #endif
 
 	// construct filename to stat
-	cred_dir = param("SEC_CREDENTIAL_DIRECTORY_KRB");
-	if(!cred_dir) {
+	if (!param(cred_dir, "SEC_CREDENTIAL_DIRECTORY_KRB")) {
 		dprintf(D_ALWAYS, "ERROR: in refreshSandboxCredentialsKRB() but SEC_CREDENTIAL_DIRECTORY_KRB not defined!\n");
 		rc = false;
 		goto resettimer;
 	}
 
 	// stat the file
-	ccfilename = dircat(cred_dir, user, ".cc", ccfile);
+	ccfilename = dircat(cred_dir.c_str(), user, ".cc", ccfile);
 
 	struct stat syscred;
 	{
-		TemporaryPrivSentry senty;
+		TemporaryPrivSentry sentry;
 		set_root_priv();
 		rc = stat(ccfilename, &syscred);
 	}
