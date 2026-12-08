@@ -301,12 +301,9 @@ ToolDaemonProc::StartJob()
 		return FALSE;
 
 	} else {
+		condor_gettimestamp( pid_start_time );
 		starter->ReportProcessTracking(fi, this);
-
 		dprintf( D_ALWAYS, "Create_Process succeeded, pid=%d\n", JobPid );
-
-		condor_gettimestamp( job_start_time );
-
 		return TRUE;
 	}
 }

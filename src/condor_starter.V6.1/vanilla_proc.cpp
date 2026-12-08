@@ -779,14 +779,24 @@ bool Starter::GetFsRemaps(OsProc * up, FilesystemRemap * & remaps, bool include_
 	return TRUE;
 }
 
+void VanillaProc::AccumulateUsage(UserProc * other)
+{
+	VanillaProc * that = dynamic_cast<VanillaProc*>(other);
+	if (that && (that != this)) {
+		m_other_usage += that->m_checkpoint_usage;
+		m_other_usage += that->m_current_usage;
+		m_other_usage += that->m_other_usage;
+		numOtherUsage = that->numOtherUsage + 1;
+		first_start_time = (that->first_start_time.tv_sec > 0) ? that->first_start_time : that->pid_start_time;
+		dprintf(D_ZKM, "Accumulating task%d usage into task%d (num=%d) cpusec=%lld\n",
+			that->taskid, taskid, numOtherUsage,
+			(long long)m_other_usage.sys_cpu_time + (long long)m_other_usage.user_cpu_time);
+	}
+}
 
 bool
 VanillaProc::PublishUpdateAd( ClassAd* ad )
 {
-	static unsigned int max_rss = 0;
-#if HAVE_PSS
-	static unsigned int max_pss = 0;
-#endif
 
 	if (!m_proc_exited) {
 		if (daemonCore->Get_Family_Usage(JobPid, m_current_usage) == FALSE) {
@@ -797,9 +807,17 @@ VanillaProc::PublishUpdateAd( ClassAd* ad )
 	}
 
 	ProcFamilyUsage reported_usage = m_checkpoint_usage;
+	if (numOtherUsage && m_proc_exited) {
+		// once this proc has exited, include the other usage in our (final) report
+		reported_usage += m_other_usage;
+	}
 	reported_usage += m_current_usage;
 	reported_usage.percent_cpu = m_current_usage.percent_cpu; // fix percent_cpu, which is damaged by +=
 	ProcFamilyUsage * usage = & reported_usage;
+
+	dprintf(D_ZKM, "VanillaProc::PublishUpdateAd exited=true taskid=%d %s cpusec=%lld\n",
+		taskid, finalTask() ? "final": "",
+		(long long)usage->sys_cpu_time + usage->user_cpu_time);
 
         // prepare for updating "generic_stats" stats, call Tick() to update current time
     m_statistics.Tick();
@@ -808,11 +826,22 @@ VanillaProc::PublishUpdateAd( ClassAd* ad )
 	ad->Assign(ATTR_JOB_REMOTE_SYS_CPU, (double)usage->sys_cpu_time);
 	ad->Assign(ATTR_JOB_REMOTE_USER_CPU, (double)usage->user_cpu_time);
 	if (m_proc_exited) {
-		double job_duration = timersub_double( job_exit_time, job_start_time );
-		if (job_duration > 0) {
-			// job_start_time is reset on each self-checkpoint restart, so
+		double cpus_usage = -1;
+		if (numOtherUsage) {
+			// when (numOtherUsage && m_proc_exited_ "usage" is the cputime sum of all checkpoints and all tasks
+			// so we need to divide by the time between the first checkpoint/task and the exit time of this pid
+			// That makes this cpus_usage is the average for the whole activation.
+			// TODO: ideally we would use the sum of time spent with living task/checkpoint pids, but we don't have that.
+			double duration = timersub_double( pid_exit_time, first_start_time );
+			if (duration > 0) { cpus_usage = ((double)usage->sys_cpu_time + (double)usage->user_cpu_time) / duration; }
+		} else  {
+			// pid_start_time is reset on each self-checkpoint restart, so
 			// divide only this run's cpu, not that of all runs, by it
-			ad->Assign(ATTR_CPUS_USAGE, ((double)m_current_usage.sys_cpu_time + (double)m_current_usage.user_cpu_time) / job_duration);
+			double duration = timersub_double( pid_exit_time, pid_start_time );
+			if (duration > 0) { cpus_usage = ((double)m_current_usage.sys_cpu_time + (double)m_current_usage.user_cpu_time) / duration; }
+		}
+		if (cpus_usage >= 0) {
+			ad->Assign(ATTR_CPUS_USAGE, cpus_usage);
 		} else {
 			ad->AssignExpr(ATTR_CPUS_USAGE, "undefined");
 		}
@@ -822,10 +851,12 @@ VanillaProc::PublishUpdateAd( ClassAd* ad )
 
 	ad->Assign(ATTR_IMAGE_SIZE, usage->max_image_size);
 
-	if (usage->total_resident_set_size > max_rss) {
-		max_rss = usage->total_resident_set_size;
-	}
-	ad->Assign(ATTR_RESIDENT_SET_SIZE, max_rss);
+	// += of usage values will have set this to the max of the ProcFaimilyUsage class members
+	// but we have to keep a max_rss and max_pss in the VanillaProc class anyway
+	// because daemonCore->Get_Family_Usage() may not fill all members,
+	// sometimes total_resident_set_size will be 0.
+	m_max_rss = MAX(m_max_rss, usage->total_resident_set_size);
+	ad->Assign(ATTR_RESIDENT_SET_SIZE, m_max_rss);
 
 	std::string memory_usage;
 	if (param(memory_usage, "MEMORY_USAGE_METRIC", "((ResidentSetSize+1023)/1024)")) {
@@ -834,10 +865,9 @@ VanillaProc::PublishUpdateAd( ClassAd* ad )
 
 #if HAVE_PSS
 	if( usage->total_proportional_set_size_available ) {
-		if (usage->total_proportional_set_size > max_pss) {
-			max_pss = usage->total_proportional_set_size;
-		}
-		ad->Assign( ATTR_PROPORTIONAL_SET_SIZE, max_pss );
+		// += of usage values will have set this to the max
+		m_max_pss = MAX(m_max_pss, usage->total_proportional_set_size);
+		ad->Assign( ATTR_PROPORTIONAL_SET_SIZE, m_max_pss );
 	}
 #endif
 
@@ -869,14 +899,13 @@ VanillaProc::PublishUpdateAd( ClassAd* ad )
 	}
 #endif
 
-
 		// Update our knowledge of how many processes the job has
 	num_pids = usage->num_procs;
 
         // publish standardized "generic_stats" statistics
     m_statistics.Publish(*ad);
 
-		// Now, call our parent class's version
+		// Now, call our parent class's version (which in turn calls UserProc::PublishUpdateAd)
 	return OsProc::PublishUpdateAd( ad );
 }
 
@@ -928,11 +957,11 @@ VanillaProc::notifySuccessfulPeriodicCheckpoint( int checkpointNumber ) {
 	updateAd.Assign( ATTR_JOB_CHECKPOINT_NUMBER, checkpointNumber );
 
 	// UserProc::PublishUpdateAd() truncates, so we will too.
-	time_t lastCheckpointTime = job_exit_time.tv_sec;
+	time_t lastCheckpointTime = pid_exit_time.tv_sec;
 	updateAd.Assign( ATTR_JOB_LAST_CHECKPOINT_TIME, lastCheckpointTime );
 
 	// UserProc::PublishUpdateAd() truncates, so we will too.
-	int newlyCommittedTime = (int)timersub_double(job_exit_time, job_start_time);
+	time_t newlyCommittedTime = (time_t)timersub_double(pid_exit_time, pid_start_time);
 	updateAd.Assign( ATTR_JOB_NEWLY_COMMITTED_TIME, newlyCommittedTime );
 
 	starter->jic->periodicJobUpdate( & updateAd );
@@ -959,6 +988,9 @@ void VanillaProc::recordFinalUsage() {
 	if( daemonCore->Get_Family_Usage(JobPid, m_current_usage) == FALSE ) {
 		dprintf( D_ALWAYS, "error getting family usage for pid %d in "
 			"VanillaProc::JobReaper()\n", JobPid );
+	} else {
+		dprintf(D_ZKM, "recordFinalUsage for task%d cpusec=%lld\n",
+			taskid, (long long)m_current_usage.sys_cpu_time + m_current_usage.user_cpu_time);
 	}
 }
  

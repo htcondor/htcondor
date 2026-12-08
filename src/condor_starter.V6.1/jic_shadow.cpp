@@ -1103,16 +1103,18 @@ JICShadow::notifyGenericEvent( const ClassAd & event, int & rv ) {
 }
 
 bool
-JICShadow::notifyJobExit( int exit_status, int reason, UserProc*
-						  /* user_proc */ )
+JICShadow::notifyJobExit( int exit_status, int reason,
+	UserProc* /* user_proc */ )
 {
 	static bool wrote_local_log_event = false;
 
 	ClassAd ad;
 
 		// We want the update ad anyway, in case we want it for the
-		// LocalUserLog
-	publishUpdateAd( &ad );
+		// LocalUserLog. This calls starter->publishUpdateAd( ad )
+		// which walks through all of the reaped UserProcs
+		// so we can ignore the passed-in user_proc...
+	publishJobExitAd( &ad );
 
 		// depending on the exit reason, we want a different event. 
 		// however, don't write multiple events if we've already been
