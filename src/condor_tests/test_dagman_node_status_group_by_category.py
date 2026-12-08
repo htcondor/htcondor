@@ -351,16 +351,17 @@ def expected_ad_values(nonzero: dict) -> dict:
     return {attr: nonzero.get(attr, 0) for attr in SUMMARY_COUNTERS}
 
 def write_all_states_dag(path_to_sleep: str) -> str:
-    # DAGMan scripts: invoke the sleep script via the python interpreter rather than
-    # executing path_to_sleep directly. On Windows path_to_sleep is a .cmd wrapper
-    # (the original .py is removed), but the wrapper is also valid python source
+    # Invoke the sleep script via the python interpreter for all node jobs and scripts
+    # rather than executing path_to_sleep directly. On Windows path_to_sleep is a .cmd
+    # wrapper (the original .py is removed) that does not propagate python's exit code,
+    # but the wrapper is also valid python source
     script_cmd = f"{sys.executable} {path_to_sleep}"
 
     def job(name, args="0", universe="local", extra=""):
         return f"""
 JOB {name} {{
-    executable = {path_to_sleep}
-    arguments  = {args}
+    executable = {sys.executable}
+    arguments  = {path_to_sleep} {args}
     universe   = {universe}
     log        = node.log
     {extra}
