@@ -3385,13 +3385,18 @@ JICShadow::initUserCredentials() {
 		return false;
 	}
 
+	if (!user_priv_is_initialized) {
+		dprintf(D_ERROR, "ERROR: in refreshSandboxCredentialsKRB() but user priv isn't initialized\n");
+		return false;
+	}
+
 	// get username that was stored with InitUserIds
 	const char * user = get_user_loginname();
 #ifdef WIN32
 	const char * domain = get_user_domainname();
 #else
 	if (!user) {
-		user = getlogin();
+		user = get_real_username();
 	}
 	const char * domain = uid_domain ? uid_domain : "DOMAIN";
 #endif
@@ -3520,20 +3525,25 @@ JICShadow::refreshSandboxCredentialsKRB()
 	std::string sandboxccfile;
 	const char * ccfilename = NULL;
 	const char * sandboxccfilename = NULL;
+	const char * user = nullptr;
+	char* cred_dir = nullptr;
+
+	if (!user_priv_is_initialized) {
+		dprintf(D_ERROR, "ERROR: in refreshSandboxCredentialsKRB() but user priv isn't initialized\n");
+		rc = false;
+		goto resettimer;
+	}
 
 	// get username
-	const char * user = get_user_loginname();
+	user = get_user_loginname();
 #ifndef WIN32
 	if (!user) {
-		user = getlogin();
+		user = get_real_username();
 	}
 #endif
 
-	// declaring at top since we use goto for error handling
-	priv_state priv;
-
 	// construct filename to stat
-	char* cred_dir = param("SEC_CREDENTIAL_DIRECTORY_KRB");
+	cred_dir = param("SEC_CREDENTIAL_DIRECTORY_KRB");
 	if(!cred_dir) {
 		dprintf(D_ALWAYS, "ERROR: in refreshSandboxCredentialsKRB() but SEC_CREDENTIAL_DIRECTORY_KRB not defined!\n");
 		rc = false;
@@ -3544,9 +3554,11 @@ JICShadow::refreshSandboxCredentialsKRB()
 	ccfilename = dircat(cred_dir, user, ".cc", ccfile);
 
 	struct stat syscred;
-	priv = set_root_priv();
-	rc = stat(ccfilename, &syscred);
-	set_priv(priv);
+	{
+		TemporaryPrivSentry senty;
+		set_root_priv();
+		rc = stat(ccfilename, &syscred);
+	}
 	if (rc!=0) {
 		dprintf(D_ALWAYS, "ERROR: in refreshSandboxCredentialsKRB() but %s is gone!\n", ccfilename );
 		rc = false;
@@ -3574,9 +3586,11 @@ JICShadow::refreshSandboxCredentialsKRB()
 	sandboxccfilename = dircat(starter->GetWorkingDir(WD::OUTER), user, ".cc", sandboxccfile);
 
 	// as user, write tmp file securely
-	priv = set_user_priv();
-	rc = replace_secure_file(sandboxccfilename, ".tmp", ccbuf, cclen, false);
-	set_priv(priv);
+	{
+		TemporaryPrivSentry sentry;
+		set_user_priv();
+		rc = replace_secure_file(sandboxccfilename, ".tmp", ccbuf, cclen, false);
+	}
 	if (!rc) {
 		// replace_secure_file already logged this failure
 		goto resettimer;
