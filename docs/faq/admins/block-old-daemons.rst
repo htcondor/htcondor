@@ -88,7 +88,7 @@ Things to know
 
   .. code-block:: text
 
-      COLLECTOR_REQUIREMENTS VIOLATION: requirements do not match ad from <192.168.1.10:9618>.
+      COLLECTOR_REQUIREMENTS VIOLATION: requirements do not match ad from <192.0.2.10:9618>.
 
 - Ads that the *condor_collector* stored before the change aren't
   removed right away.  Since the old daemons' updates are now dropped,
