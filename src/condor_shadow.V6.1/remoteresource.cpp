@@ -632,9 +632,6 @@ RemoteResource::disconnectClaimSock(const char *err_msg)
 		// starter the same key, and FileTransfer::Init() does not register
 		// it again, so the starter's output upload would be refused.
 	filetrans.abortActiveTransfer();
-	if( state == RR_PENDING_TRANSFER ) {
-		setResourceState(RR_FINISHED);
-	}
 
 	if (!claim_sock) {
 		return;
