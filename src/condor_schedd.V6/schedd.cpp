@@ -980,16 +980,14 @@ Scheduler::checkOCUTimeLimits(int timerID)
 				continue;
 			}
 			shadow_rec *srec = mrec->shadowRec;
-			if ( ! srec || srec->pid == 0 || srec->preempted || ! srec->job_id.isJobKey()) {
+			// Skip runs already being vacated, by us on an earlier pass or by
+			// anything else.  Don't consult the job ad for this: the user can
+			// write VacateReason and would thereby escape the time limit.
+			if ( ! srec || srec->pid == 0 || srec->preempted || srec->ocu_time_limit_vacated
+				|| ! srec->job_id.isJobKey()) {
 				continue;
 			}
 			const PROC_ID jid = srec->job_id;
-
-			// Something (maybe us, on an earlier pass) is already
-			// vacating this run; VacateReason is cleared when a run starts.
-			if (GetJobAd(jid) && GetJobAd(jid)->Lookup(ATTR_VACATE_REASON)) {
-				continue;
-			}
 
 			time_t start = 0;
 			if (GetAttributeInt(jid.cluster, jid.proc, ATTR_JOB_CURRENT_START_DATE, &start) < 0 || start <= 0) {
@@ -1019,6 +1017,7 @@ Scheduler::checkOCUTimeLimits(int timerID)
 
 			// OCUWanted jobs have an effectively infinite MaxJobRetirementTime,
 			// so this must be a fast vacate.
+			srec->ocu_time_limit_vacated = true;
 			enqueueActOnJobMyself(jid, JA_VACATE_FAST_JOBS, true);
 		}
 	}

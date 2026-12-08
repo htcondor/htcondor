@@ -141,6 +141,7 @@ struct shadow_rec
     match_rec*	    match;
     bool            preempted;
 	bool            preempt_pending;
+	bool			ocu_time_limit_vacated{false};	// checkOCUTimeLimits() has vacated this run
 	int				removed;
 	bool			isZombie;	// added for Maui by stolley
 	bool			is_reconnect;
