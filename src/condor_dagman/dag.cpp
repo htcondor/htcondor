@@ -4084,7 +4084,7 @@ void Dag::AssumeOwnershipofNodes(const std::string& spliceName, OwnedMaterials* 
 		}
 
 		// Merge splice category nodes into the existing category
-		for (Node* node : splice_cat.Nodes()) { main_cat.push_back(node); }
+		for (Node* node : splice_cat.Nodes()) { main_cat.insert(node); }
 
 		// This DAG already holds a reference to the name, so release the splice's
 		DAG::STRING_SPACE::FREE(name);

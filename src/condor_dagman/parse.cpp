@@ -763,7 +763,7 @@ bool DagProcessor::ProcessCategory(const CategoryCommand* cat, Dag& dag, int dag
 			}
 
 			// Create/Get new category then associate node to it & it to node
-			dag.CreateOrGetCategory(cat->GetCategory()).push_back(node);
+			dag.CreateOrGetCategory(cat->GetCategory()).insert(node);
 			node->SetCategory(cat->GetCategory());
 		}
 

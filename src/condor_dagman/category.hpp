@@ -20,7 +20,7 @@
 #pragma once
 
 #include <cstddef>
-#include <vector>
+#include <unordered_set>
 
 class Node;
 
@@ -31,10 +31,12 @@ public:
 	Category() = default;
 	~Category() = default;
 
-	void push_back(Node* node) { m_nodes.push_back(node); }
-	void erase(Node* node) { std::erase(m_nodes, node); }
+	// Membership is a set so that reassigning a node to a new category is O(1)
+	// rather than a linear scan (CATEGORY ALL_NODES reassignment is otherwise quadratic)
+	void insert(Node* node) { m_nodes.insert(node); }
+	void erase(Node* node) { m_nodes.erase(node); }
 
-	const std::vector<Node*>& Nodes() const { return m_nodes; }
+	const std::unordered_set<Node*>& Nodes() const { return m_nodes; }
 	size_t size() const { return m_nodes.size(); }
 	bool empty() const { return m_nodes.empty(); }
 
@@ -57,7 +59,7 @@ public:
 	bool HasLimit() const { return m_node_limit != NO_THROTTLE_SET; }
 	bool Throttle() const { return HasLimit() && m_running_nodes >= static_cast<size_t>(m_node_limit); }
 private:
-	std::vector<Node*> m_nodes{};
+	std::unordered_set<Node*> m_nodes{};
 	size_t m_running_nodes{0};
 	int m_node_limit{NO_THROTTLE_SET};
 };

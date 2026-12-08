@@ -23,7 +23,6 @@
 import os
 import sys
 import time
-from pathlib import Path
 from shutil import rmtree
 
 from ornithology import *
@@ -352,9 +351,10 @@ def expected_ad_values(nonzero: dict) -> dict:
     return {attr: nonzero.get(attr, 0) for attr in SUMMARY_COUNTERS}
 
 def write_all_states_dag(path_to_sleep: str) -> str:
-    # DAGMan scripts: invoke the python sleep script via the interpreter rather than
-    # path_to_sleep directly, since on Windows path_to_sleep is a .cmd wrapper
-    script_cmd = f"{sys.executable} {Path(path_to_sleep).with_suffix('.py').as_posix()}"
+    # DAGMan scripts: invoke the sleep script via the python interpreter rather than
+    # executing path_to_sleep directly. On Windows path_to_sleep is a .cmd wrapper
+    # (the original .py is removed), but the wrapper is also valid python source
+    script_cmd = f"{sys.executable} {path_to_sleep}"
 
     def job(name, args="0", universe="local", extra=""):
         return f"""
