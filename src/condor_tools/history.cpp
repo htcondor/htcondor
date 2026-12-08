@@ -1267,11 +1267,12 @@ static void readHistoryRemote(classad::ExprTree *constraintExpr, std::string sub
 			std::string adFilter = std::accumulate(std::next(filterAdTypes.begin()), filterAdTypes.end(), *(filterAdTypes.begin()), join);
 			ad.InsertAttr(ATTR_HISTORY_AD_TYPE_FILTER, adFilter);
 		}
-		// Only send the job/user and DAG/batch filters to versions that understand them
-		if (v.built_since_version(26, 3, 0)) {
-			addRemoteJobFilters(ad);
-		}
 	}
+
+	// Send the job/user and DAG/batch filters regardless of version: they are
+	// already part of the constraint, and versions that don't understand them
+	// (or an unknown version) just ignore them
+	addRemoteJobFilters(ad);
 
 	if (do_projection) {
 		ad.Assign(ATTR_PROJECTION, JoinAttrNames(projection, ","));

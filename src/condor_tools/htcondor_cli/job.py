@@ -32,7 +32,7 @@ def get_job_ad(logger, job_id, options):
         proc_id = 0
 
     if cluster_id <= 0 or proc_id < 0:
-        raise RuntimeError(f"Invalid job ID {job_id}.")
+        raise ValueError(f"Invalid job ID {job_id}.")
 
     # Get schedd
     schedd = htcondor.Schedd()

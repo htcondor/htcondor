@@ -62,7 +62,6 @@ class HistorySrc(enum.IntEnum):
 
 # ASCII digits only: Python's \d also matches other Unicode digits
 _JOB_ID_RE = re.compile(r'[0-9]+(\.[0-9]+)?')
-_DIGITS_RE = re.compile(r'[0-9]+')
 # condor_history puts a username unescaped into an Owner == "name" constraint
 _USER_BAD_CHARS = '"\\'
 
@@ -77,7 +76,6 @@ def _is_username(user: str) -> bool:
         and not user.startswith("-")
         and all(" " <= c <= "~" and c not in _USER_BAD_CHARS for c in user)
     )
-_VERSION_RE = re.compile(r'\$CondorVersion:\s*(\d+)\.(\d+)\.(\d+)')
 
 
 def _is_int(value) -> bool:
@@ -139,6 +137,9 @@ def _valid_batch_id(name: str, batch) -> str:
     return batch
 
 
+# ASCII digits only: Python's \d also matches other Unicode digits
+_DIGITS_RE = re.compile(r'[0-9]+')
+
 def _valid_dag_id(name: str, dag) -> str:
     if isinstance(dag, str):
         # Not str.isascii(), which needs Python 3.7+
@@ -173,6 +174,8 @@ def _to_classad_list(items: List[str]) -> str:
         return ""
     return "{" + ", ".join(classad.quote(item) for item in items) + "}"
 
+
+_VERSION_RE = re.compile(r'\$CondorVersion:\s*(\d+)\.(\d+)\.(\d+)')
 
 def _parse_version(version: Optional[str]) -> Optional[Tuple[int, int, int]]:
     if not version:
