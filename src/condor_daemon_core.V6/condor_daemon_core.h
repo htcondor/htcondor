@@ -104,6 +104,10 @@ bool dc_args_is_background(int argc, char** argv); // return true if we should r
 bool dc_args_default_to_background(bool background);
 // Disable default log setup and ignore -l log directory. Must be called before dc_main()
 void DC_Disable_Default_Log();
+// Add CONFIG_OPT_xxx flags to the initial configuration load. Must be called before
+// dc_main() loads config (i.e. from main_pre_dc_init); config options are fixed at the
+// first load and persist through reconfigs, so later calls have no effect
+void DC_Add_Config_Options(int options);
 
 // functions to temporarily disable the address file
 // and then to re-enable it and drop a fresh one.

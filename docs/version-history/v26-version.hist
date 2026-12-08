@@ -17,6 +17,11 @@
   the exit status of that command, rather than always exiting with zero.
   :jira:`4060`
 
+- When :macro:`DAGMAN_MAX_JOBS_IDLE` is changed, *condor_dagman* no longer adjusts
+  :macro:`DAGMAN_MAX_SUBMITS_PER_INTERVAL` or :macro:`DAGMAN_USER_LOG_SCAN_INTERVAL`
+  when that option is explicitly set, even to its default value.
+  :jira:`4146`
+
 *** 26.3.0 bugs
 
 - Fixed a bug where if the *condor_schedd* crashed hard, any *condor_dagman*
