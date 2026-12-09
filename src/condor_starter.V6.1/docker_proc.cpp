@@ -381,9 +381,17 @@ DockerProc::PullReaper(int pid, int status) {
 		formatstr(message, "Cannot pull image %s", imageName.c_str());
 		std::string pull_stderror;
 		{
-			TemporaryPrivSentry sentry(PRIV_ROOT);
+			TemporaryPrivSentry sentry(PRIV_USER);
 			// best-effort; if unreadable pull_stderror stays empty
-			std::ignore = htcondor::readShortFile(DockerErrorFile(), pull_stderror);
+			int fd = safe_open_no_create(DockerErrorFile().c_str(), O_RDONLY | _O_BINARY);
+			if (fd >= 0) {
+				char buf[4096];
+				ssize_t r = full_read(fd, buf, sizeof(buf));
+				if (r > 0) {
+					pull_stderror.assign(buf, r);
+				}
+				close(fd);
+			}
 		}
 		std::erase(pull_stderror, '\n');
 		message += ' ' + pull_stderror;
