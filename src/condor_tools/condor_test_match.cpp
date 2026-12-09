@@ -23,8 +23,8 @@
 #include "condor_classad.h"
 #include "match_prefix.h"
 #include "condor_attributes.h"
-#include "zip_view.hpp"
 #include <map>
+#include <ranges>
 
 static void usage() {
 	fprintf(stderr,"USAGE: condor_match_test [OPTIONS] [command]\n");
@@ -333,7 +333,7 @@ MatchTest::addMachineAd(ClassAd *machinead)
 void
 MatchTest::ShowDemand(char const *jobads_fname,const std::vector<std::string> &job_constraints,char const *machineads_fname,char const *machine_constraint, const std::vector<std::string> &claims)
 {
-	for (const auto &[job_constraint, claimed]: c9::zip(job_constraints, claims)) {
+	for (const auto &[job_constraint, claimed]: std::views::zip(job_constraints, claims)) {
         if( !job_constraint.empty() ) {
             printf("\nEstimating total possible machine matches for jobs matching:\n   %s\n", job_constraint.c_str());
         } else {

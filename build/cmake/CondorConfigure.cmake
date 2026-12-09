@@ -747,9 +747,6 @@ endif()
 
 add_subdirectory(${CONDOR_SOURCE_DIR}/src/safefile)
 
-# Remove when we have C++23 everywhere
-include_directories(${CONDOR_SOURCE_DIR}/src/vendor/zip-views-1.0)
-
 # External fmt lib not used anywhere currently and is causing build
 # errors with newer MacOS clang v21.0.0 so comment out (will be in C++23)
 # We'll do the installation ourselves, below
