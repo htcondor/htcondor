@@ -28,7 +28,6 @@
 #include "read_multiple_logs.h"
 #include "check_events.h"
 #include "condor_id.h"
-#include "throttle_by_category.h"
 #include "../condor_utils/dagman_utils.h"
 #include "jobstate_log.h"
 #include "dagman_classad.h"
@@ -37,10 +36,14 @@
 #include "dagman_submit.h"
 #include "throttles.hpp"
 #include "edge.h"
+#include "category.hpp"
 #include <ranges>
 #include <filesystem>
 #include <system_error>
 #include <numeric>
+#include <map>
+#include <string>
+#include <string_view>
 
 #include <queue>
 
@@ -126,9 +129,9 @@ class OwnedMaterials
 	public:
 		// this structure owns the containers passed to it, but not the memory 
 		// contained in the containers...
-		OwnedMaterials(std::vector<Node*> *a, ThrottleByCategory *tr,
+		OwnedMaterials(std::vector<Node*> *a, std::map<std::string_view, Category>&& cats,
 				bool reject, std::string firstRejectLoc ) :
-				nodes (a), throttles (tr), _reject(reject),
+				nodes (a), categories (std::move(cats)), _reject(reject),
 				_firstRejectLoc(firstRejectLoc) {};
 		~OwnedMaterials() 
 		{
@@ -136,7 +139,9 @@ class OwnedMaterials
 		};
 
 	std::vector<Node*> *nodes;
-	ThrottleByCategory *throttles;
+	// Category names (keys) are string space references owned by this object
+	// until handed off to (or released by) the receiving DAG
+	std::map<std::string_view, Category> categories;
 	bool _reject;
 	std::string _firstRejectLoc;
 };
@@ -229,6 +234,13 @@ public:
 		}
 	};
 	bool NodeExists(const char *nodeName) const; // Check if node with provided name exists in DAG
+
+	// Get named category, creating it if it does not exist
+	Category& CreateOrGetCategory(const std::string_view name);
+	// Get existing named category
+	Category& GetCategory(const std::string_view name) { return m_categories.at(name); }
+	// Prefix all non-global category names with the provided splice scope
+	void PrefixAllCategoryNames(const std::string& prefix);
 
 	inline void SetStatus(DagStatus status, bool force = false) {
 		if (force) {
@@ -375,6 +387,7 @@ public:
 	// Node Status file helper functions
 	void SetNodeStatusFileName(const char *statusFileName, int minUpdateTime, bool alwaysUpdate = false);
 	void SetNodeStatusFormat(const DAG::NodeStatusFmt fmt, const bool c) { _node_status_fmt = fmt; _node_status_compact = c; }
+	void SetNodeStatusGroupByCategory(const bool gbc) { m_node_status_by_category = gbc; }
 	void DumpNodeStatus(bool held, bool removed);
 
 	// JobState log helper functions
@@ -405,7 +418,6 @@ public:
 	const DagmanOptions &dagOpts; // DAGMan command line options
 	const DagmanConfig &config; // DAGMan configuration values
 	const Throttles& throttles; // DAGMan configured throttles
-	ThrottleByCategory _catThrottles;
 
 	const int MAX_SIGNAL{64}; // Maximum signal number we can deal with in error handling
 
@@ -513,6 +525,8 @@ private:
 	std::map<int, Node*> _condorIDHash{};
 	std::map<int, Node*> _noopIDHash{};
 
+	std::map<std::string_view, Category> m_categories{};
+
 	std::map<std::string, Dag*> _splices{};
 	std::vector<Node*> _splice_initial_nodes{}; // All nodes with no parents
 	std::vector<Node*> _splice_terminal_nodes{}; // All node with no children
@@ -596,6 +610,7 @@ private:
 	bool _dagIsAborted{false}; // DAG has been aborted. Needed because ABORT-DAG-ON w/ return 0 is DAG_STATUS_OK
 
 	bool _node_status_compact{false}; // Is node status file multiline or single line
+	bool m_node_status_by_category{false}; // Group/aggregate node status file by categories
 
 	// Information for producing dot files, which can be used to visualize
 	// DAG files. Dot is part of the graphviz package, which is available from

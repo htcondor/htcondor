@@ -745,8 +745,8 @@ public:
 		}
 
 		std::string ret;
-		formatstr(ret, "%s %d %s %s %s", Disp(file), min_update, always_update ? "T" : "F",
-		          format, compact ? "T" : "F");
+		formatstr(ret, "%s %d %s %s %s %s", Disp(file), min_update, always_update ? "T" : "F",
+		          format, compact ? "T" : "F", group_by_category ? "T" : "F");
 		return ret;
 	}
 
@@ -761,11 +761,15 @@ public:
 
 	void SetAlwaysUpdate() { always_update = true; }
 	bool AlwaysUpdate() const { return always_update; }
+
+	void SetGroupByCategory() { group_by_category = true; }
+	bool GetGroupByCategory() const { return group_by_category; }
 private:
 	DAG::NodeStatusFmt fmt{DAG::NodeStatusFmt::CLASSAD};
 	int min_update{60}; // Minimal time between file updates
 	bool always_update{false}; // Whether or not to update file regardless of state change
 	bool compact{false}; // Print format compact: True (single line) | False (multiline)
+	bool group_by_category{false}; // Group/Aggregate node data by category
 };
 
 // JOBSTATE_LOG Command

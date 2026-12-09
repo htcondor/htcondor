@@ -1,5 +1,11 @@
 *** 26.3.0 features
 
+- Added the *GROUP-BY CATEGORY* option to the DAGMan :dag-cmd:`NODE_STATUS_FILE`
+  command, which replaces the per node status ads with one summary ad per node
+  category. Also, DAGMan now sets the job ClassAd attribute :ad-attr:`DAGManNodeCategory`
+  for jobs belonging to nodes assigned a category.
+  :jira:`4141`
+
 - Removed support for the SGE (Sun/Oracle Grid Engine) batch system from
   the **batch** grid :subcom:`universe` and :tool:`condor_remote_cluster`.
   The ``sge`` grid type and ``batch sge`` grid resource are no longer
