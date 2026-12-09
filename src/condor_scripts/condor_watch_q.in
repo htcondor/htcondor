@@ -37,7 +37,8 @@ import threading
 import htcondor2 as htcondor
 import classad2 as classad
 
-from htcondor2._utils.ansi import Color, colorize, is_capable
+from htcondor2._utils.ansi import AnsiOptions, Color, colorize, is_capable, stylize
+from htcondor2._utils.bytes import pretty_fmt_bytes
 from htcondor2._utils.keyboard import KBHit
 
 IS_WINDOWS = os.name == "nt"
@@ -551,6 +552,11 @@ KEY_PRESS_POLL_INTERVAL = 50 / 1000
 # Longest single wait on a threading.Event, so ^C is handled promptly (Windows)
 EVENT_WAIT_SLICE = 250 / 1000
 
+# Start of the line shown (when refreshing) while catching up on a backlog of
+# events, and how it is styled when color is enabled
+CATCH_UP_LABEL = "Catching up on job event logs:"
+CATCH_UP_LABEL_STYLE = AnsiOptions(bold=True, color=Color.CYAN)
+
 # Escape sequences to switch to/from the "alternate screen" buffer, the same
 # mechanism `less` and other full-screen programs use so that the terminal
 # returns to its prior contents once the program exits.
@@ -678,9 +684,17 @@ def watch_q(
         key_pressed = key_press_watcher.pressed if key_press_watcher else None
 
         while True:
-            processing_messages = tracker.process_events()
+            # When refreshing in place, read a large backlog of events (i.e. at
+            # startup) in time-limited chunks, redrawing between them, so the
+            # user sees progress instead of a blank screen. Otherwise, read
+            # everything before printing so the appended output stays sparse.
+            processing_messages = tracker.process_events(
+                CATCH_UP_TIME_BUDGET if refresh else None,
+                interrupt=key_pressed,
+            )
             if key_pressed is not None and key_pressed.is_set():
                 raise KeyboardInterrupt
+            catching_up = not tracker.caught_up
             now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
             if (
@@ -739,6 +753,30 @@ def watch_q(
 
             terminal_columns, terminal_rows = shutil.get_terminal_size()
 
+            if catching_up and refresh:
+                # Show first so it isn't cut off by insufficient terminal height
+                progress = tracker.read_progress()
+                if progress is None:
+                    catch_up_line = f"{CATCH_UP_LABEL} ..."
+                else:
+                    bytes_read, bytes_total = progress
+                    # Keep the zero fraction so the line doesn't change width as it updates
+                    catch_up_line = "{} {} / {} ({}%)...".format(
+                        CATCH_UP_LABEL,
+                        pretty_fmt_bytes(bytes_read, precision=1, drop_zero_fraction=False),
+                        pretty_fmt_bytes(bytes_total, precision=1, drop_zero_fraction=False),
+                        # Round the percentage down so 100% only shows once done
+                        int(100 * safe_divide(bytes_read, bytes_total)),
+                    )
+                # Fit before styling, since fit_to_width counts escape codes as columns
+                catch_up_line = fit_to_width(catch_up_line, terminal_columns)
+                if color and catch_up_line.startswith(CATCH_UP_LABEL):
+                    catch_up_line = (
+                        stylize(CATCH_UP_LABEL, CATCH_UP_LABEL_STYLE)
+                        + catch_up_line[len(CATCH_UP_LABEL):]
+                    )
+                msg += [catch_up_line, ""]
+
             if table:
                 msg += make_table(
                     row_progress_bar=row_progress_bar,
@@ -796,7 +834,8 @@ def watch_q(
 
             print(msg)
 
-            for grouper, checker, exit_status, disp in exit_checks:
+            # Partially read state can falsely satisfy (or not) an exit condition
+            for grouper, checker, exit_status, disp in ([] if catching_up else exit_checks):
                 if grouper((checker(s) for s in tracker.job_states)):
                     # Restore the original screen before printing the reason so
                     # it remains visible after we exit.
@@ -808,6 +847,11 @@ def watch_q(
                     )
                     sys.exit(exit_status)
 
+            # Keep reading immediately while catching up on a backlog of events.
+            # Otherwise wait for the next refresh.
+            # Appended output (no refresh) instead waits, to stay sparse.
+            if refresh and tracker.more_available:
+                continue
             # Wait for the next refresh, returning early on a key press
             if key_pressed is not None:
                 if wait_for_event(key_pressed, args.interval):
@@ -1153,6 +1197,42 @@ class Cluster:
         return True
 
 
+# Maximum seconds spent reading events before redrawing the display while
+# catching up on a large backlog of events (i.e. at startup)
+CATCH_UP_TIME_BUDGET = 1.0
+
+# Number of events read from one event log before moving on to the next (and
+# checking the time budget and for a key press)
+EVENT_CHUNK_SIZE = 500
+
+# Why JobStateTracker._read_chunk() stopped reading a log
+CHUNK_MORE = "more"    # read a full chunk, so the log may have more events
+CHUNK_END = "end"      # read to the current end of the log
+
+
+def _reader_offset(reader):
+    """
+    Return the byte offset a JobEventLog has read up to, or None if it can not
+    be determined. JobEventLog has no public accessor for its offset, but its
+    pickled state, from __getstate__(), is a (state, offset) tuple.
+    """
+    try:
+        state = reader.__getstate__()
+    except Exception:
+        return None
+    if isinstance(state, tuple) and len(state) == 2 and isinstance(state[1], int):
+        return state[1]
+    return None
+
+
+def _file_size(path):
+    """Return the size of the file at path, or 0 if it does not exist."""
+    try:
+        return os.path.getsize(path)
+    except OSError:
+        return 0
+
+
 class JobStateTracker:
     """
     Tracks the job state from many event logs,
@@ -1173,6 +1253,18 @@ class JobStateTracker:
         self.num_procs_by_cluster = num_procs
         self.decay_start_at_read = decay_start
 
+        # Set by process_events(): caught_up is True when every log was read
+        # to its current end, so the tracked state is complete enough to check
+        # exit conditions against. more_available is True when reading stopped
+        # early (time budget, interrupt, or a newly opened log), so reading
+        # again right away is worthwhile.
+        self.caught_up = False
+        self.more_available = False
+
+        # Log to start the next process_events() call's round-robin with, so a
+        # call cut short by its time budget doesn't restart from the first log
+        self._resume_log = None
+
     def open_readers(self, logs: dict) -> list:
         deferred_logs = dict()
         for log, defer in logs.items():
@@ -1190,89 +1282,158 @@ class JobStateTracker:
                 )
         return deferred_logs
 
-    def process_events(self):
+    def process_events(self, time_budget=None, interrupt=None):
         """
         Process all currently-available events in all event logs.
+
+        Logs are read a chunk of events at a time, in turn, so that while
+        catching up on a backlog of events all logs make progress together
+        rather than one after another.
+
+        If ``time_budget`` (seconds) is given, stop reading once it has been
+        exceeded (but not before reading from every log once) so the caller
+        can redraw. Reading also stops early once the
+        ``interrupt`` :class:`threading.Event` (if any) is set. Either way
+        ``self.caught_up`` is then False and ``self.more_available`` True.
         """
         messages = []
+        deadline = None if time_budget is None else time.monotonic() + time_budget
+        self.caught_up = True
+        self.more_available = False
 
-        for event_log_path, events in self.event_readers.items():
-            while True:
-                try:
-                    event = next(events)
-                except StopIteration:
-                    break
-                except Exception as e:
-                    messages.append(
-                        fmt_error(
-                            "Failed to parse event from {}. Reason: {}".format(
-                                event_log_path, e
-                            )
-                        )
-                    )
-                    continue
-
-                if self.filter_ids is not None and event.cluster not in self.filter_ids:
-                    continue
-
-                if self.since is not None and event.cluster < self.since:
-                    continue
-
-                if event.type == htcondor.JobEventType.FILE_TRANSFER:
-                    new_status = None
-                    msg = str(event).lower()
-                    if "started" in msg:
-                        if "input" in msg:
-                            new_status = JobStatus.TRANSFERRING_INPUT
-                        elif "output" in msg:
-                            new_status = JobStatus.TRANSFERRING_OUTPUT
-                    elif "finished" in msg and "output" in msg:
-                        # Output transfer finished... this may actually be a checkpoint
-                        # so set back to RUNNING state and let expected later events
-                        # correctly update.
-                        # WARNING: This means the tool will switch back to running after
-                        #          final output transfer (briefly)
-
-                        # Ensure associated cluster is being tracked before setting status
-                        check = self.cluster_id_to_cluster.get(event.cluster)
-                        if check is not None:
-                            # Ensure specific job is being tracked and state is transferring output
-                            old_status = check.get(event.proc)
-                            if old_status and old_status == JobStatus.TRANSFERRING_OUTPUT:
-                                new_status = JobStatus.RUNNING
-                else:
-                    new_status = JOB_EVENT_STATUS_TRANSITIONS.get(event.type, None)
-
-                if new_status is None:
-                    continue
-
-                # Check submit type events for structured notes for a batch name if missing
-                batch_name = self.batch_names.get(event.cluster)
-                if batch_name is None and event.type in [htcondor.JobEventType.SUBMIT, htcondor.JobEventType.CLUSTER_SUBMIT]:
-                    note_attrs = event.get("StructuredNotes")
-                    if note_attrs is not None:
-                        batch_name = note_attrs.get("JobBatchName")
-                        self.batch_names[event.cluster] = batch_name
-
-                cluster = self.cluster_id_to_cluster.setdefault(
-                    event.cluster,
-                    Cluster(
-                        cluster_id=event.cluster,
-                        event_log_path=event_log_path,
-                        batch_name=batch_name,
-                        proc_count=self.num_procs_by_cluster.get(event.cluster),
-                    ),
-                )
-
-                cluster[event.proc] = new_status
-
-                if new_status in EXITED_STATES and cluster.done():
-                    cluster.decay_start = time.time() if self.decay_start_at_read else event.timestamp
+        # Logs that may have more events to read, in round-robin order,
+        # starting where the last call that ran out of time left off
+        pending = collections.deque(self.event_readers.items())
+        if self._resume_log in self.event_readers:
+            while pending[0][0] != self._resume_log:
+                pending.rotate(-1)
+        self._resume_log = None
+        # Logs read from during this call
+        visited = set()
+        while pending:
+            event_log_path, events = pending.popleft()
+            result = self._read_chunk(event_log_path, events, messages)
+            visited.add(event_log_path)
+            if result == CHUNK_MORE:
+                pending.append((event_log_path, events))
+            # Only stop for the time budget once the next log has already been
+            # read from (so is known to have more), so that every log is read
+            # from each call: logs at their end would otherwise keep a call
+            # that ran out of time from ever being caught up.
+            if pending and (
+                (deadline is not None and time.monotonic() >= deadline and pending[0][0] in visited)
+                or (interrupt is not None and interrupt.is_set())
+            ):
+                self.caught_up = False
+                self.more_available = True
+                self._resume_log = pending[0][0]
+                break
 
         if len(self.deferred_logs) > 0:
+            num_readers = len(self.event_readers)
             self.deferred_logs = self.open_readers(self.deferred_logs)
+            # Nothing has been read yet from logs that were just opened
+            if len(self.event_readers) > num_readers:
+                self.caught_up = False
+                self.more_available = True
 
         return messages
+
+    def _read_chunk(self, event_log_path, events, messages):
+        """
+        Process up to EVENT_CHUNK_SIZE events from one log. Returns CHUNK_MORE
+        or CHUNK_END (see their definitions).
+        """
+        for _ in range(EVENT_CHUNK_SIZE):
+            try:
+                event = next(events)
+            except StopIteration:
+                return CHUNK_END
+            except Exception as e:
+                messages.append(fmt_error(f"Failed to parse event from {event_log_path}. Reason: {e}"))
+                continue
+
+            self._process_event(event_log_path, event)
+        return CHUNK_MORE
+
+    def _process_event(self, event_log_path, event):
+        """
+        Update the tracked job state for one event read from event_log_path.
+        """
+        if self.filter_ids is not None and event.cluster not in self.filter_ids:
+            return
+
+        if self.since is not None and event.cluster < self.since:
+            return
+
+        if event.type == htcondor.JobEventType.FILE_TRANSFER:
+            new_status = None
+            msg = str(event).lower()
+            if "started" in msg:
+                if "input" in msg:
+                    new_status = JobStatus.TRANSFERRING_INPUT
+                elif "output" in msg:
+                    new_status = JobStatus.TRANSFERRING_OUTPUT
+            elif "finished" in msg and "output" in msg:
+                # Output transfer finished... this may actually be a checkpoint
+                # so set back to RUNNING state and let expected later events
+                # correctly update.
+                # WARNING: This means the tool will switch back to running after
+                #          final output transfer (briefly)
+
+                # Ensure associated cluster is being tracked before setting status
+                check = self.cluster_id_to_cluster.get(event.cluster)
+                if check is not None:
+                    # Ensure specific job is being tracked and state is transferring output
+                    old_status = check.get(event.proc)
+                    if old_status and old_status == JobStatus.TRANSFERRING_OUTPUT:
+                        new_status = JobStatus.RUNNING
+        else:
+            new_status = JOB_EVENT_STATUS_TRANSITIONS.get(event.type, None)
+
+        if new_status is None:
+            return
+
+        # Check submit type events for structured notes for a batch name if missing
+        batch_name = self.batch_names.get(event.cluster)
+        if batch_name is None and event.type in [htcondor.JobEventType.SUBMIT, htcondor.JobEventType.CLUSTER_SUBMIT]:
+            note_attrs = event.get("StructuredNotes")
+            if note_attrs is not None:
+                batch_name = note_attrs.get("JobBatchName")
+                self.batch_names[event.cluster] = batch_name
+
+        cluster = self.cluster_id_to_cluster.setdefault(
+            event.cluster,
+            Cluster(
+                cluster_id=event.cluster,
+                event_log_path=event_log_path,
+                batch_name=batch_name,
+                proc_count=self.num_procs_by_cluster.get(event.cluster),
+            ),
+        )
+
+        cluster[event.proc] = new_status
+
+        if new_status in EXITED_STATES and cluster.done():
+            cluster.decay_start = time.time() if self.decay_start_at_read else event.timestamp
+
+    def read_progress(self):
+        """
+        Return (bytes read, total bytes) across all event logs, including
+        deferred logs that exist but are not yet open, or None if the read
+        offset of an open log can not be determined.
+        """
+        bytes_read, bytes_total = 0, 0
+        for event_log_path, reader in self.event_readers.items():
+            offset = _reader_offset(reader)
+            if offset is None:
+                return None
+            size = _file_size(event_log_path)
+            bytes_total += size
+            bytes_read += min(offset, size)
+        for event_log_path in self.deferred_logs:
+            bytes_total += _file_size(event_log_path)
+        return bytes_read, bytes_total
 
     @property
     def clusters(self):
@@ -1581,7 +1742,7 @@ for k in JobStatus:
 
 HEADERS = list(JobStatus.ordered()) + [TOTAL, ACTIVE_JOBS]
 
-# NOTE: TRANSFERRING_(IN/OUT)PUT are handle specially in process_events()
+# NOTE: TRANSFERRING_(IN/OUT)PUT are handled specially in JobStateTracker._process_event()
 #       due to all transfers sharing a single job event type (#40)
 # NOTE: Checkpointing looks like repeated output transfer to user log
 JOB_EVENT_STATUS_TRANSITIONS = {
@@ -1804,6 +1965,17 @@ def make_summary_with_percentages(totals, width=None):
         )
 
     return [summary]
+
+
+def fit_to_width(line, width):
+    """
+    Make a line (without color codes) a single line that fits in width
+    columns, shortening it (marked with '...') if needed
+    """
+    line = " ".join(line.splitlines())
+    if width <= 3 or len(line) <= width:
+        return line
+    return line[: width - 3] + "..."
 
 
 def safe_divide(numerator, denominator, default=0):
