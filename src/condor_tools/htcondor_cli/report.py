@@ -324,7 +324,7 @@ class Dashboard(Verb):
 
     def __init__(self, logger, cluster_id, **options):
         if cluster_id <= 0:
-            raise RuntimeError(f"Invalid cluster ID {cluster_id}.")
+            raise ValueError(f"Invalid cluster ID {cluster_id}.")
         counts = Dashboard.fetch_counts(cluster_id)
         print(f"\nCluster {cluster_id} Status Dashboard\n")
         Dashboard.draw_bars(counts)
