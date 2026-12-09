@@ -1,0 +1,6 @@
+#!/bin/bash
+rm -rf ~/.docker/manifests/*
+for image in $(docker image ls --format 'table {{.Repository}}:{{.Tag}}' | grep '_a[rm][dm]64'); do
+    docker image rm "$image"
+done
+docker builder prune --force
