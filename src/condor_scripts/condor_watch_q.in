@@ -557,6 +557,15 @@ EVENT_WAIT_SLICE = 250 / 1000
 CATCH_UP_LABEL = "Catching up on job event logs:"
 CATCH_UP_LABEL_STYLE = AnsiOptions(bold=True, color=Color.CYAN)
 
+# Most messages (i.e. event parse errors) drawn per refresh, newest kept
+MAX_DRAWN_MESSAGES = 5
+
+# Seconds a message stays drawn (when refreshing), across redraws
+MESSAGE_DISPLAY_TIME = 10
+
+# Most recent messages remembered for drawing (bounds memory for many errors)
+MAX_RECENT_MESSAGES = 1000
+
 # Escape sequences to switch to/from the "alternate screen" buffer, the same
 # mechanism `less` and other full-screen programs use so that the terminal
 # returns to its prior contents once the program exits.
@@ -664,6 +673,9 @@ def watch_q(
         install_exit_signal_handlers()
 
     key_press_watcher = None
+    # (time.monotonic() when read, formatted message) of messages from reading
+    # events, drawn (when refreshing) until MESSAGE_DISPLAY_TIME has passed
+    recent_messages = collections.deque(maxlen=MAX_RECENT_MESSAGES)
     try:
         msg, move, clear = None, None, None
         batch_name_to_nodes_total, cluster_ids_with_nodes_total = find_nodes_total(
@@ -753,6 +765,26 @@ def watch_q(
 
             terminal_columns, terminal_rows = shutil.get_terminal_size()
 
+            # When refreshing, show messages as part of the drawn output (first,
+            # so they aren't cut off), since output written separately would
+            # throw off the cursor movement that clears the previous output.
+            # Messages only last until the next redraw, so also keep showing
+            # that the rest of a log is being ignored. Lines are fit to the
+            # terminal width, since wrapped lines would also throw it off.
+            if refresh:
+                status_lines = [
+                    fmt_warning(f"Ignoring the rest of {stuck_log}: an event in it fails to parse")
+                    for stuck_log in tracker.stuck_logs
+                ]
+                # Keep messages up for a while, since redraws can come quickly
+                status_lines += recent_message_lines(
+                    recent_messages,
+                    [f"{now} | {m}" for m in processing_messages],
+                    time.monotonic(),
+                )
+                if status_lines:
+                    msg += [fit_to_width(line, terminal_columns) for line in status_lines] + [""]
+
             if catching_up and refresh:
                 # Show first so it isn't cut off by insufficient terminal height
                 progress = tracker.read_progress()
@@ -826,7 +858,8 @@ def watch_q(
                 sys.stdout.write(move + clear + move)
                 sys.stdout.flush()
 
-            if len(processing_messages) > 0:
+            # When refreshing, messages are part of msg (above)
+            if len(processing_messages) > 0 and not refresh:
                 print(
                     "\n".join("{} | {}".format(now, m) for m in processing_messages),
                     file=sys.stderr,
@@ -848,7 +881,8 @@ def watch_q(
                     sys.exit(exit_status)
 
             # Keep reading immediately while catching up on a backlog of events.
-            # Otherwise wait for the next refresh.
+            # Otherwise (including a log stuck on an event that fails to parse)
+            # wait for the next refresh.
             # Appended output (no refresh) instead waits, to stay sparse.
             if refresh and tracker.more_available:
                 continue
@@ -1208,6 +1242,7 @@ EVENT_CHUNK_SIZE = 500
 # Why JobStateTracker._read_chunk() stopped reading a log
 CHUNK_MORE = "more"    # read a full chunk, so the log may have more events
 CHUNK_END = "end"      # read to the current end of the log
+CHUNK_STUCK = "stuck"  # can not read past an event that fails to parse
 
 
 def _reader_offset(reader):
@@ -1264,6 +1299,10 @@ class JobStateTracker:
         # Log to start the next process_events() call's round-robin with, so a
         # call cut short by its time budget doesn't restart from the first log
         self._resume_log = None
+        # Read offset of each log after its last event that failed to parse
+        self._error_offsets = {}
+        # Logs that can not be read past an event that fails to parse
+        self._stuck_logs = set()
 
     def open_readers(self, logs: dict) -> list:
         deferred_logs = dict()
@@ -1295,6 +1334,12 @@ class JobStateTracker:
         can redraw. Reading also stops early once the
         ``interrupt`` :class:`threading.Event` (if any) is set. Either way
         ``self.caught_up`` is then False and ``self.more_available`` True.
+
+        Reading continues past events that fail to parse. If reading a log
+        makes no progress past such an event, the rest of the log can not be
+        read (it will fail the same way every time), so a warning is given
+        once and the log is otherwise treated as read to its end: it is tried
+        again on the next call, but does not stop ``self.caught_up``.
         """
         messages = []
         deadline = None if time_budget is None else time.monotonic() + time_budget
@@ -1341,20 +1386,53 @@ class JobStateTracker:
 
     def _read_chunk(self, event_log_path, events, messages):
         """
-        Process up to EVENT_CHUNK_SIZE events from one log. Returns CHUNK_MORE
-        or CHUNK_END (see their definitions).
+        Process up to EVENT_CHUNK_SIZE events from one log. Returns CHUNK_MORE,
+        CHUNK_END, or CHUNK_STUCK (see their definitions).
         """
+        read_any = False
         for _ in range(EVENT_CHUNK_SIZE):
             try:
                 event = next(events)
             except StopIteration:
+                self._clear_error_state(event_log_path, read_any)
                 return CHUNK_END
             except Exception as e:
+                # The reader normally skips past an event that fails to parse,
+                # so keep reading. But if the read offset is unchanged since
+                # the last such failure (or is unknown), reading is stuck:
+                # stop until the next call rather than spin on the same error.
+                offset = _reader_offset(events)
+                if offset is None or offset == self._error_offsets.get(event_log_path):
+                    if event_log_path not in self._stuck_logs:
+                        self._stuck_logs.add(event_log_path)
+                        messages.append(fmt_warning(
+                            f"Can not read past an event that fails to parse in {event_log_path}, "
+                            f"so the rest of it is ignored. Reason: {e}"
+                        ))
+                    return CHUNK_STUCK
                 messages.append(fmt_error(f"Failed to parse event from {event_log_path}. Reason: {e}"))
+                self._error_offsets[event_log_path] = offset
+                self._stuck_logs.discard(event_log_path)
+                # Only events read after this failure show it was got past
+                read_any = False
                 continue
 
             self._process_event(event_log_path, event)
+            read_any = True
+        self._clear_error_state(event_log_path, read_any)
         return CHUNK_MORE
+
+    def _clear_error_state(self, event_log_path, read_any):
+        """Forget past parse failures of a log once events are read from it again"""
+        if read_any:
+            self._error_offsets.pop(event_log_path, None)
+            # Also when stuck without a known offset (so not in _error_offsets)
+            self._stuck_logs.discard(event_log_path)
+
+    @property
+    def stuck_logs(self):
+        """Logs that can not currently be read past an event that fails to parse"""
+        return sorted(self._stuck_logs)
 
     def _process_event(self, event_log_path, event):
         """
@@ -1965,6 +2043,23 @@ def make_summary_with_percentages(totals, width=None):
         )
 
     return [summary]
+
+
+def recent_message_lines(recent_messages, new_messages, read_time):
+    """
+    Add new_messages (read at read_time, from time.monotonic()) to the
+    recent_messages deque of (read time, message), drop those older than
+    MESSAGE_DISPLAY_TIME, and return the lines to draw: the newest
+    MAX_DRAWN_MESSAGES, after a note of how many others are not shown.
+    """
+    recent_messages.extend((read_time, m) for m in new_messages)
+    while recent_messages and read_time - recent_messages[0][0] > MESSAGE_DISPLAY_TIME:
+        recent_messages.popleft()
+    shown = list(recent_messages)[-MAX_DRAWN_MESSAGES:]
+    lines = []
+    if len(recent_messages) > len(shown):
+        lines.append(f"({len(recent_messages) - len(shown)} earlier messages not shown)")
+    return lines + [m for _, m in shown]
 
 
 def fit_to_width(line, width):
