@@ -682,7 +682,7 @@ else ()
 endif()
 
 # Common externals
-add_subdirectory(${CONDOR_EXTERNAL_DIR}/bundles/pcre2/10.44)
+add_subdirectory(${CONDOR_EXTERNAL_DIR}/bundles/pcre2/10.49)
 add_subdirectory(${CONDOR_EXTERNAL_DIR}/bundles/krb5/1.19.2)
 add_subdirectory(${CONDOR_EXTERNAL_DIR}/bundles/curl/8.4.0)
 
