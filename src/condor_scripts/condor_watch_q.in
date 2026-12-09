@@ -1438,59 +1438,62 @@ class JobStateTracker:
         """
         Update the tracked job state for one event read from event_log_path.
         """
-        if self.filter_ids is not None and event.cluster not in self.filter_ids:
+        # Each JobEvent property access is a ClassAd lookup, so read once
+        cluster_id = event.cluster
+
+        if self.filter_ids is not None and cluster_id not in self.filter_ids:
             return
 
-        if self.since is not None and event.cluster < self.since:
+        if self.since is not None and cluster_id < self.since:
             return
 
-        if event.type == htcondor.JobEventType.FILE_TRANSFER:
-            new_status = None
-            msg = str(event).lower()
-            if "started" in msg:
-                if "input" in msg:
-                    new_status = JobStatus.TRANSFERRING_INPUT
-                elif "output" in msg:
-                    new_status = JobStatus.TRANSFERRING_OUTPUT
-            elif "finished" in msg and "output" in msg:
+        event_type = event.type
+        proc_id = event.proc
+
+        if event_type == htcondor.JobEventType.FILE_TRANSFER:
+            transfer_type = event.get("Type")
+            if transfer_type == htcondor.FileTransferEventType.OUT_FINISHED:
                 # Output transfer finished... this may actually be a checkpoint
                 # so set back to RUNNING state and let expected later events
                 # correctly update.
                 # WARNING: This means the tool will switch back to running after
                 #          final output transfer (briefly)
+                new_status = None
 
                 # Ensure associated cluster is being tracked before setting status
-                check = self.cluster_id_to_cluster.get(event.cluster)
+                check = self.cluster_id_to_cluster.get(cluster_id)
                 if check is not None:
                     # Ensure specific job is being tracked and state is transferring output
-                    old_status = check.get(event.proc)
-                    if old_status and old_status == JobStatus.TRANSFERRING_OUTPUT:
+                    if check.get(proc_id) == JobStatus.TRANSFERRING_OUTPUT:
                         new_status = JobStatus.RUNNING
+            else:
+                new_status = FILE_TRANSFER_STATUS_TRANSITIONS.get(transfer_type)
         else:
-            new_status = JOB_EVENT_STATUS_TRANSITIONS.get(event.type, None)
+            new_status = JOB_EVENT_STATUS_TRANSITIONS.get(event_type)
 
         if new_status is None:
             return
 
         # Check submit type events for structured notes for a batch name if missing
-        batch_name = self.batch_names.get(event.cluster)
-        if batch_name is None and event.type in [htcondor.JobEventType.SUBMIT, htcondor.JobEventType.CLUSTER_SUBMIT]:
+        batch_name = self.batch_names.get(cluster_id)
+        if batch_name is None and event_type in (htcondor.JobEventType.SUBMIT, htcondor.JobEventType.CLUSTER_SUBMIT):
             note_attrs = event.get("StructuredNotes")
             if note_attrs is not None:
                 batch_name = note_attrs.get("JobBatchName")
-                self.batch_names[event.cluster] = batch_name
+                self.batch_names[cluster_id] = batch_name
 
-        cluster = self.cluster_id_to_cluster.setdefault(
-            event.cluster,
-            Cluster(
-                cluster_id=event.cluster,
+        # Only construct a Cluster when one isn't already being tracked
+        cluster = self.cluster_id_to_cluster.get(cluster_id)
+        if cluster is None:
+            cluster = Cluster(
+                cluster_id=cluster_id,
                 event_log_path=event_log_path,
                 batch_name=batch_name,
-                proc_count=self.num_procs_by_cluster.get(event.cluster),
-            ),
-        )
+                proc_count=self.num_procs_by_cluster.get(cluster_id),
+            )
+            self.cluster_id_to_cluster[cluster_id] = cluster
 
-        cluster[event.proc] = new_status
+        cluster[proc_id] = new_status
 
         if new_status in EXITED_STATES and cluster.done():
             cluster.decay_start = time.time() if self.decay_start_at_read else event.timestamp
@@ -1769,6 +1772,11 @@ class JobStatus(enum.Enum):
     TRANSFERRING_OUTPUT = "OUTPUT"
     SUSPENDED = "SUSPENDED"
 
+    # Members are used as set members and dict keys for every event, and
+    # Enum.__hash__ is implemented in Python (hashing the member name). Members
+    # are singletons compared by identity, so the C identity hash is equivalent.
+    __hash__ = object.__hash__
+
     def __str__(self):
         return self.value
 
@@ -1835,6 +1843,14 @@ JOB_EVENT_STATUS_TRANSITIONS = {
     htcondor.JobEventType.JOB_HELD: JobStatus.HELD,
     htcondor.JobEventType.JOB_SUSPENDED: JobStatus.SUSPENDED,
     htcondor.JobEventType.JOB_ABORTED: JobStatus.REMOVED,
+}
+
+# Status for FILE_TRANSFER events by their FileTransferEventType. Output
+# transfer finished (OUT_FINISHED) depends on the job's current state, so it
+# is handled in JobStateTracker._process_event()
+FILE_TRANSFER_STATUS_TRANSITIONS = {
+    htcondor.FileTransferEventType.IN_STARTED: JobStatus.TRANSFERRING_INPUT,
+    htcondor.FileTransferEventType.OUT_STARTED: JobStatus.TRANSFERRING_OUTPUT,
 }
 
 
