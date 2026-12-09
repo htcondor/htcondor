@@ -1,126 +1,41 @@
 #!/usr/bin/env python3
 
-import json
 import time
-import urllib
-import requests
-import contextlib
 
-from typing import Optional, Dict, Any
+from libRabbitMQ import RabbitMQHTTP
 
 import classad2
 import htcondor2
 
-class RabbitMQHTTPSender:
 
-    def __init__(self,
-        host: str,
-        username: str,
-        password: str,
-        vhost: str,
-        routing_key: str,
-        exchange: str,
-    ):
-        self.host = host
-        self.url = f"https://{self.host}"
-        self.auth = (username, password)
-        self.headers = {"Content-Type": "application/json"}
+def send_ads_to_broker(
+    rmq: RabbitMQHTTP,
+    results: list[classad2.ClassAd]
+) -> None:
 
-        self.vhost = urllib.parse.quote(vhost, safe="")
-        self.routing_key = routing_key
-        self.exchange = exchange
+    htcondor2.log(
+        htcondor2.LogLevel.Always,
+        f"Sending {len(results)} ads to the broker..."
+    )
 
-        self.send_url       = f"{self.url}/api/exchanges/{self.vhost}/{self.exchange}/publish"
-        self.recv_url       = f"{self.url}/api/queues/{self.vhost}/{self.routing_key}/get"
-        self.declare_url    = f"{self.url}/api/queues/{self.vhost}/{self.routing_key}"
-
-
-    @contextlib.contextmanager
-    def session(self, verify: str = None):
-        session = requests.Session()
-        session.verify = verify
-        session.headers = self.headers
-        session.auth = self.auth
-
-        adapter = requests.adapters.HTTPAdapter(
-            pool_connections=1,
-            pool_maxsize=1,
-            pool_block=True,
-        )
-        session.mount("https://", adapter)
-
-        yield session
-
-
-    def declare_the_queue(self, session):
-        payload = {
-            "durable":      True,
-            "arguments":    {},
-            "auto_delete":  False,
-        }
-
-        try:
-            response = session.put(
-                self.declare_url,
-                data=json.dumps(payload),
-                timeout=30,
-            )
-        except requests.exceptions.RequestException as re:
-            htcondor2.log(
-                htcondor2.LogLevel.Always,
-                f"requests.post() failed: {re}"
-            )
-        else:
-            if response.ok:
-                htcondor2.log(
-                    htcondor2.LogLevel.Verbose,
-                    "requests.post() succeeded"
-                )
-                return response
-            else:
+    with rmq.session(verify="/home/tlmiller/condor/test/rabbitmq/ca_cert.pem") as session:
+        sent = 0
+        sent_successfully = 0
+        for ad in results:
+            r = rmq.send_message(session, str(ad))
+            sent += 1
+            if r is not None:
+                sent_successfully += 1
+            if sent % 1024 == 0:
                 htcondor2.log(
                     htcondor2.LogLevel.Always,
-                    f"requests.post() failed: {response}\n{response.text}"
+                    f"... sent 1024 ads to the broker... "
                 )
-                return None
 
-
-    def send_one_ad(self,
-        ad : classad2.ClassAd,
-        session,
-        properties: Optional[Dict[str, Any]] = None
-    ) -> Optional[Dict[str, Any]]:
-        payload = {
-            "properties": properties or {},
-            "routing_key": self.routing_key,
-            "payload": str(ad),
-            "payload_encoding": "string",
-        }
-
-        try:
-            response = session.post(
-                self.send_url,
-                data=json.dumps(payload),
-                timeout=30,
-            )
-        except requests.exceptions.RequestException as re:
-            htcondor2.log(
-                htcondor2.LogLevel.Always,
-                f"requests.post() failed: {re}"
-            )
-        else:
-            if response.ok:
-                htcondor2.log(
-                    htcondor2.LogLevel.Verbose,
-                    "requests.post() succeeded"
-                )
-                return response
-            else:
-                htcondor2.log(
-                    htcondor2.LogLevel.Always,
-                    f"requests.post() failed: {response}\n{str(response.raw)}"
-                )
-                return None
+    htcondor2.log(
+        htcondor2.LogLevel.Always,
+        f"... sent {len(results)} total ads to the broker."
+    )
 
 
 def main():
@@ -134,7 +49,7 @@ def main():
     routing_key = htcondor2.param['DASHBOARD_HTTPS_ROUTING_KEY']
     exchange = htcondor2.param['DASHBOARD_HTTPS_EXCHANGE']
 
-    sender = RabbitMQHTTPSender(
+    rmq = RabbitMQHTTP(
         host,
         username,
         password,
@@ -146,9 +61,9 @@ def main():
 
     # We won't have to do this in production -- and probably shouldn't --
     # but for testing, we need to create the queue.
-    with sender.session(verify="/home/tlmiller/condor/test/rabbitmq/ca_cert.pem") as session:
-        r = sender.declare_the_queue(session)
-        if r is None:
+    with rmq.session(verify="/home/tlmiller/condor/test/rabbitmq/ca_cert.pem") as session:
+        (ok, response) = rmq.declare_queue(session)
+        if not ok:
             raise RuntimeError("Failed to declare the queue.")
 
 
@@ -161,7 +76,7 @@ def main():
                 htcondor2.LogLevel.Always,
                 f"DASHBOARD_SOURCE_INTERVAL ('{i}') is not an integer"
         )
-        sys.exit(1)
+        return
 
     try:
         #
@@ -182,20 +97,12 @@ def main():
         results = collector.query(
             ad_type=htcondor2.AdType.Startd,
         )
-
         htcondor2.log(
             htcondor2.LogLevel.Always,
             f"... fetched {len(results)} ads from the collector."
         )
 
-        with sender.session(verify="/home/tlmiller/condor/test/rabbitmq/ca_cert.pem") as session:
-            for ad in results:
-                r = sender.send_one_ad(ad, session)
-
-        htcondor2.log(
-            htcondor2.LogLevel.Always,
-            f"Sent {len(results)} ads to the broker."
-        )
+        send_ads_to_broker(rmq, results)
 
         while True:
             htcondor2.log(
@@ -215,8 +122,7 @@ def main():
                 f"Fetched {len(results)} ads from the collector."
             )
 
-            for ad in results:
-                sender.send_one_ad(ad, session)
+            send_ads_to_broker(rmq, results)
 
             htcondor2.log(
                 htcondor2.LogLevel.Always,
@@ -228,7 +134,7 @@ def main():
             htcondor2.LogLevel.Always,
             f"Failed to connect to collector '{pool}'"
         )
-        sys.exit(1)
+        return
 
 
 if __name__ == "__main__":

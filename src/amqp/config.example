@@ -1,15 +1,15 @@
-DASHBOARD_AMQP_HOST = 127.0.0.1
-DASHBOARD_AMQP_PORT = 5672
+#
+# For AMQP brokers.
+#
+DASHBOARD_AMQP_HOST = localhost
+DASHBOARD_AMQP_PORT = 5671
 DASHBOARD_AMQP_USERNAME = guest
 DASHBOARD_AMQP_PASSWORD = guest
 DASHBOARD_AMQP_QUEUE = htcondor
-DASHBOARD_SOURCE_COLLECTOR = cm.chtc.wisc.edu
-DASHBOARD_SOURCE_LOG = $(LOG)/DashboardSourceLog
-DASHBOARD_SOURCE_INTERVAL = 120
-DASHBOARD_SINK_INTERVAL = $(DASHBOARD_SOURCE_INTERVAL)
-# The unspecified collector is the local one.
-DASHBOARD_SINK_COLLECTOR =
-DASHBOARD_SINK_LOG = $(LOG)/DashboardSinkLog
+
+#
+# For HTTPS brokers.
+#
 DASHBOARD_HTTPS_HOST = localhost:15671
 DASHBOARD_HTTPS_USERNAME = guest
 DASHBOARD_HTTPS_PASSWORD = guest
@@ -19,3 +19,24 @@ JAWS_SITE_ID = test
 JAWS_DEPLOYMENT = test
 DASHBOARD_HTTPS_ROUTING_KEY = jaws_$(JAWS_SITE_ID)_$(JAWS_DEPLOYMENT)
 
+#
+# The dashboard source pulls ads from an HTCondor collector and forwards them
+# to a RabbitMQ broker.
+#
+DASHBOARD_SOURCE_COLLECTOR = cm.chtc.wisc.edu
+DASHBOARD_SOURCE_LOG = $(LOG)/DashboardSourceLog
+# After forwarding each ad to the broker, the source sleeps for this long
+# before contacting the collector again.
+DASHBOARD_SOURCE_INTERVAL = 120
+
+#
+# The dashboard sink pulls ads from a RabbitMQ broker and forwards them to an
+# HTCondor collector.
+#
+DASHBOARD_SINK_COLLECTOR =
+DASHBOARD_SINK_LOG = $(LOG)/DashboardSinkLog
+# After forwarding each ad to the collector, the sink sleeps this long
+# before contacting the broker again.  It's cheap to contact the broker
+# if no messages are pending, and the protocol is asynchronous, so this
+# should be a relatively short interval to avoid straggling.
+DASHBOARD_SINK_INTERVAL = 6
