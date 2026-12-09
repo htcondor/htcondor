@@ -32,6 +32,7 @@ import operator
 import re
 import shutil
 import struct
+import threading
 
 import htcondor2 as htcondor
 import classad2 as classad
@@ -119,7 +120,7 @@ def parse_args():
     parser.add_argument(
         "-interval",
         action="store",
-        default=HALF_A_SECOND,
+        default=DEFAULT_REFRESH_INTERVAL,
         type=float,
         help="Interval in seconds between refreshes. Default: %(default)f"
     )
@@ -311,6 +312,9 @@ def parse_args():
         # original errors argparse would have printed for the unknown args
         # if we didn't catch them ourselves
         args = parser.parse_args(argv)
+
+    if args.interval < 0:
+        parser.error(message="-interval must not be negative")
 
     args.groupby = {
         "log": "event_log_path",
@@ -538,7 +542,14 @@ GROUPBY_ATTRIBUTE_TO_AD_KEY = {
 }
 GROUPBY_AD_KEY_TO_ATTRIBUTE = {v: k for k, v in GROUPBY_ATTRIBUTE_TO_AD_KEY.items()}
 
-HALF_A_SECOND = 500 / 1000
+# Default seconds between refreshes (-interval)
+DEFAULT_REFRESH_INTERVAL = 1.0
+
+# How often the background thread checks for a key press
+KEY_PRESS_POLL_INTERVAL = 50 / 1000
+
+# Longest single wait on a threading.Event, so ^C is handled promptly (Windows)
+EVENT_WAIT_SLICE = 250 / 1000
 
 # Escape sequences to switch to/from the "alternate screen" buffer, the same
 # mechanism `less` and other full-screen programs use so that the terminal
@@ -625,21 +636,28 @@ def watch_q(
             sys.stdout.flush()
             in_alt_screen = False
 
+    def _handle_exit_signal(signum, frame):
+        leave_alt_screen()
+        raise KeyboardInterrupt
+
+    def install_exit_signal_handlers():
+        """
+        Turn termination signals into a KeyboardInterrupt, so the finally
+        clause below restores the screen and terminal settings
+        """
+        import signal
+        for _sig in ("SIGTERM", "SIGHUP", "SIGQUIT"):
+            if hasattr(signal, _sig):
+                signal.signal(getattr(signal, _sig), _handle_exit_signal)
+
     if refresh:
         if alt_screen:
             sys.stdout.write(ALT_SCREEN_ENTER)
             sys.stdout.flush()
             in_alt_screen = True
+        install_exit_signal_handlers()
 
-        import signal
-
-        def _handle_exit_signal(signum, frame):
-            leave_alt_screen()
-            raise KeyboardInterrupt
-
-        for _sig in ("SIGTERM", "SIGHUP", "SIGQUIT"):
-            if hasattr(signal, _sig):
-                signal.signal(getattr(signal, _sig), _handle_exit_signal)
+    key_press_watcher = None
     try:
         msg, move, clear = None, None, None
         batch_name_to_nodes_total, cluster_ids_with_nodes_total = find_nodes_total(
@@ -647,10 +665,22 @@ def watch_q(
         )
         last_nodes_total_check_time = time.time()
 
-        keyboard = KBHit(args.exit_on_key_press)
+        # Key presses can only be detected when standard input is a terminal
+        if args.exit_on_key_press and sys.stdin is not None and sys.stdin.isatty():
+            key_press_watcher = KeyPressWatcher(KBHit(True))
+            if key_press_watcher.listening():
+                key_press_watcher.start()
+                # The terminal is now in non-canonical, no echo mode
+                if not refresh:
+                    install_exit_signal_handlers()
+            else:
+                key_press_watcher = None
+        key_pressed = key_press_watcher.pressed if key_press_watcher else None
 
         while True:
             processing_messages = tracker.process_events()
+            if key_pressed is not None and key_pressed.is_set():
+                raise KeyboardInterrupt
             now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
             if (
@@ -752,7 +782,7 @@ def watch_q(
                 msg += "\n..."
 
             if not exit_conditions:
-                msg += "\nPress any key to exit" if args.exit_on_key_press else "\nPress ^C to exit"
+                msg += "\nPress any key to exit" if key_press_watcher and not key_press_watcher.failed else "\nPress ^C to exit"
 
             if clear and move:
                 sys.stdout.write(move + clear + move)
@@ -778,13 +808,17 @@ def watch_q(
                     )
                     sys.exit(exit_status)
 
-            if args.exit_on_key_press and keyboard.anyKeyPressed():
-                raise KeyboardInterrupt
-
-            time.sleep(args.interval)
+            # Wait for the next refresh, returning early on a key press
+            if key_pressed is not None:
+                if wait_for_event(key_pressed, args.interval):
+                    raise KeyboardInterrupt
+            else:
+                time.sleep(args.interval)
     except KeyboardInterrupt:
         pass
     finally:
+        if key_press_watcher is not None:
+            key_press_watcher.stop()
         leave_alt_screen()
     sys.exit(0)
 
@@ -945,6 +979,66 @@ def get_schedd(collector=None, schedd=None):
         schedd = htcondor.Schedd(schedd_ad)
 
     return schedd
+
+
+def wait_for_event(event, timeout, slice_interval=EVENT_WAIT_SLICE):
+    """
+    Wait up to timeout seconds for a threading.Event to be set, returning
+    whether it was. Waits in short slices since on Windows a long wait can
+    not be interrupted by ^C until it times out.
+    """
+    deadline = time.monotonic() + timeout
+    while True:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return event.is_set()
+        if event.wait(min(remaining, slice_interval)):
+            return True
+
+
+class KeyPressWatcher:
+    """
+    Watch for a key press in a background thread so it is noticed promptly,
+    no matter how long the main loop spends reading events or waiting
+    between refreshes. ``pressed`` is set once a key has been pressed.
+    ``failed`` is set if checking for a key press failed (i.e. standard
+    input was closed), after which key presses are no longer detected.
+    """
+
+    def __init__(self, keyboard, poll_interval=KEY_PRESS_POLL_INTERVAL):
+        self.pressed = threading.Event()
+        self.failed = False
+        self._keyboard = keyboard
+        self._poll_interval = poll_interval
+        self._stopping = threading.Event()
+        # Daemon thread so it can never keep the tool from exiting
+        self._thread = threading.Thread(
+            target=self._watch, name="key-press-watcher", daemon=True
+        )
+
+    def listening(self) -> bool:
+        return self._keyboard.listening()
+
+    def start(self):
+        self._thread.start()
+
+    def stop(self):
+        self._stopping.set()
+        if self._thread.is_alive():
+            self._thread.join(timeout=1)
+        self._keyboard.reset_term()
+
+    def _watch(self):
+        while not self._stopping.is_set():
+            try:
+                key_pressed = self._keyboard.anyKeyPressed()
+            except Exception:
+                self.failed = True
+                return
+            if key_pressed:
+                self.pressed.set()
+                return
+            self._stopping.wait(self._poll_interval)
 
 
 class Cluster:
