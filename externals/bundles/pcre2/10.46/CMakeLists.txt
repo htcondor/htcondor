@@ -17,10 +17,16 @@
 #
 ###############################################################
 
-# If proper, we'll find pcre2 from an installed package on the local filesytem
-# Otherwise, download and install it locally
+# If proper, we'll find pcre2 from an installed package on the local filesytem.
+# Otherwise, on Linux, prefer the system pcre2 when it is installed, and only
+# download and build our own when it is not.
 
-if ( NOT PROPER )
+if ( NOT PROPER AND LINUX )
+	find_library(PCRE2_SYSTEM_LIBRARY "pcre2-8")
+	find_path(PCRE2_SYSTEM_INCLUDE "pcre2.h")
+endif()
+
+if ( NOT PROPER AND NOT (PCRE2_SYSTEM_LIBRARY AND PCRE2_SYSTEM_INCLUDE) )
 	# Some PCRE2 settings 
 	set(PCRE2_BUILD_TESTS OFF CACHE INTERNAL "") # No need to build the pcre test suite
 	set(PCRE2_BUILD_PCRE2GREP OFF CACHE INTERNAL "")  # No need to build the pcre2grep binary
@@ -74,7 +80,7 @@ if ( NOT PROPER )
 			LIBRARY DESTINATION "${C_LIB}")
 	endif()
 else()
-	# Proper, i.e. pre-installed 
+	# Proper, or a system pcre2 is installed
 	find_library(PCRE2_FOUND "pcre2-8")
 	
 	# Make a library target for the installed on disk shared library
@@ -82,7 +88,7 @@ else()
 	add_library(pcre2-8 SHARED IMPORTED GLOBAL)
 	set_target_properties(pcre2-8 PROPERTIES IMPORTED_LOCATION "${PCRE2_FOUND}")
 
-endif( NOT PROPER)
+endif()
 
 ## Hard failure if there is no PCRE2
 if (PCRE2_FOUND)

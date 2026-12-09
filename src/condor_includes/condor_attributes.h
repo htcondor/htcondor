@@ -175,6 +175,7 @@
 #define ATTR_DAG_IN_RECOVERY "DAG_InRecovery"
 #define ATTR_DAG_NODE_NAME  "DAGNodeName"
 #define ATTR_DAG_NODE_NAME_ALT  "dag_node_name"
+#define ATTR_DAG_NODE_CATEGORY "DAGManNodeCategory"
 #define ATTR_DAG_ADDRESS "DAG_Address"
 #define ATTR_DAG_NODES_DONE "DAG_NodesDone"
 #define ATTR_DAG_NODES_FAILED "DAG_NodesFailed"
@@ -422,6 +423,8 @@
 #define ATTR_OCU_PROJECT  "OCUProject"
 #define ATTR_OCU_WANTED  "OCUWanted"
 #define ATTR_OCU_STATE  "OCUState"
+#define ATTR_OCU_TIME_LIMIT  "OCUTimeLimit"
+#define ATTR_OCU_TIME_LIMIT_EVICTIONS  "OCUTimeLimitEvictions"
 #define ATTR_IS_BUNDLE_REQUEST  "IsBundleRequest" // marks a resource request as a slot-bundle request
 // Job attr ("+IsBundle = true"): this job's cluster is a slot bundle.  Also the
 // startd slot attr saying the claim on that slot is held for a slot bundle.
@@ -805,7 +808,7 @@
 #define ATTR_START_LOCAL_UNIVERSE  "StartLocalUniverse"
 #define ATTR_START_SCHEDULER_UNIVERSE  "StartSchedulerUniverse"
 #define ATTR_STARTD_IP_ADDR  "StartdIpAddr"
-#define ATTR_STARTD_PRINCIPAL  "StartdPrincipal"
+//#define ATTR_STARTD_PRINCIPAL  "StartdPrincipal" // Removed in 26.3.0
 #define ATTR_STARTD_SENDS_ALIVES  "StartdSendsAlives"
 #define ATTR_STARTD_DISK_QUANTUM  "DiskQuantum"
 #define ATTR_STARTER_EXIT_STATUS "StarterExitStatus"

@@ -6,6 +6,12 @@
   database.
   :jira:`4006`
 
+- Added the *GROUP-BY CATEGORY* option to the DAGMan :dag-cmd:`NODE_STATUS_FILE`
+  command, which replaces the per node status ads with one summary ad per node
+  category. Also, DAGMan now sets the job ClassAd attribute :ad-attr:`DAGManNodeCategory`
+  for jobs belonging to nodes assigned a category.
+  :jira:`4141`
+
 *** 26.3.0 bugs
 
 - Remote history queries are now answered as the condor user instead of root.
@@ -28,7 +34,27 @@
   the exit status of that command, rather than always exiting with zero.
   :jira:`4060`
 
+- An OCU may now be created with a time limit, ``OCUTimeLimit``, in
+  seconds: ``htcondor ocu create --time-limit``, or the ``time_limit``
+  argument to :meth:`htcondor2.Schedd.create_ocu`.  The *condor_schedd*
+  evicts any job that runs on the OCU's claim for longer than that.  The
+  OCU keeps its claim, and the evicted job may be matched to it again.
+  :jira:`4127`
+- The Access Point daemons no longer automatically add an authorization
+  rule for matched Execution Points when
+  :macro:`SEC_ENABLE_MATCH_PASSWORD_AUTHENTICATION` is ``False``.
+  We recommend that you leave
+  :macro:`SEC_ENABLE_MATCH_PASSWORD_AUTHENTICATION` set to its default
+  value of ``True``.
+  :jira:`4104`
+
 *** 26.3.0 bugs
+
+- Fixed a bug where if the *condor_schedd* crashed hard, any *condor_dagman*
+  processes running would not notice their parent had gone away, and would
+  keep running.  If the *condor_schedd* then restarted, it would try to
+  start a new instance of *condor_dagman*, which would fail to start.
+  :jira:`4139`
 
 *** 26.0.3 bugs
 
@@ -43,6 +69,13 @@
   immediately at job exit time, instead of waiting for the *condor_schedd*
   to restart.
   :jira:`4096`
+
+*** 26.3.0 bugs
+
+- HTCondor now uses CCB streaming mode whenever the target's contact is
+  tunneled through more than one Connection Broker. This allows a public AP
+  to correctly connect to an EP behind a nested tunnel.
+  :jira:`4102`
 
 *** 26.2.0 features
 
@@ -162,6 +195,31 @@
   being set to ``False``, and likewise for IPv6.
   :jira:`3970`
 
+- Fixed several bugs in :py:meth:`htcondor2.Credd.check_user_service_creds`
+  that caused it to always raise an exception.  Also fixed the
+  :py:class:`htcondor2.CredCheck` it returns, whose ``present`` attribute
+  and truth value were inverted, so that they are now ``True`` when the
+  credentials are present.
+  :jira:`4112`
+
+- Fixed a bug with the python method :py:meth:`htcondor2.Schedd.get_claims` 
+  that returned no claims when given no constraint.  Now it correctly returns
+  all claims when given no constraint.
+  :jira:`4144`
+
+- Fixed a rare bug where a program reading a job event log, including
+  *condor_dagman*, :tool:`condor_wait`, and :py:class:`htcondor2.JobEventLog`,
+  could lose an event if it read the log while that event was being
+  written.  When *condor_dagman* lost a job's terminate or abort event,
+  the DAG could stop making progress until DAGMan's periodic queue check
+  aborted it with a rescue DAG, and resubmitting the rescue DAG would run
+  that node's job again.  This bug was introduced in HTCondor 23.5.2.
+  :jira:`4134`
+
+- Fixed a bug where :tool:`condor_wait` would omit the ``ReturnValue`` when
+  echoing the terminate event for a job that terminated normally with a negative exit code.
+  :jira:`4130`
+
 *** 26.0.2 bugs
 
 - :tool:`condor_tail` should now work on files larger than 2 Gb in size.
@@ -172,7 +230,7 @@
   :jira:`4052`
 
 - Fixed several bugs that prevented OCU claims from being made.
-  :jira:`4073
+  :jira:`4073`
 
 - The kernel tuning script run by the :tool:`condor_master` (see
   :macro:`ENABLE_KERNEL_TUNING`) now sets ``/proc/sys/vm/dirty_bytes``
@@ -203,7 +261,7 @@
   specific follow-up commands to investigate them.
   :jira:`3892`
 
-- :tool:`condor_gpu_discovery` now advertises an :ad-attr:`Integrated`
+- :tool:`condor_gpu_discovery` now advertises an :ad-attr:`<name>Integrated`
   attribute that is true for NVIDIA GPUs that share their memory with the
   host, such as unified-memory devices like the NVIDIA DGX Spark.
   :jira:`3899`

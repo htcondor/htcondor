@@ -113,6 +113,10 @@ Dag::~Dag() {
 
 	for (auto& [_, splice] : _splices) { delete splice; }
 
+	// Release string space references held as category names
+	for (const auto& [name, _] : m_categories) { DAG::STRING_SPACE::FREE(name); }
+	m_categories.clear();
+
 	// And remove them from the vector
 	_nodes.clear();
 	_service_nodes.clear();
@@ -728,38 +732,43 @@ void Dag::ProcessTerminatedEvent(const ULogEvent* event, Node* node, bool recove
 
 		const JobTerminatedEvent* termEvent = (const JobTerminatedEvent*)event;
 
-		bool job_failed = !(termEvent->normal && termEvent->returnValue == 0);
-
-		node->RecordJobExitCode(termEvent->proc, termEvent->returnValue);
+		int code = JOB_EXIT_ABORT; // code will be the return value or signal value
+		bool normal_term = termEvent->is_normal(code); // get returnValue or signal
+		if (normal_term) {
+			node->RecordJobExitCode(termEvent->proc, code);
+		}
+		bool job_failed = !(normal_term && code == 0);
 		node->RecordTermination(!job_failed);
 
 		if (job_failed) { // job failed or was killed by a signal
 			node->JobFailure();
-			if (termEvent->normal) {
+			if (normal_term) {
 				debug_printf(DEBUG_QUIET, "Node %s job proc (%d.%d.%d) failed with status %d.\n", node->GetNodeName(),
-				             event->cluster, event->proc, event->subproc, termEvent->returnValue);
+				             event->cluster, event->proc, event->subproc, code);
 			} else {
 				debug_printf(DEBUG_QUIET, "Node %s job proc (%d.%d.%d) failed with signal %d.\n", node->GetNodeName(),
-				             event->cluster, event->proc, event->subproc, termEvent->signalNumber);
+				             event->cluster, event->proc, event->subproc, code);
 			}
 
 			// Set first failure information
 			if (node->TotalJobsFailed() == 1) {
-				if (termEvent->normal) {
+				if (normal_term) {
 					node->SetErrorMsg("Job proc (%d.%d.%d) failed with status %d", termEvent->cluster, termEvent->proc,
-					                  termEvent->subproc, termEvent->returnValue);
-					node->SetReturnValue(termEvent->returnValue);
+					                  termEvent->subproc, code);
+					node->SetReturnValue(code);
 				} else {
 					node->SetErrorMsg("Job proc (%d.%d.%d) failed with signal %d", termEvent->cluster, termEvent->proc,
-					                  termEvent->subproc, termEvent->signalNumber);
-					node->SetReturnValue(0 - termEvent->signalNumber);
+					                  termEvent->subproc, code);
+					// TODO - maybe remove overloading of the return value to hold the signal
+					// because Windows can have negative exit codes.
+					node->SetReturnValue(0 - code);
 				}
 
 				// Set first exit value for post script
 				if (node->_scriptPost) { node->_scriptPost->_retValJob = node->GetReturnValue(); }
 			}
 		} else { // job succeeded
-			ASSERT(termEvent->returnValue == 0);
+			ASSERT(code == 0);
 			_totalJobsSuccessful++;
 
 			// Only change the node status if we haven't already gotten an error on this node.
@@ -1364,6 +1373,43 @@ Node* Dag::FindNodeByEventID(const CondorID condorID) const {
 	return node;
 }
 
+//---------------------------------------------------------------------------
+Category& Dag::CreateOrGetCategory(const std::string_view name) {
+	auto it = m_categories.find(name);
+	if (it != m_categories.end()) { return it->second; }
+
+	// Only take a string space reference when creating a new category
+	auto [new_it, _] = m_categories.emplace(DAG::STRING_SPACE::DEDUP(name), Category{});
+	return new_it->second;
+}
+
+//---------------------------------------------------------------------------
+// Global categories (names beginning with '+') are shared across splices
+static bool IsGlobalCategory(const std::string_view name) { return name.starts_with('+'); }
+
+//---------------------------------------------------------------------------
+void Dag::PrefixAllCategoryNames(const std::string& prefix) {
+	std::map<std::string_view, Category> prefixed{};
+
+	for (auto& [name, category] : m_categories) {
+		// Don't change category names for global categories (names
+		// starting with '+') (allows nodes in different splices to
+		// be in the same category).
+		std::string_view new_name = IsGlobalCategory(name)
+			? DAG::STRING_SPACE::DEDUP(name)
+			: DAG::STRING_SPACE::DEDUP(prefix + std::string(name));
+
+		for (Node* node : category.Nodes()) { node->SetCategory(new_name); }
+
+		auto [_, inserted] = prefixed.emplace(new_name, std::move(category));
+		if ( ! inserted) { EXCEPT("Error prefixing category %s with %s", name.data(), prefix.c_str()); }
+
+		DAG::STRING_SPACE::FREE(name);
+	}
+
+	m_categories = std::move(prefixed);
+}
+
 //-------------------------------------------------------------------------
 void Dag::PrintDagFiles(const std::list<std::string>& dagFiles) {
 	if (dagFiles.size() > 1) {
@@ -1568,10 +1614,9 @@ int Dag::SubmitReadyNodes(const Dagman& dm) {
 		}
 
 		// Check for throttling by node category.
-		ThrottleByCategory::ThrottleInfo* catThrottle = node->GetThrottleInfo();
-		if (catThrottle && catThrottle->isSet() && catThrottle->_currentJobs >= catThrottle->_maxJobs) {
+		if (node->HasCategory() && GetCategory(node->GetCategory()).Throttle()) {
 			debug_printf(DEBUG_DEBUG_1, "Node %s deferred by category throttle (%s, %d)\n", node->GetNodeName(),
-			             catThrottle->_category->c_str(), catThrottle->_maxJobs);
+			             node->GetCategory().data(), GetCategory(node->GetCategory()).GetLimit());
 			deferredNodes.push_back(node);
 			_catThrottleDeferredCount++;
 		} else if (dagOpts[shallow::b::DryRun]) {
@@ -2453,6 +2498,13 @@ void Dag::DumpNodeStatus(bool held, bool removed) {
 		return;
 	}
 
+	auto increment_classad_int = [](ClassAd& ad, const char* attr, long long step = 1) {
+		long long value = 0;
+		ad.LookupInteger(attr, value);
+		value += step;
+		ad.Assign(attr, value);
+	};
+
 	auto node_status_printer = [outfile, this](const ClassAd& ad) {
 		std::string buf;
 
@@ -2598,6 +2650,37 @@ void Dag::DumpNodeStatus(bool held, bool removed) {
 
 	node_status_printer(statusAd);
 
+	std::map<std::string_view, ClassAd> groupby;
+	ClassAd remaining; // Summary of nodes not assigned to any group
+	remaining.InsertAttr("NodesTotal", 0);
+	remaining.InsertAttr("NodesDone", 0);
+	remaining.InsertAttr("NodesPre", 0);
+	remaining.InsertAttr("NodesQueued", 0);
+	remaining.InsertAttr("NodesPost", 0);
+	remaining.InsertAttr("NodesReady", 0);
+	remaining.InsertAttr("NodesUnready", 0);
+	remaining.InsertAttr("NodesFutile", 0);
+	remaining.InsertAttr("NodesFailed", 0);
+	remaining.InsertAttr("JobProcsSubmitted", 0);
+	remaining.InsertAttr("JobProcsQueued", 0);
+	remaining.InsertAttr("JobProcsRunning", 0);
+	remaining.InsertAttr("JobProcsIdle", 0);
+	remaining.InsertAttr("JobProcsHeld", 0);
+	remaining.InsertAttr("JobProcsCompleted", 0);
+	remaining.InsertAttr("JobProcsFailed", 0);
+
+	if (m_node_status_by_category) {
+		remaining.InsertAttr(ATTR_MY_TYPE, "CategoryStatus");
+		for (const auto& [name, category] : m_categories) {
+			// Deep copy of the zeroed remaining ad (no chaining/parent reference)
+			auto [it, _] = groupby.emplace(name, remaining);
+			it->second.InsertAttr(ATTR_DAG_NODE_CATEGORY, name.data());
+			if (category.HasLimit()) {
+				it->second.InsertAttr("MaxNodesQueued", category.GetLimit());
+			}
+		}
+	}
+
 	// Print status of all nodes.
 	for (auto& node : _nodes) {
 		ClassAd ad;
@@ -2690,21 +2773,75 @@ void Dag::DumpNodeStatus(bool held, bool removed) {
 			nodeNote = "User defined as DONE";
 		}
 
-		ad.InsertAttr("Node", node->GetNodeName());
-		ad.InsertAttr("NodeStatus", status);
+		if (m_node_status_by_category) {
+			ClassAd& group = node->HasCategory() ? groupby.at(node->GetCategory()) : remaining;
 
-		ad.InsertAttr("StatusDetails", nodeNote);
-		ad.InsertAttr("RetryCount", node->GetRetries());
+			increment_classad_int(group, "NodesTotal");
 
-		ad.InsertAttr("JobProcsSubmitted", node->NumSubmitted());
-		ad.InsertAttr("JobProcsQueued", idle + held + run);
-		ad.InsertAttr("JobProcsRunning", run);
-		ad.InsertAttr("JobProcsIdle", idle);
-		ad.InsertAttr("JobProcsHeld", held);
-		ad.InsertAttr("JobProcsCompleted", success);
-		ad.InsertAttr("JobProcsFailed", term - success);
+			switch (status) { // compiler should warn if missing enum case
+			case Node::STATUS_READY:
+				increment_classad_int(group, "NodesReady");
+				break;
+			case Node::STATUS_NOT_READY:
+				increment_classad_int(group, "NodesUnready");
+				break;
+			case Node::STATUS_PRERUN:
+				increment_classad_int(group, "NodesPre");
+				break;
+			case Node::STATUS_SUBMITTED:
+				increment_classad_int(group, "NodesQueued");
+				break;
+			case Node::STATUS_POSTRUN:
+				increment_classad_int(group, "NodesPost");
+				break;
+			case Node::STATUS_DONE:
+				increment_classad_int(group, "NodesDone");
+				break;
+			case Node::STATUS_ERROR:
+				increment_classad_int(group, "NodesFailed");
+				break;
+			case Node::STATUS_FUTILE:
+				increment_classad_int(group, "NodesFutile");
+				break;
+			}
 
-		node_status_printer(ad);
+			increment_classad_int(group, "JobProcsSubmitted", node->NumSubmitted());
+			increment_classad_int(group, "JobProcsQueued", idle + held + run);
+			increment_classad_int(group, "JobProcsRunning", run);
+			increment_classad_int(group, "JobProcsIdle", idle);
+			increment_classad_int(group, "JobProcsHeld", held);
+			increment_classad_int(group, "JobProcsCompleted", success);
+			increment_classad_int(group, "JobProcsFailed", term - success);
+		} else {
+			ad.InsertAttr("Node", node->GetNodeName());
+			ad.InsertAttr("NodeStatus", status);
+
+			ad.InsertAttr("StatusDetails", nodeNote);
+			ad.InsertAttr("RetryCount", node->GetRetries());
+
+			ad.InsertAttr("JobProcsSubmitted", node->NumSubmitted());
+			ad.InsertAttr("JobProcsQueued", idle + held + run);
+			ad.InsertAttr("JobProcsRunning", run);
+			ad.InsertAttr("JobProcsIdle", idle);
+			ad.InsertAttr("JobProcsHeld", held);
+			ad.InsertAttr("JobProcsCompleted", success);
+			ad.InsertAttr("JobProcsFailed", term - success);
+
+			node_status_printer(ad);
+		}
+	}
+
+	if (m_node_status_by_category) {
+		for (const auto& [_, ad] : groupby) {
+			node_status_printer(ad);
+		}
+
+		// Only report remaining (ungrouped) nodes if there are any
+		long long num_remaining = 0;
+		remaining.LookupInteger("NodesTotal", num_remaining);
+		if (num_remaining > 0) {
+			node_status_printer(remaining);
+		}
 	}
 
 	ClassAd endAd;
@@ -2956,23 +3093,21 @@ void Dag::PrintPendingNodes() const {
 
 //-------------------------------------------------------------------------
 void Dag::CheckThrottleCats() {
-	for (const auto& throttle : *_catThrottles.GetThrottles()) {
-		ThrottleByCategory::ThrottleInfo* info = throttle.second;
-		debug_dprintf(D_TEST, DEBUG_NORMAL, "CHECK CATEGORY %s %d %d\n", info->_category->c_str(), info->_totalJobs,
-		              info->_maxJobs);
-		debug_printf(DEBUG_DEBUG_1, "Category %s has %d jobs, throttle setting of %d\n", info->_category->c_str(), info->_totalJobs,
-		             info->_maxJobs);
-		ASSERT(info->_totalJobs >= 0);
-		if (info->_totalJobs < 1) {
+	for (const auto& [name, category] : m_categories) {
+		debug_dprintf(D_TEST, DEBUG_NORMAL, "CHECK CATEGORY %s %zu %d\n", name.data(), category.size(), category.GetLimit());
+		debug_printf(DEBUG_DEBUG_1, "Category %s has %zu nodes, throttle setting of %d\n", name.data(), category.size(),
+		             category.GetLimit());
+
+		if (category.empty()) {
 			debug_printf(DEBUG_NORMAL,
 			             "Warning: category %s has no assigned nodes, so the throttle setting (%d) will have no effect\n",
-			             info->_category->c_str(), info->_maxJobs);
+			             name.data(), category.GetLimit());
 			check_warning_strictness(DAG_STRICT_2);
 		}
 
-		if (!info->isSet()) {
-			debug_printf(DEBUG_NORMAL, "Warning: category %s has no throttle value set\n", info->_category->c_str());
-			check_warning_strictness(DAG_STRICT_2);
+		if ( ! category.HasLimit()) {
+			debug_printf(DEBUG_DEBUG_1, "Warning: category %s has no throttle value set\n", name.data());
+			check_warning_strictness(DAG_STRICT_3);
 		}
 	}
 }
@@ -3587,9 +3722,10 @@ void Dag::UpdateNodeCounts(Node* node, int change) {
 	_numNodesSubmitted += change;
 	ASSERT(_numNodesSubmitted >= 0);
 
-	if (node->GetThrottleInfo()) {
-		node->GetThrottleInfo()->_currentJobs += change;
-		ASSERT(node->GetThrottleInfo()->_currentJobs >= 0);
+	if (node->HasCategory()) {
+		Category& category = GetCategory(node->GetCategory());
+		ASSERT(change >= 0 || category.Active() >= static_cast<size_t>(-change));
+		category.UpdateActive(change);
 	}
 }
 
@@ -3840,7 +3976,11 @@ OwnedMaterials* Dag::RelinquishNodeOwnership(void) {
 	_nodes.clear();
 
 	// shove it into a packet and give it back
-	return new OwnedMaterials(nodes, &_catThrottles, _reject, _firstRejectLoc);
+	// 2. Hand off categories (and their string space name references)
+	auto* om = new OwnedMaterials(nodes, std::move(m_categories), _reject, _firstRejectLoc);
+	m_categories.clear();
+
+	return om;
 }
 
 //---------------------------------------------------------------------------
@@ -3924,20 +4064,32 @@ void Dag::AssumeOwnershipofNodes(const std::string& spliceName, OwnedMaterials* 
 
 	// Note: by the time we get to here, all category names have already
 	// been prefixed with the proper scope.
-	ThrottleByCategory::ThrottleInfo* spliceThrottle;
-	for (const auto& throttle : *om->throttles->GetThrottles()) {
-		spliceThrottle = throttle.second;
-		ThrottleByCategory::ThrottleInfo* mainThrottle = _catThrottles.GetThrottleInfo(spliceThrottle->_category);
-		if (mainThrottle && mainThrottle->isSet() && mainThrottle->_maxJobs != spliceThrottle->_maxJobs) {
+	for (auto& [name, splice_cat] : om->categories) {
+		auto it = m_categories.find(name);
+		if (it == m_categories.end()) {
+			// New category to this DAG: take the category and its name reference as is
+			m_categories.emplace(name, std::move(splice_cat));
+			continue;
+		}
+
+		Category& main_cat = it->second;
+		if (main_cat.HasLimit() && main_cat.GetLimit() != splice_cat.GetLimit()) {
 			debug_printf(DEBUG_NORMAL,
 			             "Warning: higher-level (%s) maxjobs value of %d for category %s overrides splice %s value of %d\n",
-			             _spliceScope.c_str(), mainThrottle->_maxJobs, mainThrottle->_category->c_str(), spliceName.c_str(),
-			             spliceThrottle->_maxJobs);
+			             _spliceScope.c_str(), main_cat.GetLimit(), name.data(), spliceName.c_str(),
+			             splice_cat.GetLimit());
 			check_warning_strictness(DAG_STRICT_2);
 		} else {
-			_catThrottles.SetThrottle(spliceThrottle->_category, spliceThrottle->_maxJobs);
+			main_cat.SetLimit(splice_cat.GetLimit());
 		}
+
+		// Merge splice category nodes into the existing category
+		for (Node* node : splice_cat.Nodes()) { main_cat.insert(node); }
+
+		// This DAG already holds a reference to the name, so release the splice's
+		DAG::STRING_SPACE::FREE(name);
 	}
+	om->categories.clear();
 
 	// 1. Take ownership of the nodes
 
@@ -3951,19 +4103,8 @@ void Dag::AssumeOwnershipofNodes(const std::string& spliceName, OwnedMaterials* 
 		if ((*nodes)[i]->NoChildren()) { _splice_terminal_nodes.push_back((*nodes)[i]); }
 	}
 
-	// 1. Take ownership of the nodes
-	// 1b. Re-set the node categories (if any) so they point to the
-	// ThrottleByCategory object in *this* DAG rather than the splice
-	// DAG (which will be deleted soon).
-	for (i = 0; i < nodes->size(); i++) {
-		Node* tmpNode = (*nodes)[i];
-		spliceThrottle = tmpNode->GetThrottleInfo();
-		if (spliceThrottle) {
-			// Now re-set the category in the node, so that the
-			// category info points to the upper DAG rather than the splice DAG.
-			tmpNode->SetCategory(spliceThrottle->_category->c_str(), _catThrottles);
-		}
-	}
+	// Note: Nodes only reference their category by name (already prefixed
+	// with the proper scope), so no per-node category fixup is required.
 
 	// 1c. Copy the nodes into _nodes.
 	for (i = 0; i < nodes->size(); i++) { _nodes.push_back((*nodes)[i]); }

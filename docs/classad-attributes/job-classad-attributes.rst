@@ -357,6 +357,13 @@ all attributes.
 
           -append +DAGParentNodeNames="B,C"
 
+:classad-attribute-def:`DAGManNodeCategory`
+    For a DAGMan node job only, the name of the node category (as assigned
+    by the DAG :dag-cmd:`CATEGORY` command) that the job's node belongs to.
+    Categories local to a splice are given by their scoped name
+    (i.e. ``SpliceName+CategoryName``). This attribute is not set for jobs
+    whose node is not assigned to a category.
+
 :classad-attribute-def:`DAGManNodesLog`
     For a DAGMan node job only, gives the path to an event log used
     exclusively by DAGMan to monitor the state of the DAG's jobs. Events
@@ -429,19 +436,7 @@ all attributes.
 
 :classad-attribute-def:`DiskUsage`
     Amount of disk space (KiB) in the HTCondor execute directory on the
-    execute machine that this job has used. An initial value may be set
-    at the job's request, placing into the job's submit description file
-    a setting such as
-
-    .. code-block:: condor-submit
-
-          # 1 megabyte initial value
-          +DiskUsage = 1024
-
-    **vm** universe jobs will default to an initial value of the disk
-    image size. If not initialized by the job, non-**vm** universe jobs
-    will default to an initial value of the sum of the job's executable
-    and all input files.
+    execute machine that this job has used.
 
 :classad-attribute-def:`DockerImage`
     For Docker and Container universe jobs, a string that names the docker image to run

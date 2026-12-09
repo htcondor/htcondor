@@ -275,6 +275,9 @@ if (BUILD_TESTING)
 			condor_pl_test (test_ccb_tunnel_ap "Test a relayed AP reaching a tunneled EP through CCB" "quick;ctest" CTEST DEPENDS "src/condor_tests/ornithology;src/condor_tests/conftest.py")
 
 			condor_pl_test (test_ccb_tunnel_3hop "Test the inbound CCB tunnel through three chained brokers" "quick;ctest" CTEST DEPENDS "src/condor_tests/ornithology;src/condor_tests/conftest.py")
+
+			condor_pl_test (test_ccb_tunnel_public_client "Test a publicly reachable client reaching a tunneled daemon through CCB" "quick;ctest" CTEST DEPENDS "src/condor_tests/ornithology;src/condor_tests/conftest.py")
+			condor_pl_test (test_ccb_tunnel_public_ap "Test a publicly reachable AP running a job on a tunneled EP through CCB" "quick;ctest" CTEST DEPENDS "src/condor_tests/ornithology;src/condor_tests/conftest.py")
 			condor_pl_test (test_ccb_proxy_bench "Benchmark CCB streaming/proxy relay throughput" "ctest" CTEST DEPENDS "src/condor_tests/ornithology;src/condor_tests/conftest.py")
 		endif()
 
@@ -411,6 +414,7 @@ if(LINUX)
 			condor_pl_test(test_ocu_claim_holds_slot "Verify an idle OCU claim keeps its slot" "quick;ctest" CTEST DEPENDS "src/condor_tests/ornithology;src/condor_tests/conftest.py")
 			condor_pl_test(test_ocu_lifecycle "Verify OCU create/remove/restart lifecycle" "quick;ctest" CTEST DEPENDS "src/condor_tests/ornithology;src/condor_tests/conftest.py;src/condor_tests/ocu_helpers.py")
 			condor_pl_test(test_ocu_claim_loss "Verify an OCU recovers when its claim is killed under a running job" "quick;ctest" CTEST DEPENDS "src/condor_tests/ornithology;src/condor_tests/conftest.py;src/condor_tests/ocu_helpers.py")
+			condor_pl_test(test_ocu_time_limit "Verify jobs on an OCU are evicted after its OCUTimeLimit" "quick;ctest" CTEST DEPENDS "src/condor_tests/ornithology;src/condor_tests/conftest.py;src/condor_tests/ocu_helpers.py")
 			condor_pl_test(test_condor_rm_transfer "Test condor_rm -transfer option" "quick;ctest" CTEST DEPENDS "src/condor_tests/ornithology;src/condor_tests/conftest.py")
 			condor_pl_test(test_condor_rm_held "Test condor_rm -held option" "quick;ctest" CTEST DEPENDS "src/condor_tests/ornithology;src/condor_tests/conftest.py")
 			# LVM startd disk enforcement regression tests: Linux-only, and require root
@@ -449,6 +453,7 @@ endif()
 			endif()
 			condor_pl_test(test_htcondor2_param "tests htcondor2.param in/key consistency" "quick;ctest" CTEST DEPENDS "src/condor_tests/ornithology;src/condor_tests/conftest.py")
 			add_dependencies(test_python_bindings_jobeventlog x_write_joblog)
+			condor_pl_test(test_userlog_torn_header "Job event log reader does not lose a partly written event" "quick;ctest" CTEST DEPENDS "src/condor_tests/ornithology;src/condor_tests/conftest.py")
 
 			condor_pl_test(test_auth_protocol_token "Test TOKEN authentication" "quick;ctest" CTEST DEPENDS "src/condor_tests/ornithology;src/condor_tests/conftest.py")
 
@@ -520,6 +525,7 @@ endif()
 			endif()
 			condor_pl_test(test_dag_node_weak_dependencies "Test DAG node weak parent/child dependencies" "dagman;quick;ctest" CTEST DEPENDS "src/condor_tests/ornithology;src/condor_tests/conftest.py")
 			condor_pl_test(test_dagman_node_status_formats "Test DAGMan NODE_STATUS_FILE CLASSAD/JSON x pretty/compact print formats" "dagman;quick;ctest" CTEST DEPENDS "src/condor_tests/ornithology;src/condor_tests/conftest.py")
+			condor_pl_test(test_dagman_node_status_group_by_category "Test DAGMan NODE_STATUS_FILE GROUP-BY CATEGORY summaries" "dagman;quick;ctest" CTEST DEPENDS "src/condor_tests/ornithology;src/condor_tests/conftest.py")
 			if (NOT WINDOWS)
 				condor_pl_test(test_vault_credential "Test handling of vault credentials" "quick;ctest" CTEST DEPENDS "src/condor_tests/ornithology;src/condor_tests/conftest.py")
 
@@ -688,8 +694,12 @@ endif()
 			condor_pl_test(test_job_token_transfer "Test secure token transfer from shadow to starter" "quick;ctest" CTEST DEPENDS "src/condor_tests/ornithology;src/condor_tests/conftest.py;src/condor_scripts/condor_credmon_oauth_dummy")
 
 			condor_pl_test(test_issue_credentials "Test issue_credentials()" "quick;ctest" CTEST DEPENDS "src/condor_tests/ornithology;src/condor_tests/conftest.py")
+			# Runs its own MIT KDC; skips unless krb5kdc, kdb5_util,
+			# kadmin.local and kinit are installed (see the test).
+			condor_pl_test(test_krb_daemon_auth "Test daemon-to-daemon KERBEROS authentication" "quick;ctest;root" CTEST DEPENDS "src/condor_tests/ornithology;src/condor_tests/conftest.py")
 			condor_pl_test(test_dagman_produce_creds "Test DAGMan creates job credentials" "dagman;quick;ctest" CTEST DEPENDS "src/condor_tests/ornithology;src/condor_tests/conftest.py")
 			condor_pl_test(test_htcondor_credential "Test the htcondor credential" "quick;ctest" CTEST DEPENDS "src/condor_tests/ornithology;src/condor_tests/conftest.py")
+			condor_pl_test(test_krb_send_credential "Test SendCredential (krb) fetch from shadow to starter" "quick;ctest" CTEST DEPENDS "src/condor_tests/ornithology;src/condor_tests/conftest.py")
 			# Skips unless `pelican` and `pelican-server` are in PATH and the
 			# credmon/storer implement the Pelican integration (see the test).
 			# As of 9/14 this test doesn't work, let's just turn it off for now

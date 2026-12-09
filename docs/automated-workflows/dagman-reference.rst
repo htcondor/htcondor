@@ -224,10 +224,11 @@ Special Files
 
 :dag-cmd-def:`NODE_STATUS_FILE` (see :ref:`Full Description<node-status-file>`)
     Inform DAGMan to produce a snapshot status file for the DAG nodes, in ClassAd or JSON format.
+    Node information can optionally be summarized per node category.
 
     .. code-block:: condor-dagman
 
-        NODE_STATUS_FILE filename [minimumUpdateTime] [ALWAYS-UPDATE] [CLASSAD | JSON] [COMPACT]
+        NODE_STATUS_FILE filename [minimumUpdateTime] [ALWAYS-UPDATE] [CLASSAD | JSON] [COMPACT] [GROUP-BY CATEGORY]
 
 :dag-cmd-def:`SAVE_POINT_FILE` (see :ref:`Full Description<DAG Save Files>`)
     Inform DAGMan to write a save file the first time the specified node starts.

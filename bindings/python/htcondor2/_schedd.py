@@ -1118,19 +1118,34 @@ class Schedd():
             from each match. If not specified the full match is returned.
         """
         projection_string = ",".join(projection)
+        # str(None) is "None", a bare attribute reference that matches
+        # nothing, so convert to the empty string, which means "all claims".
+        if constraint is None:
+            constraint = ""
         return _schedd_get_claims(self._addr, str(constraint), projection_string)
 
 
     def create_ocu(self,
-        request : classad.ClassAd
+        request : classad.ClassAd,
+        time_limit : Optional[int] = None,
     ) -> classad.ClassAd:
         """
         Send a classad representing an OCU claim request to the schedd.
 
         :param request: ClassAd representing the OCU claim request
             must contain Owner, and RequestCpu, Memory, maybe disk
+        :param time_limit: If set, the maximum number of seconds any one
+            job may run on this OCU's claim before the *condor_schedd*
+            evicts it.  The OCU keeps its claim, and the evicted job may be
+            matched to it again.  Sets ``OCUTimeLimit`` in the request.
         :return:  A ClassAd containing information about the create operation.
         """
+        if time_limit is not None:
+            if isinstance(time_limit, bool) or not isinstance(time_limit, int) or time_limit <= 0:
+                raise ValueError("time_limit must be a positive integer number of seconds")
+            # Don't modify the caller's ad.
+            request = classad.ClassAd(repr(request))
+            request["OCUTimeLimit"] = time_limit
         return _schedd_create_ocu(self._addr, request._handle)
 
 

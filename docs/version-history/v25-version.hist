@@ -2,6 +2,11 @@
 
 *** 25.0.17 bugs
 
+- Fixed a bug where a job whose *condor_shadow* reconnected to its
+  *condor_starter* after a network interruption had its output transfer
+  refused, so that the job was evicted and ran again from the start.
+  :jira:`4140`
+
 - Update :macro:`SEC_FS_ENFORCE_CHANNEL_BINDING` in daemons to work with
   clients that are version 25.14.1 or later.
   :jira:`4098`
@@ -796,7 +801,7 @@
   the Singularity or Apptainer runtime uses the setuid flow.
   :jira:`3308`
 
-- The negotiator now has access to the :ad-attr:`RemoteUserFloor` to avoid
+- The negotiator now has access to the ``RemoteUserFloor`` attribute to avoid
   going beneath a user's floor number of resources while preempting.
   :jira:`3226`
 

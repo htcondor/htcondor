@@ -35,6 +35,7 @@
 
 #include <string>
 #include <chrono>
+#include <climits>
 
 // This is _really fucking dangerous_.
 #define BETTER_ENUMS_MACRO_FILE "enum_larger.h"
@@ -903,30 +904,39 @@ class JobEvictedEvent : public ULogEvent
 	virtual void initFromClassAd(ClassAd* ad);
 
     /// Was the job checkpointed on eviction?
-    bool    checkpointed;
+	bool    checkpointed{false};
 
     /** Local  Usage for the run */ rusage  run_local_rusage;
     /** Remote Usage for the run */ rusage  run_remote_rusage;
 
 	/// bytes sent by the job over network for the run
-	double sent_bytes;
+	double sent_bytes{0};
 
 	/// bytes received by the job over the network for the run
-	double recvd_bytes;
+	double recvd_bytes{0};
 
     /// Did it terminate and get requeued?
-    bool    terminate_and_requeued;
+	bool    terminate_and_requeued{false};
 
 	/// Did it terminate normally? (only valid for requeue eviction) 
-    bool    normal;
+protected:
+	// these are protected so shadow,etc is forced to go though methods to set/query
+	// since the normal flag and return_value OR signal_number is set and the other cleared.
+	bool    normal{false};
 
     /// return value (valid only on normal exit)
-    int     return_value;
+	int     return_value{INT_MIN};
 
     /// The signal that terminated it (valid only on abnormal exit)
-    int     signal_number;
+	int     signal_number{-1};
+public:
+	// set normal, returnValue and signalNumber together to insure correctness
+	void set_normal_term(int exit_code) { normal = true; return_value = exit_code; signal_number = -1; }
+	void set_abnormal_sig(int sig=-1) { normal = false; return_value = INT_MIN; signal_number = sig; }
+	// returns true and the exit code, or false and the signal number
+	bool is_normal(int & value) const { value = normal ? return_value : signal_number; return normal; }
 
-	ClassAd * pusageAd; // attributes represening resource used/provisioned etc
+	ClassAd * pusageAd{nullptr}; // attributes represening resource used/provisioned etc
 
 	const char* getReason(void) const { return reason.c_str(); }
 
@@ -993,13 +1003,25 @@ class TerminatedEvent : public ULogEvent
     virtual bool formatBody( std::string &out, const char *head );
 
     /// Did it terminate normally?
-    bool    normal;
+protected:
+	// these are protected so shadow,etc is forced to go though methods to set/query
+	// since the normal flag and returnValue OR signalNumber is set and the other cleared.
+	bool    normal{false};
 
-    /// return value (valid only on normal exit)
-    int     returnValue;
+	// return value (valid only on normal exit)
+	// on *nix valid values are in the range 0-127
+	// on Windows all 32 bit values are valid.
+	int     returnValue{INT_MIN};
 
-    /// The signal that terminated it (valid only on abnormal exit)
-    int     signalNumber;
+	// The signal that terminated it (valid only on abnormal exit and only on *nix)
+	// valid values from *nix are not negative (and < 64?)
+	int     signalNumber{-1};
+public:
+	// set normal, returnValue and signalNumber together to insure correctness
+	void set_normal_term(int exit_code) { normal = true; returnValue = exit_code; signalNumber = -1; }
+	void set_abnormal_sig(int sig=-1) { normal = false; returnValue = INT_MIN; signalNumber = sig; }
+	// returns true and the exit code, or false and the signal number
+	bool is_normal(int & value) const { value = normal ? returnValue : signalNumber; return normal; }
 
 	const char* getCoreFile(void) { return core_file.c_str(); }
 
@@ -1009,19 +1031,18 @@ class TerminatedEvent : public ULogEvent
     /** Total Remote rusage      */    rusage  total_remote_rusage;
 
 	/// bytes sent by the job over network for the run
-	double sent_bytes;
+	double sent_bytes{0};
 	/// bytes received by the job over the network for the run
-	double recvd_bytes;
+	double recvd_bytes{0};
 	/// total bytes sent by the job over network for the lifetime of the job
-	double total_sent_bytes;
+	double total_sent_bytes{0};
 	/// total bytes received by the job over the network for the lifetime
 	/// of the job
-	double total_recvd_bytes;
+	double total_recvd_bytes{0};
 
-	ClassAd * pusageAd; // attributes represening resource used/provisioned etc
+	ClassAd * pusageAd{nullptr}; // attributes represening resource used/provisioned etc
 
 	std::string core_file;
-
 };
 
 
@@ -1134,22 +1155,22 @@ class PostScriptTerminatedEvent : public ULogEvent
 	virtual void initFromClassAd(ClassAd* ad);
 
     /// did it exit normally
-    bool normal;
+	bool normal{false};
 
     /// return value (valid only on normal exit)
-    int returnValue;
+	int returnValue{INT_MIN};
 
     /// terminating signal (valid only on abnormal exit)
-    int signalNumber;
+	int signalNumber{-1};
 
 		// DAG node name
 	std::string dagNodeName;
 
 		// text label printed before DAG node name
-	const char* const dagNodeNameLabel;
+	const char* const dagNodeNameLabel{nullptr};
 
 		// classad attribute name for DAG node name string
-	const char* const dagNodeNameAttr;
+	const char* const dagNodeNameAttr{nullptr};
 };
 
 //----------------------------------------------------------------------------
