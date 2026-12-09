@@ -940,6 +940,9 @@ class Cluster:
         self._proc_count = proc_count
 
         self.job_to_state = {}
+        # Number of jobs in job_to_state in an EXITED_STATES state, kept
+        # up to date by __setitem__ so done() does not rescan every job
+        self._num_exited = 0
         self.decay_start = None
 
     @property
@@ -951,6 +954,10 @@ class Cluster:
         return self._batch_name or "ID: {}".format(self.cluster_id)
 
     def __setitem__(self, key, value):
+        if self.job_to_state.get(key) in EXITED_STATES:
+            self._num_exited -= 1
+        if value in EXITED_STATES:
+            self._num_exited += 1
         self.job_to_state[key] = value
 
     def __getitem__(self, item):
@@ -970,11 +977,7 @@ class Cluster:
 
     def done(self) -> bool:
         """Cluster is considered done if all associated jobs have left the queue (completed or removed state)"""
-        return len(self.job_to_state) == sum(
-            [
-                1 if state in EXITED_STATES else 0 for state in self.job_to_state.values()
-            ]
-        )
+        return self._num_exited == len(self.job_to_state)
 
     def display(self, decay_time) -> bool:
         """Determine whether cluster should be display based on jobs exiting queue and decay times"""
