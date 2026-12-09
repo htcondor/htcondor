@@ -54,7 +54,7 @@ if ( NOT PROPER AND NOT (PCRE2_SYSTEM_LIBRARY AND PCRE2_SYSTEM_INCLUDE) )
 	# target_include_directories(pcre2-8-shared INTERFACE "${pcre2_BINARY_DIR}")
 
 	# Remove this when we drop Ubuntu 18 (and cmake 3.10)
-	set(PCRE2_INCLUDE ${pcre2_BINARY_DIR})
+	set(PCRE2_INCLUDE ${pcre2_BINARY_DIR}/interface)
 	set(PCRE2_INCLUDE ${PCRE2_INCLUDE} PARENT_SCOPE)
 
 	# PCRE2_REF is used as the dependency to chain classads/condor_utils to pcre2
