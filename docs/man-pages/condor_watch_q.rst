@@ -153,6 +153,12 @@ The following options control the output.
     If refreshing is disabled, output will be appended instead.
     Enabled by default if connected to a tty.
 
+ **-alt-screen/-no-alt-screen**
+    Enable/disable drawing refreshed output in the terminal's alternate
+    screen, which restores the previous terminal contents when the tool
+    exits. Disabling leaves the final output in the terminal. Has no effect
+    if output is not refreshed. Enabled by default.
+
 General Remarks
 ---------------
 

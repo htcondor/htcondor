@@ -286,9 +286,22 @@ def parse_args():
         default=sys.stdout.isatty(),
         help="Enable/disable refreshing output (instead of appending). Enabled by default if connected to a tty.",
     )
+    parser.add_argument(
+        "-alt-screen",
+        "-no-alt-screen",
+        action=NegateAction,
+        nargs=0,
+        default=True,
+        help="Enable/disable drawing refreshed output in the terminal's alternate screen, which restores the previous terminal contents on exit. Enabled by default.",
+    )
 
 
-    args, unknown = parser.parse_known_args()
+    # "-a" used to be an unambiguous prefix of -abbreviate, but now also
+    # prefixes -alt-screen. Adding "-a" as an option string instead would make
+    # argparse treat any other "-a..." argument as "-a" plus a value (so i.e.
+    # "-abbrev" would become ambiguous), so map it here instead.
+    argv = ["-abbreviate" if arg == "-a" else arg for arg in sys.argv[1:]]
+    args, unknown = parser.parse_known_args(argv)
 
     if len(unknown) != 0:
         check_unknown_args_for_known_errors(parser, unknown)
@@ -296,7 +309,7 @@ def parse_args():
         # because we're in this branch, this will fail, printing out the
         # original errors argparse would have printed for the unknown args
         # if we didn't catch them ourselves
-        args = parser.parse_args()
+        args = parser.parse_args(argv)
 
     args.groupby = {
         "log": "event_log_path",
@@ -487,6 +500,7 @@ def cli():
             updated_at=args.updated_at,
             color=args.color,
             refresh=args.refresh,
+            alt_screen=args.alt_screen,
             abbreviate_path_components=args.abbreviate,
             args=args
         )
@@ -550,6 +564,7 @@ def watch_q(
     updated_at=True,
     color=True,
     refresh=True,
+    alt_screen=True,
     abbreviate_path_components=False,
     args=None,
 ):
@@ -595,9 +610,9 @@ def watch_q(
         exit_check = EXIT_JOB_STATUS_CHECK[checker.lower()]
         exit_checks.append((exit_grouper, exit_check, exit_status, disp))
 
-    # When refreshing in place (i.e. on a tty), draw into the terminal's
-    # "alternate screen" buffer so that quitting restores whatever was on the
-    # console before condor_watch_q started, the way `less` behaves.
+    # When refreshing in place (i.e. on a tty), optionally draw into the
+    # terminal's "alternate screen" buffer so that quitting restores whatever
+    # was on the console before condor_watch_q started, the way `less` behaves.
     refresh = refresh and sys.stdout.isatty()
 
     in_alt_screen = False
@@ -610,9 +625,10 @@ def watch_q(
             in_alt_screen = False
 
     if refresh:
-        sys.stdout.write(ALT_SCREEN_ENTER)
-        sys.stdout.flush()
-        in_alt_screen = True
+        if alt_screen:
+            sys.stdout.write(ALT_SCREEN_ENTER)
+            sys.stdout.flush()
+            in_alt_screen = True
 
         import signal
 
