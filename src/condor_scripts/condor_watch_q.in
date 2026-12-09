@@ -25,6 +25,7 @@ import sys
 import textwrap
 import enum
 import datetime
+import heapq
 import os
 import time
 import operator
@@ -956,9 +957,20 @@ class Cluster:
         self._proc_count = proc_count
 
         self.job_to_state = {}
-        # Number of jobs in job_to_state in an EXITED_STATES state, kept
-        # up to date by __setitem__ so done() does not rescan every job
+        # The following summarize job_to_state and are kept up to date by
+        # __setitem__, so that redraws and done() cost per cluster rather
+        # than per job:
+        # Number of jobs in job_to_state in an EXITED_STATES state
         self._num_exited = 0
+        # Number of jobs in each state (may include zero counts)
+        self.state_counts = collections.Counter()
+        # Proc ids of jobs in an ACTIVE_STATES state
+        self._active = set()
+        # Heaps of active proc ids (negated in the max heap) for the lowest
+        # and highest active job. Entries for jobs that are no longer active
+        # are removed lazily by _prune_heap()
+        self._active_min_heap = []
+        self._active_max_heap = []
         self.decay_start = None
 
     @property
@@ -970,11 +982,55 @@ class Cluster:
         return self._batch_name or "ID: {}".format(self.cluster_id)
 
     def __setitem__(self, key, value):
-        if self.job_to_state.get(key) in EXITED_STATES:
+        old = self.job_to_state.get(key)
+        self.job_to_state[key] = value
+
+        if old is not None:
+            self.state_counts[old] -= 1
+        self.state_counts[value] += 1
+
+        if old in EXITED_STATES:
             self._num_exited -= 1
         if value in EXITED_STATES:
             self._num_exited += 1
-        self.job_to_state[key] = value
+
+        if value in ACTIVE_STATES:
+            if key not in self._active:
+                self._active.add(key)
+                heapq.heappush(self._active_min_heap, key)
+                heapq.heappush(self._active_max_heap, -key)
+                self._compact_heaps()
+        elif old in ACTIVE_STATES:
+            self._active.discard(key)
+
+    def _compact_heaps(self):
+        """Rebuild the active heaps once mostly stale, to bound their size"""
+        if len(self._active_min_heap) > 2 * len(self._active) + 64:
+            self._active_min_heap = list(self._active)
+            heapq.heapify(self._active_min_heap)
+            self._active_max_heap = [-proc for proc in self._active]
+            heapq.heapify(self._active_max_heap)
+
+    def _prune_heap(self, heap, sign):
+        """Pop entries for jobs no longer active off the top of a heap"""
+        while heap and sign * heap[0] not in self._active:
+            heapq.heappop(heap)
+
+    @property
+    def num_active(self):
+        return len(self._active)
+
+    def active_proc_range(self):
+        """Return the (lowest, highest) active proc ids, or None if no jobs are active"""
+        if not self._active:
+            return None
+        self._prune_heap(self._active_min_heap, 1)
+        self._prune_heap(self._active_max_heap, -1)
+        return self._active_min_heap[0], -self._active_max_heap[0]
+
+    def active_procs(self):
+        """Return the sorted active proc ids (use only when few are active)"""
+        return sorted(self._active)
 
     def __getitem__(self, item):
         return self.job_to_state[item]
@@ -1130,9 +1186,14 @@ class JobStateTracker:
 
     @property
     def job_states(self):
+        """
+        Yield each state that at least one tracked job is in (once per
+        cluster), which is all that the any/all/none exit groupers need.
+        """
         for cluster in self.clusters:
-            for job, state in cluster:
-                yield state
+            for state, count in cluster.state_counts.items():
+                if count > 0:
+                    yield state
 
 
 def group_clusters(
@@ -1251,24 +1312,36 @@ def row_data_from_job_state(clusters, expected_total_jobs=None):
         expected_total_jobs = -1
 
     row_data = {js: 0 for js in JobStatus}
-    active_job_ids = []
+    num_active = 0
+    lowest_active, highest_active = None, None
 
     total_jobs = 0
     for cluster in clusters:
         total_jobs += cluster.num_jobs
-        for proc_id, job_state in cluster:
-            row_data[job_state] += 1
+        for job_state, count in cluster.state_counts.items():
+            row_data[job_state] += count
 
-            if job_state in ACTIVE_STATES:
-                active_job_ids.append(JobId(cluster.cluster_id, proc_id))
+        proc_range = cluster.active_proc_range()
+        if proc_range is None:
+            continue
+        num_active += cluster.num_active
+        low, high = JobId(cluster.cluster_id, proc_range[0]), JobId(cluster.cluster_id, proc_range[1])
+        if lowest_active is None or low < lowest_active:
+            lowest_active = low
+        if highest_active is None or highest_active < high:
+            highest_active = high
 
     row_data[TOTAL] = max(expected_total_jobs, total_jobs)
-    active_job_ids.sort()
 
-    if len(active_job_ids) > 2:
-        active_job_ids = [active_job_ids[0], active_job_ids[-1]]
-        row_data[ACTIVE_JOBS] = " ... ".join(str(id) for id in active_job_ids)
+    if num_active > 2:
+        row_data[ACTIVE_JOBS] = f"{lowest_active} ... {highest_active}"
     else:
+        # At most two active jobs (so at most two in any one cluster)
+        active_job_ids = sorted(
+            JobId(cluster.cluster_id, proc_id)
+            for cluster in clusters
+            for proc_id in cluster.active_procs()
+        )
         row_data[ACTIVE_JOBS] = ", ".join(str(id) for id in active_job_ids)
 
     return row_data
