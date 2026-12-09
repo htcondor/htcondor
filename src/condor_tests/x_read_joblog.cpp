@@ -495,7 +495,7 @@ int main(int argc, char* argv[])
 				switch( e->eventNumber ) 
 				{
 				  case ULOG_JOB_EVICTED:
-					returnval = ((JobEvictedEvent*)e)->return_value;
+					((JobEvictedEvent*)e)->is_normal(returnval);
 					//printf("Job Evicted.........\n");
 					// allow a later run to return a good value bt 12/13/03
 					found++;
@@ -509,12 +509,12 @@ int main(int argc, char* argv[])
 					done++;
 					break;
 				  case ULOG_JOB_TERMINATED:
-					returnval = ((JobTerminatedEvent*)e)->returnValue;
+					((JobTerminatedEvent*)e)->is_normal(returnval);
 					done++;
 					found++;
 					break;
 				  case ULOG_NODE_TERMINATED:
-					returnval = ((NodeTerminatedEvent*)e)->returnValue;
+					((NodeTerminatedEvent*)e)->is_normal(returnval);
 					done++;
 					found++;
 					break;

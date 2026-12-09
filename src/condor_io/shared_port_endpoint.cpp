@@ -89,6 +89,7 @@ SharedPortEndpoint::SharedPortEndpoint(char const *sock_name):
 	m_listening(false),
 	m_registered_listener(false),
 	m_retry_remote_addr_timer(-1),
+	m_quick_retry_done(false),
 	m_max_accepts(8),
 #ifdef WIN32
 	thread_should_exit(0),
@@ -870,6 +871,7 @@ SharedPortEndpoint::InitRemoteAddress()
 void
 SharedPortEndpoint::RetryInitRemoteAddress(int /* timerID */)
 {
+	const int remote_addr_quick_retry_time = 1;
 	const int remote_addr_retry_time = 60;
 	const int remote_addr_refresh_time = 300;
 
@@ -887,6 +889,8 @@ SharedPortEndpoint::RetryInitRemoteAddress(int /* timerID */)
 	}
 
 	if( inited ) {
+		m_quick_retry_done = false;
+
 			// Now set up a timer to periodically check for changes
 			// in SharedPortServer's address.
 
@@ -915,12 +919,22 @@ SharedPortEndpoint::RetryInitRemoteAddress(int /* timerID */)
 	}
 
 	if( daemonCore ) {
+			// A failure just after SharedPortServer writes its ad file is
+			// often transient (e.g. on Windows the file cannot be opened
+			// while it is being renamed into place), so retry once soon
+			// before falling back to the slow retry interval.
+		int retry_time = remote_addr_retry_time;
+		if( !m_quick_retry_done ) {
+			m_quick_retry_done = true;
+			retry_time = remote_addr_quick_retry_time;
+		}
+
 		dprintf(D_ALWAYS,
 			"SharedPortEndpoint: did not successfully find SharedPortServer address."
-			" Will retry in %ds.\n",remote_addr_retry_time);
+			" Will retry in %ds.\n",retry_time);
 
 		m_retry_remote_addr_timer = daemonCore->Register_Timer(
-			remote_addr_retry_time,
+			retry_time,
 			(TimerHandlercpp)&SharedPortEndpoint::RetryInitRemoteAddress,
 			"SharedPortEndpoint::RetryInitRemoteAddress",
 			this );
@@ -946,6 +960,9 @@ SharedPortEndpoint::ReloadSharedPortServerAddr()
 			m_retry_remote_addr_timer = -1;
 		}
 	}
+		// An explicit reload means the caller expects the ad file to be
+		// there now, so allow a fresh quick retry if this read fails.
+	m_quick_retry_done = false;
 	RetryInitRemoteAddress();
 }
 

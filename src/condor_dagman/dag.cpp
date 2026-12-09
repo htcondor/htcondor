@@ -728,38 +728,43 @@ void Dag::ProcessTerminatedEvent(const ULogEvent* event, Node* node, bool recove
 
 		const JobTerminatedEvent* termEvent = (const JobTerminatedEvent*)event;
 
-		bool job_failed = !(termEvent->normal && termEvent->returnValue == 0);
-
-		node->RecordJobExitCode(termEvent->proc, termEvent->returnValue);
+		int code = JOB_EXIT_ABORT; // code will be the return value or signal value
+		bool normal_term = termEvent->is_normal(code); // get returnValue or signal
+		if (normal_term) {
+			node->RecordJobExitCode(termEvent->proc, code);
+		}
+		bool job_failed = !(normal_term && code == 0);
 		node->RecordTermination(!job_failed);
 
 		if (job_failed) { // job failed or was killed by a signal
 			node->JobFailure();
-			if (termEvent->normal) {
+			if (normal_term) {
 				debug_printf(DEBUG_QUIET, "Node %s job proc (%d.%d.%d) failed with status %d.\n", node->GetNodeName(),
-				             event->cluster, event->proc, event->subproc, termEvent->returnValue);
+				             event->cluster, event->proc, event->subproc, code);
 			} else {
 				debug_printf(DEBUG_QUIET, "Node %s job proc (%d.%d.%d) failed with signal %d.\n", node->GetNodeName(),
-				             event->cluster, event->proc, event->subproc, termEvent->signalNumber);
+				             event->cluster, event->proc, event->subproc, code);
 			}
 
 			// Set first failure information
 			if (node->TotalJobsFailed() == 1) {
-				if (termEvent->normal) {
+				if (normal_term) {
 					node->SetErrorMsg("Job proc (%d.%d.%d) failed with status %d", termEvent->cluster, termEvent->proc,
-					                  termEvent->subproc, termEvent->returnValue);
-					node->SetReturnValue(termEvent->returnValue);
+					                  termEvent->subproc, code);
+					node->SetReturnValue(code);
 				} else {
 					node->SetErrorMsg("Job proc (%d.%d.%d) failed with signal %d", termEvent->cluster, termEvent->proc,
-					                  termEvent->subproc, termEvent->signalNumber);
-					node->SetReturnValue(0 - termEvent->signalNumber);
+					                  termEvent->subproc, code);
+					// TODO - maybe remove overloading of the return value to hold the signal
+					// because Windows can have negative exit codes.
+					node->SetReturnValue(0 - code);
 				}
 
 				// Set first exit value for post script
 				if (node->_scriptPost) { node->_scriptPost->_retValJob = node->GetReturnValue(); }
 			}
 		} else { // job succeeded
-			ASSERT(termEvent->returnValue == 0);
+			ASSERT(code == 0);
 			_totalJobsSuccessful++;
 
 			// Only change the node status if we haven't already gotten an error on this node.

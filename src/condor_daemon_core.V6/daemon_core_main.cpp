@@ -677,11 +677,20 @@ DCTokenRequester::daemonUpdateCallback(bool success, Sock *sock, CondorError *er
 void
 check_parent(int /* tid */)
 {
-	if ( daemonCore->Is_Pid_Alive( daemonCore->getppid() ) == FALSE ) {
+	pid_t parent_pid = daemonCore->getppid();
+
+		// Circuit breaker: with no CONDOR_INHERIT, ppid is 0, and probing
+		// it would mean kill(0, 0) -- a signal to our own process group,
+		// which always "succeeds".  Never send a signal to a pid below 1.
+	if ( parent_pid < 1 ) {
+		return;
+	}
+
+	if ( daemonCore->Is_Pid_Alive( parent_pid ) == FALSE ) {
 		// our parent is gone!
 		dprintf(D_ALWAYS,
 			"Our parent process (pid %d) went away; shutting down fast\n",
-			daemonCore->getppid());
+			parent_pid);
 		daemonCore->Signal_Myself(SIGQUIT); // SIGQUIT means shutdown fast
 	}
 }
@@ -3174,6 +3183,16 @@ handle_config(int cmd, Stream *stream )
 	}
 	if (!is_valid_param_name(to_check + is_meta)) {
 		dprintf( D_ALWAYS, "Rejecting attempt to set param with invalid name (%s)\n", (to_check?to_check:"(null)") );
+		free(admin); free(config);
+		rval = -1;
+		failed = true;
+	} else if ( ! is_valid_param_name(admin + is_meta) || (config && strpbrk(config, "\r\n"))) {
+			// The value is parsed a line at a time, but CheckConfigSecurity()
+			// only sees the name assigned on the first line, so a newline
+			// would let the peer set knobs it is not allowed to set.  The
+			// admin name is written into the persistent config file and
+			// used in its file name, so it must be a plain name too.
+		dprintf( D_ALWAYS, "Rejecting attempt to set param %s with an invalid name or a multi-line value\n", to_check );
 		free(admin); free(config);
 		rval = -1;
 		failed = true;

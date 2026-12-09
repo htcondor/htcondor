@@ -101,9 +101,11 @@ public:
 		size_t len = 0;
 		if (info.front() == '[') {
 			len = info.rfind(']');
-			if (len != std::string_view::npos) len += 1; // include the ]
+			// an unterminated [ means there is no session info
+			if (len == std::string_view::npos) { return {}; }
+			len += 1; // include the ]
 		}
-		return {info.data(), info.data()+len};
+		return info.substr(0, len);
 	}
 	const char * secSessionInfo(std::string & sessInfo) const {
 		sessInfo = secSessionInfo();
