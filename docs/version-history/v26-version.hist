@@ -1,5 +1,11 @@
 *** 26.3.0 features
 
+- Added the *GROUP-BY CATEGORY* option to the DAGMan :dag-cmd:`NODE_STATUS_FILE`
+  command, which replaces the per node status ads with one summary ad per node
+  category. Also, DAGMan now sets the job ClassAd attribute :ad-attr:`DAGManNodeCategory`
+  for jobs belonging to nodes assigned a category.
+  :jira:`4141`
+
 - Removed support for the SGE (Sun/Oracle Grid Engine) batch system from
   the **batch** grid :subcom:`universe` and :tool:`condor_remote_cluster`.
   The ``sge`` grid type and ``batch sge`` grid resource are no longer
@@ -21,6 +27,13 @@
   :macro:`DAGMAN_MAX_SUBMITS_PER_INTERVAL` or :macro:`DAGMAN_USER_LOG_SCAN_INTERVAL`
   when that option is explicitly set, even to its default value.
   :jira:`4146`
+
+- An OCU may now be created with a time limit, ``OCUTimeLimit``, in
+  seconds: ``htcondor ocu create --time-limit``, or the ``time_limit``
+  argument to :meth:`htcondor2.Schedd.create_ocu`.  The *condor_schedd*
+  evicts any job that runs on the OCU's claim for longer than that.  The
+  OCU keeps its claim, and the evicted job may be matched to it again.
+  :jira:`4127`
 
 - The Access Point daemons no longer automatically add an authorization
   rule for matched Execution Points when
@@ -212,7 +225,7 @@
   :jira:`4052`
 
 - Fixed several bugs that prevented OCU claims from being made.
-  :jira:`4073
+  :jira:`4073`
 
 - The kernel tuning script run by the :tool:`condor_master` (see
   :macro:`ENABLE_KERNEL_TUNING`) now sets ``/proc/sys/vm/dirty_bytes``
@@ -243,7 +256,7 @@
   specific follow-up commands to investigate them.
   :jira:`3892`
 
-- :tool:`condor_gpu_discovery` now advertises an :ad-attr:`Integrated`
+- :tool:`condor_gpu_discovery` now advertises an :ad-attr:`<name>Integrated`
   attribute that is true for NVIDIA GPUs that share their memory with the
   host, such as unified-memory devices like the NVIDIA DGX Spark.
   :jira:`3899`

@@ -920,7 +920,7 @@ records have no default display format, so one must be given:
 
 Epoch records can also be shipped to Elasticsearch by :tool:`condor_adstash`
 with its ``--schedd_job_epoch_history`` and ``--schedd_transfer_epoch_history``
-options; see :ref:`admin-manual/monitoring:elasticsearch`.
+options; see :ref:`admin-manual/monitoring:Searching Job History in Elasticsearch and OpenSearch`.
 
 Per-job epoch files
 '''''''''''''''''''

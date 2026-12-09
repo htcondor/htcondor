@@ -243,6 +243,11 @@ std::vector<CustomVar> DagSubmit::InitVars(const Node& node) {
 
 	for (const auto& [key, val] : dm.inheritAttrs) { vars.emplace_back(std::string("My.") + key, val, false); }
 
+	if (node.HasCategory()) {
+		std::string quoted;
+		vars.emplace_back("My." ATTR_DAG_NODE_CATEGORY, QuoteAdStringValue(std::string(node.GetCategory()).c_str(), quoted), true);
+	}
+
 	vars.emplace_back(ATTR_DAG_NODE_NAME_ALT, nodeName, true);
 	vars.emplace_back(SUBMIT_KEY_LogNotesCommand, std::string("DAG Node: ") + nodeName, true);
 	vars.emplace_back(SUBMIT_KEY_DagmanLogFile, dm.config[conf::str::NodesLog], true);
