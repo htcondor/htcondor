@@ -932,6 +932,101 @@ Scheduler::getOCU(int ocu_id, OwnerInfo ** owner) {
 	return nullptr;
 }
 
+void
+Scheduler::armOCUTimeLimitTimer(time_t delay)
+{
+	if (delay < 0) { delay = 0; }
+	time_t when = time(nullptr) + delay;
+
+	if (m_ocu_time_limit_tid != -1) {
+		if (m_ocu_time_limit_when <= when) {
+			return; // already going to fire soon enough
+		}
+		daemonCore->Reset_Timer(m_ocu_time_limit_tid, delay, 0);
+	} else {
+		m_ocu_time_limit_tid = daemonCore->Register_Timer(delay,
+			(TimerHandlercpp)&Scheduler::checkOCUTimeLimits,
+			"checkOCUTimeLimits", this);
+	}
+	m_ocu_time_limit_when = when;
+}
+
+// For each OCU with an OCUTimeLimit, vacate the job running on its claim
+// once that job's current run (JobCurrentStartDate) has gone on longer than
+// the limit.  The OCU keeps its claim, so when the shadow exits the claim
+// goes to whichever job FindRunnableJob ranks best -- which may be the job
+// we just evicted.  Re-arms itself for the next deadline, if any.
+void
+Scheduler::checkOCUTimeLimits(int timerID)
+{
+	if (timerID == m_ocu_time_limit_tid) {
+		// one-shot timer, daemonCore has already forgotten it
+		m_ocu_time_limit_tid = -1;
+		m_ocu_time_limit_when = 0;
+	}
+
+	time_t now = time(nullptr);
+	time_t next_deadline = 0;
+
+	for (const auto &[_, oi]: OwnersInfo) {
+		for (auto &ocu: oi->ocus) {
+			long long time_limit = 0;
+			if ( ! ocu.ad.LookupInteger(ATTR_OCU_TIME_LIMIT, time_limit) || time_limit <= 0) {
+				continue;
+			}
+			match_rec *mrec = ocu.mrec;
+			if ( ! mrec || mrec->status != M_ACTIVE) {
+				continue;
+			}
+			shadow_rec *srec = mrec->shadowRec;
+			// Skip runs already being vacated, by us on an earlier pass or by
+			// anything else.  Don't consult the job ad for this: the user can
+			// write VacateReason and would thereby escape the time limit.
+			if ( ! srec || srec->pid == 0 || srec->preempted || srec->ocu_time_limit_vacated
+				|| ! srec->job_id.isJobKey()) {
+				continue;
+			}
+			const PROC_ID jid = srec->job_id;
+
+			time_t start = 0;
+			if (GetAttributeInt(jid.cluster, jid.proc, ATTR_JOB_CURRENT_START_DATE, &start) < 0 || start <= 0) {
+				continue;
+			}
+
+			time_t deadline = start + time_limit;
+			if (deadline > now) {
+				if (next_deadline == 0 || deadline < next_deadline) {
+					next_deadline = deadline;
+				}
+				continue;
+			}
+
+			dprintf(D_ALWAYS, "Evicting job %d.%d: it has run %lld seconds on OCU %d, over its OCUTimeLimit of %lld\n",
+				jid.cluster, jid.proc, (long long)(now - start), ocu.ocu_id, time_limit);
+
+			std::string reason;
+			formatstr(reason, "Job exceeded the OCU time limit of %lld seconds", time_limit);
+			SetAttributeString(jid.cluster, jid.proc, ATTR_VACATE_REASON, reason.c_str());
+			SetAttributeInt(jid.cluster, jid.proc, ATTR_VACATE_REASON_CODE, CONDOR_HOLD_CODE::ScheddVacate);
+			SetAttributeInt(jid.cluster, jid.proc, ATTR_VACATE_REASON_SUBCODE, 0);
+
+			int evictions = 0;
+			ocu.ad.LookupInteger(ATTR_OCU_TIME_LIMIT_EVICTIONS, evictions);
+			ocu.ad.Assign(ATTR_OCU_TIME_LIMIT_EVICTIONS, evictions + 1);
+
+			// OCUWanted jobs have an effectively infinite MaxJobRetirementTime,
+			// so this must be a fast vacate.
+			srec->ocu_time_limit_vacated = true;
+			enqueueActOnJobMyself(jid, JA_VACATE_FAST_JOBS, true);
+		}
+	}
+
+	// The next job to start on an OCU claim re-arms this from add_shadow_rec().
+	if (next_deadline) {
+		armOCUTimeLimitTimer(next_deadline - now);
+	}
+}
+
 // Look up the slot bundle defined by a job cluster, if that cluster is one.
 BundleRequest *
 Scheduler::getBundle(int cluster) {
@@ -3360,6 +3455,16 @@ Scheduler::act_on_ocu_create(const ClassAd &request) {
 		result.Assign(ATTR_RESULT, -1);
 		result.Assign(ATTR_ERROR_STRING, "Missing required attribute: " ATTR_OWNER);
 		return result;
+	}
+
+	// Optional: maximum seconds any one job may run on this OCU's claim
+	if (request.Lookup(ATTR_OCU_TIME_LIMIT)) {
+		long long time_limit = 0;
+		if ( ! request.LookupInteger(ATTR_OCU_TIME_LIMIT, time_limit) || time_limit <= 0) {
+			result.Assign(ATTR_RESULT, -1);
+			result.Assign(ATTR_ERROR_STRING, ATTR_OCU_TIME_LIMIT " must be a positive integer number of seconds");
+			return result;
+		}
 	}
 
 	OwnerInfo *oi = find_ownerinfo(ocu_owner.c_str());
@@ -13732,6 +13837,11 @@ Scheduler::add_shadow_rec( shadow_rec* new_rec )
 		}
 		add_shadow_birthdate( cluster, proc, new_rec->is_reconnect );
 		CommitTransactionOrDieTrying();
+
+			// A run started on an OCU claim; enforce any OCUTimeLimit.
+		if (mrec && mrec->is_ocu) {
+			armOCUTimeLimitTimer(0);
+		}
 
 		if( new_rec->pid ) {
 			dprintf( D_FULLDEBUG, "Added shadow record for PID %d, job (%d.%d)\n",

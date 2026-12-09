@@ -415,6 +415,8 @@
 #define ATTR_OCU_PROJECT  "OCUProject"
 #define ATTR_OCU_WANTED  "OCUWanted"
 #define ATTR_OCU_STATE  "OCUState"
+#define ATTR_OCU_TIME_LIMIT  "OCUTimeLimit"
+#define ATTR_OCU_TIME_LIMIT_EVICTIONS  "OCUTimeLimitEvictions"
 #define ATTR_IS_BUNDLE_REQUEST  "IsBundleRequest" // marks a resource request as a slot-bundle request
 // Job attr ("+IsBundle = true"): this job's cluster is a slot bundle.  Also the
 // startd slot attr saying the claim on that slot is held for a slot bundle.
