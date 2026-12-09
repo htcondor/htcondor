@@ -195,6 +195,21 @@ bool DBHandler::initialize() {
         ROLLBACK_AND_RETURN();
     }
 
+    // Older librarians wrote DateOfRotation = 0 (rather than leaving it NULL) for
+    // files that were never rotated. Readers treat NULL as "not rotated", so normalize
+    // any such rows. Idempotent, so it is safe to run on every startup.
+    rc = sqlite3_exec(db_,
+                      "UPDATE Files SET DateOfRotation = NULL"
+                      " WHERE DateOfRotation = 0 AND DateOfDeletion IS NULL;",
+                      nullptr, nullptr, &errMsg);
+    if (rc != SQLITE_OK) {
+        dprintf(D_ERROR, "Failed to normalize unrotated Files.DateOfRotation: %s\n", errMsg ? errMsg : "Unknown");
+        sqlite3_free(errMsg);
+        ROLLBACK_AND_RETURN();
+    } else if (int changed = sqlite3_changes(db_); changed > 0) {
+        dprintf(D_ALWAYS, "Reset DateOfRotation from 0 to NULL for %d unrotated file(s).\n", changed);
+    }
+
     constexpr int SCHEMA_VERSION = 4;
 
     if (version > SCHEMA_VERSION) {
@@ -809,10 +824,13 @@ void DBHandler::updateFileInfo(const ArchiveFile& info) {
         return;
     }
 
-    int64_t rotationTimestamp = convertRotationStringToTimestamp(info.rotation_time);
-
     std::ignore = sqlite3_bind_text(stmt,   1, info.filename.c_str(), -1, SQLITE_TRANSIENT);
-    std::ignore = sqlite3_bind_int64(stmt,  2, rotationTimestamp);
+    // DateOfRotation stays NULL until the file is actually rotated
+    if (info.rotation_time.empty()) {
+        std::ignore = sqlite3_bind_null(stmt, 2);
+    } else {
+        std::ignore = sqlite3_bind_int64(stmt, 2, convertRotationStringToTimestamp(info.rotation_time));
+    }
     std::ignore = sqlite3_bind_int64(stmt,  3, info.last_offset);
     std::ignore = sqlite3_bind_int(stmt,    4, info.fully_read ? 1 : 0);
     std::ignore = sqlite3_bind_double(stmt, 5, info.avg_record_size);
@@ -1104,7 +1122,7 @@ bool DBHandler::maybeRecoverStatusAndFiles(std::map<std::string, ArchiveFile>& a
         // for freshly discovered files. Leaving this empty for a rotated file would make
         // update() treat it as the still-active file: it would never be marked
         // FullyRead on reaching EOF, and if later removed from disk it would be
-        // misrenamed to "<name>.REMOVED" with DateOfRotation reset to 0.
+        // misrenamed to "<name>.REMOVED" with DateOfRotation cleared.
         auto rotTime = extractRotationTime(fs::path(file.filename).filename().string());
         if (rotTime) {
             file.rotation_time = *rotTime;
