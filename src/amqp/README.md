@@ -1,6 +1,9 @@
-* Testing HTTPS
+# Testing HTTPS
 
-** RabbitMQ
+You'll need a RabbitMQ broker with management enabled on some particular port.
+If you're testing a specific one, skip to the **HTCondor** section below.
+
+## RabbitMQ container
 
 I tested with the Docker container `rabbitmq:4.0-management`.  I created a new
 directory for this test.  The container needed a configuration file and
@@ -26,11 +29,12 @@ docker run -d --name rabbitmq -p 15671:15671 -p 5671:5671 \
     rabbitmq:4.0-management
 ```
 
-** HTCondor
+## HTCondor
 
-I used the CHTC collector (cm.chtc.wisc.edu) as the source, and a personal
+I used the CHTC collector (`cm.chtc.wisc.edu`) as the source, and a personal
 HTCondor I had lying around as the sink.  See `config.example` for the
-test-specific knobs I used.
+test-specific knobs I used; if you're testing an existing broker, obviously
+you'll need to change a bunch of the constants.
 
 You'll need to download `libRabbitMQ.py` as well as `dashboard_source.http`
 and `dashboard_sink.http`.
@@ -56,7 +60,7 @@ personal condor.  You can check the result by running `condor_status` against
 your personal condor('s collector) and verifying that it includes entries from
 CHTC.
 
-* Testing AMQP
+# Testing AMQP
 
 See the instructions in the commentary of `dashboard_sink.amqp` and
 `dashboard_source.amqp`.
