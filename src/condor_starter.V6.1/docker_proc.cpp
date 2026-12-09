@@ -1081,9 +1081,8 @@ DockerProc::getStats( int /* timerID */ ) {
 			std::string jobAdFileName;
 			formatstr( jobAdFileName, "%s/.job.ad", starter->GetWorkingDir(WD::OUTER) );
 			{
-				TemporaryPrivSentry sentry(PRIV_ROOT);
-				// ... sigh ...
-				FILE * jobAdFile = safe_fopen_wrapper_follow(jobAdFileName.c_str(), "a");
+				TemporaryPrivSentry sentry(PRIV_USER);
+				FILE * jobAdFile = safe_fopen_wrapper(jobAdFileName.c_str(), "a");
 				if(! jobAdFile) {
 					dprintf(D_ALWAYS, "Failed to write docker service ports to .job.ad file (%d): %s\n",
 					        errno, strerror(errno));

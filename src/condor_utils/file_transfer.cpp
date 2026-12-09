@@ -6266,21 +6266,22 @@ FileTransfer::abortActiveTransfer()
 		TransThreadTable.erase(ActiveTransferTid);
 		ActiveTransferTid = -1;
 
-// This conditional makes me sad, but such is the life of bad abstractions.
-#ifndef   WINDOWS
-		// Given that we just shot the forked child in the head, we should
-		// consider splitting FileTransfer::Reap() into the section that
-		// prevents us from hanging and the section that we can/must do
-		// after we receive its SIGCHLD.
-		if( daemonCore && (TransferPipe[0] >= 0) ) {
-			if( registered_xfer_pipe ) {
-				registered_xfer_pipe = false;
-				daemonCore->Cancel_Pipe(TransferPipe[0]);
-			}
+			// The reaper no longer finds this object, so it will not drain
+			// and close the transfer pipe: close it here, so that a later
+			// transfer on this object makes its own pipe and no handler is
+			// left registered on the old one.
+		if( registered_xfer_pipe ) {
+			registered_xfer_pipe = false;
+			daemonCore->Cancel_Pipe(TransferPipe[0]);
+		}
+		if( TransferPipe[0] != -1 ) {
 			daemonCore->Close_Pipe(TransferPipe[0]);
 			TransferPipe[0] = -1;
 		}
-#endif /* WINDOWS */
+		if( TransferPipe[1] != -1 ) {
+			daemonCore->Close_Pipe(TransferPipe[1]);
+			TransferPipe[1] = -1;
+		}
 	}
 }
 
