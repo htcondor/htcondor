@@ -323,6 +323,7 @@ public:
 	/// peer's IP address, integer version (e.g. 2154390801)
 
 	/// is peer a local interface, aka did this connection originate from a local process?
+	/// False when the peer is a CCB broker relaying the connection; see peer_is_ccb_broker().
 	bool peer_is_local() const;
 
     /// my port and IP address in a class condor_sockaddr
@@ -472,9 +473,12 @@ public:
 	void set_bypass_outbound_ccb(bool b) { m_bypass_outbound_ccb = b; }
 	bool bypass_outbound_ccb() const { return m_bypass_outbound_ccb; }
 
-	// True if this socket's last connect went through OUTBOUND_CCB_ADDRESS.  Its
-	// peer address is then the broker's, not the target's.
-	bool via_outbound_ccb() const { return m_via_outbound_ccb; }
+	// True if this socket's peer is a CCB broker relaying the connection rather
+	// than the other endpoint: the connection went through OUTBOUND_CCB_ADDRESS,
+	// or it is a reverse connection to a CCB that streams it.  The peer address
+	// is then the broker's.
+	bool peer_is_ccb_broker() const { return m_peer_is_ccb_broker; }
+	void set_peer_is_ccb_broker(bool b) { m_peer_is_ccb_broker = b; }
 
 		// The connect path caches OUTBOUND_CCB_ADDRESS so it does not do a param
 		// lookup on every outbound connect.  DaemonCore::reconfig() calls this so
@@ -648,8 +652,8 @@ private:
 	// See set_bypass_outbound_ccb(): when true, special_connect() does not route
 	// this socket through OUTBOUND_CCB_ADDRESS.
 	bool m_bypass_outbound_ccb{false};
-	// See via_outbound_ccb().
-	bool m_via_outbound_ccb{false};
+	// See peer_is_ccb_broker().
+	bool m_peer_is_ccb_broker{false};
 	///
 	// Buffer to hold the string version of our peer's IP address. 
 	mutable char _peer_ip_buf[IP_STRING_BUF_SIZE];
