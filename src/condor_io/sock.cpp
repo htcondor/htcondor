@@ -3005,6 +3005,41 @@ addressIsMyself( const Sinful &addr )
 	return false;
 }
 
+	// OUTBOUND_CCB_ADDRESS, like CCB_ADDRESS, may name each broker as host:port,
+	// with a hostname or an IP.  Sock::connect() takes only a sinful string or a
+	// bare IP, and the broker and self tests in bypassOutboundCCBForTarget()
+	// compare IPs, so rewrite each entry as a sinful string with an IP, keeping
+	// the hostname as its alias.  An entry that does not parse or resolve is
+	// kept as written.
+static std::string
+normalizeOutboundCCBAddress( const std::string &value )
+{
+	std::string result;
+	for( const auto &entry : StringTokenIterator( value, " " ) ) {
+		std::string normalized = entry;
+		Sinful broker( entry.c_str() );
+		if( broker.valid() && broker.getHost() ) {
+			condor_sockaddr addr;
+			std::string host = broker.getHost();
+			if( !addr.from_ip_string( host ) ) {
+				std::vector<condor_sockaddr> addrs = resolve_hostname( host );
+				if( !addrs.empty() ) {
+					broker.setHost( addrs.front().to_ip_string().c_str() );
+					if( !broker.getAlias() ) {
+						broker.setAlias( host.c_str() );
+					}
+				}
+			}
+			normalized = broker.getSinful();
+		}
+		if( !result.empty() ) {
+			result += ' ';
+		}
+		result += normalized;
+	}
+	return result;
+}
+
 	// OUTBOUND_CCB_ADDRESS is consulted on every outbound CEDAR connect, so cache
 	// it rather than doing a param lookup (hashtable + string alloc) per connect.
 	// DaemonCore::reconfig() calls invalidateOutboundCCBAddressCache() so config
@@ -3018,8 +3053,9 @@ const std::string &
 Sock::outboundCCBAddress()
 {
 	if( !_outbound_ccb_address_cached ) {
-		_outbound_ccb_address_cache.clear();
-		param( _outbound_ccb_address_cache, "OUTBOUND_CCB_ADDRESS" );
+		std::string configured;
+		param( configured, "OUTBOUND_CCB_ADDRESS" );
+		_outbound_ccb_address_cache = normalizeOutboundCCBAddress( configured );
 		_outbound_ccb_address_cached = true;
 	}
 	return _outbound_ccb_address_cache;
