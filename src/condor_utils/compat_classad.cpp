@@ -2023,14 +2023,17 @@ int CondorClassAdFileIterator::next(
 	}
 }
 
-ClassAd * CondorClassAdFileIterator::next(classad::ExprTree * constraint)
+ClassAd * CondorClassAdFileIterator::next(classad::ExprTree * constraint, bool ignore_empty_ads)
 {
 	if (at_eof) return NULL;
 
 	for (;;) {
 		ClassAd * ad = new ClassAd();
-		int cAttrs = this->next(*ad, true);
+		int cAttrs = this->next(*ad, ignore_empty_ads);
 		bool include_classad = cAttrs > 0 && error >= 0;
+		if( ignore_empty_ads ) {
+		    include_classad = cAttrs >= 0 && error >= 0;
+		}
 		if (include_classad && constraint) {
 			classad::Value val;
 			if (ad->EvaluateExpr(constraint,val)) {

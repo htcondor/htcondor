@@ -404,7 +404,7 @@ public:
 	}
 
 	int next(ClassAd & out, bool ignore_empty_ads = true, bool merge = false );
-	ClassAd * next(classad::ExprTree * constraint);
+	ClassAd * next(classad::ExprTree * constraint, bool ignore_empty_ads = true );
 	CondorClassAdFileParseHelper::ParseType getParseType();
 	void clear() {
 		if (lexsrc && free_lexer_src) { delete lexsrc; lexsrc = nullptr; }
