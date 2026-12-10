@@ -1026,28 +1026,11 @@ Matchmaker::SetupMatchSecurity(std::vector<ClassAd *> &submitterAds)
 			continue;
 		}
 		capabilities.insert(std::make_pair(sinful, capability));
-		// CRUFT: 8.9.3 schedds send a capability that doesn't include
-		//   the encryption algorithm (attribute CryptoMethods), and the
-		//   default algorithm changed from 3DES to BLOWFISH in 8.9.4.
-		//   So we'll insert a CryptoMethods attribute into the session
-		//   policy for capabilities from 8.9.3 schedds.
-		bool old_schedd = false;
-		if (ad->EvaluateAttrString(ATTR_VERSION, version)) {
-			CondorVersionInfo vi(version.c_str());
-			if (!vi.built_since_version(8, 9, 4)) {
-				old_schedd = true;
-			}
-		}
 		ClaimIdParser cidp(capability.c_str());
+
 		dprintf(D_FULLDEBUG, "Creating a new session for capability %s\n", cidp.publicClaimId());
 		const char *session_info = cidp.secSessionInfo();
 		std::string info_str;
-		if ( old_schedd && session_info ) {
-			dprintf(D_FULLDEBUG, "Adding CryptoMethods=\"3DES\" to session policy of 8.9.3 schedd\n");
-			info_str = session_info;
-			info_str.insert(1, "CryptoMethods=\"3DES\";");
-			session_info = info_str.c_str();
-		}
 		secman->CreateNonNegotiatedSecuritySession(
 			CLIENT_PERM,
 			cidp.secSessionId(),
