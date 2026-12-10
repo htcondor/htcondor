@@ -2165,6 +2165,9 @@ class DaemonCore : public Service
 			std::string handler_descrip;
 			bool in_handler{false};
 			bool release_pending{false};
+			// Set by Destroy_Signals_By_Description() on the entries it will
+			// destroy, so that it skips entries registered while it runs.
+			bool destroy_pending{false};
 
 			// If this handler is running, its std_handler is released when
 			// it returns; see HandlerDispatchGuard in daemon_core.cpp.  The
@@ -2179,6 +2182,14 @@ class DaemonCore : public Service
 			}
 		};
 		std::deque<HandlerEntry> handlers;
+
+		// While callSignalHandlers() is dispatching this signal, it is
+		// calling handlers[dispatch_pos] and will stop before dispatch_end.
+		// Register_Signal() may reuse a cancelled entry outside that range,
+		// since this dispatch will not call it.
+		bool dispatching{false};
+		size_t dispatch_pos{0};
+		size_t dispatch_end{0};
 
         void * data_ptr;
     };

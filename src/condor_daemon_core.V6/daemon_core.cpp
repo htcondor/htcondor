@@ -1627,15 +1627,18 @@ DaemonCore::Register_Signal( int sig, const char * sig_descrip,
 			if( except_if_duplicate ) {
 				EXCEPT("DaemonCore: Same signal registered twice");
 			} else {
-				// If this signal is being dispatched, append rather than
-				// reuse a cancelled entry, so that a handler registered
-				// during dispatch is never called by that dispatch.
-				const bool dispatching = std::ranges::any_of(sigEntry.handlers,
-					[](const auto &he) { return he.in_handler; });
-				for( size_t i = 0; !dispatching && i < sigEntry.handlers.size(); ++i ) {
+				// If this signal is being dispatched, only reuse a
+				// cancelled entry that the dispatch has already passed or
+				// will never reach, so that a handler registered during
+				// dispatch is never called by that dispatch.  Reusing
+				// passed entries keeps a handler that cancels and
+				// re-registers itself from growing the list forever.
+				for( size_t i = 0; i < sigEntry.handlers.size(); ++i ) {
+					const bool unreached = sigEntry.dispatching
+						&& i >= sigEntry.dispatch_pos && i < sigEntry.dispatch_end;
 					// Don't reuse an entry cancelled from within its own
 					// handler until callSignalHandlers releases it.
-					if(! sigEntry.handlers[i].valid && ! sigEntry.handlers[i].release_pending) {
+					if(! unreached && ! sigEntry.handlers[i].valid && ! sigEntry.handlers[i].release_pending) {
 						sigEntry.handlers[i] = entry;
 						which = i;
 
@@ -1981,18 +1984,36 @@ DaemonCore::Destroy_Signals_By_Description( const std::string & d ) {
         return;
     }
 
-	// A destroyer may cancel or register signals, which can clear or grow
-	// these deques and invalidate their iterators, so index rather than
-	// iterate.  Call a copy of the destroyer: cancelling the signal may
-	// clear the handler entry that holds it.
+	// First mark the entries to destroy, so that a destroyer which registers
+	// a signal handler with the same description doesn't cause us to destroy
+	// that new handler, whether it was appended or reused a cancelled entry.
+	for( auto & signalEntry : sigTable ) {
+		for( auto & handlerEntry : signalEntry.handlers ) {
+			handlerEntry.destroy_pending = handlerEntry.valid
+				&& handlerEntry.destroyer
+				&& d == handlerEntry.handler_descrip;
+		}
+	}
+
+	// A destroyer may cancel or register signals.  Nothing erases entries
+	// from sigTable, but Cancel_Signal() may clear() an entry's handlers, and
+	// registering may append to either deque, invalidating iterators.  So
+	// index rather than iterate, re-reading both sizes on every pass: a
+	// clear() just ends the inner loop.  Re-check valid as well, since an
+	// earlier destroyer may have cancelled this entry.
 	for( size_t s = 0; s < sigTable.size(); ++s ) {
 		for( size_t h = 0; h < sigTable[s].handlers.size(); ++h ) {
-			const auto & handlerEntry = sigTable[s].handlers[h];
+			auto & handlerEntry = sigTable[s].handlers[h];
+			if(! handlerEntry.destroy_pending) { continue; }
+			handlerEntry.destroy_pending = false;
 			if(! handlerEntry.valid) { continue; }
-			if( d == handlerEntry.handler_descrip && handlerEntry.destroyer ) {
-				auto destroyer = handlerEntry.destroyer;
-				destroyer();
-			}
+
+			// Call a copy of the destroyer, not the entry's own: cancelling
+			// the signal may clear the handler entry that holds it, which
+			// would destroy the closure while it runs.  Don't touch
+			// handlerEntry after this call.
+			auto destroyer = handlerEntry.destroyer;
+			destroyer();
 		}
 	}
 }
@@ -3757,11 +3778,19 @@ DaemonCore::callSignalHandlers(double & runtime) {
 				// signal handlers, so index rather than iterate (push_back
 				// invalidates deque iterators, but not references), and stop
 				// if this signal is cancelled out from under us.  Handlers
-				// registered during this dispatch are always appended (see
-				// Register_Signal), so they are not called for this signal.
+				// registered during this dispatch land in an entry we have
+				// already passed or will not reach (see Register_Signal), so
+				// they are not called for this signal.  Save and restore the
+				// dispatch state in case a handler re-enters this function.
 				const int sig = sigEntry.num;
 				const size_t num_handlers = sigEntry.handlers.size();
+				const bool prev_dispatching = sigEntry.dispatching;
+				const size_t prev_pos = sigEntry.dispatch_pos;
+				const size_t prev_end = sigEntry.dispatch_end;
+				sigEntry.dispatching = true;
+				sigEntry.dispatch_end = num_handlers;
 				for( size_t h = 0; h < num_handlers && h < sigEntry.handlers.size() && sigEntry.num == sig; ++h ) {
+					sigEntry.dispatch_pos = h;
 					auto & handlerEntry = sigEntry.handlers[h];
 					if(! handlerEntry.valid) { continue; }
 					{
@@ -3773,6 +3802,9 @@ DaemonCore::callSignalHandlers(double & runtime) {
 						runtime = dc_stats.AddRuntime(handlerEntry.handler_descrip.c_str(), runtime);
 					}
 				}
+				sigEntry.dispatching = prev_dispatching;
+				sigEntry.dispatch_pos = prev_pos;
+				sigEntry.dispatch_end = prev_end;
 
 				// If a handler cancelled this signal, Cancel_Signal left the
 				// (cancelled) handler entries in place for us; clear them now
