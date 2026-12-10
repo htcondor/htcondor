@@ -1487,8 +1487,12 @@ SecManStartCommand::sendAuthInfo_inner()
 			}
 		}
 	}
-	// The family session is only available in the primary session cache
-	if( !m_have_session && !m_raw_protocol && !m_use_tmp_sec_session && daemonCore && !daemonCore->m_family_session_id.empty() && m_sec_man.m_tag.empty() ) {
+	// The family session is only available in the primary session cache.
+	// It is tried even when a temporary session was asked for (CCBListener
+	// does, so it never resumes a stale cached session its CCB cannot
+	// invalidate): the family session does not go stale, and a peer outside
+	// the family refuses it and lands in m_not_my_family.
+	if( !m_have_session && !m_raw_protocol && daemonCore && !daemonCore->m_family_session_id.empty() && m_sec_man.m_tag.empty() ) {
 		// We have a process family security session.
 		// Try using it if the following are all true:
 		// 1) Peer is on a local network interface
