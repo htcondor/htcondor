@@ -2610,8 +2610,14 @@ FileTransfer::DoDownload(ReliSock *s)
 			dprintf(D_ERROR,"DoDownload: exiting at %d\n",__LINE__);
 			return_and_resetpriv( -1 );
 		}
+			// TransferCommand::Other carries a fake empty filename (see the
+			// SignUrls request in DoUpload). It writes no file, so treat it
+			// like NULL_FILE instead of rejecting it as an illegal path.
+		if( xfer_command == TransferCommand::Other && filename.empty() ) {
+			filename = NULL_FILE;
+		}
 			// This check must come after we have called set_priv()
-		if( !LegalPathInSandbox(filename.c_str(),outputDirectory.c_str()) ) {
+		else if( !LegalPathInSandbox(filename.c_str(),outputDirectory.c_str()) ) {
 			// Our peer sent us an illegal path!
 
 			download_success = false;
