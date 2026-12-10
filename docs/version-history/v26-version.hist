@@ -64,6 +64,10 @@
 
 *** 26.0.3 bugs
 
+- Fixed a bug where a job that wrote its output to an ``s3://`` URL
+  signed by the access point always went on hold with "Attempt to write
+  to illegal sandbox path", even though the upload had succeeded.
+
 - Fixed a rare bug that would cause the *condor_procd*, and then
   all other daemons to hang. This would only happen on systems
   that do not use cgroups.  That is, glideins, personal condors,
