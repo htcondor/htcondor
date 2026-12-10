@@ -19,9 +19,6 @@
 
 #pragma once
 
-const int MAX_SUBMITS_PER_INT_DEFAULT = 100;
-const int LOG_SCAN_INT_DEFAULT = 5;
-
 namespace DagmanConfigOptions {
 	enum class b { // DAGMan boolean config options
 		DepthFirst = 0,                // Submit DAG depth first as opposed to breadth first
@@ -107,8 +104,8 @@ public:
 		boolOpts[static_cast<size_t>(b::SubmitSendReschedule)] = false;
 
 		intOpts[static_cast<size_t>(i::MaxSubmitAttempts)] = 6;
-		intOpts[static_cast<size_t>(i::SubmitsPerInterval)] = MAX_SUBMITS_PER_INT_DEFAULT;
-		intOpts[static_cast<size_t>(i::LogScanInterval)] = LOG_SCAN_INT_DEFAULT;
+		intOpts[static_cast<size_t>(i::SubmitsPerInterval)] = 100;
+		intOpts[static_cast<size_t>(i::LogScanInterval)] = 5;
 		intOpts[static_cast<size_t>(i::AllowEvents)] = CheckEvents::ALLOW_NONE;
 		intOpts[static_cast<size_t>(i::VerifyScheddInterval)] = 28'800; // 8 hours (in seconds)
 		intOpts[static_cast<size_t>(i::PendingReportInverval)] = 600;

@@ -121,6 +121,7 @@ int line_where_service_stopped = 0;
 #endif
 bool	DynamicDirs = false;
 bool disable_default_log = false;
+static int extra_config_options = 0; // CONFIG_OPT_xxx flags added via DC_Add_Config_Options()
 
 // runfor is non-zero if the -r command-line option is specified. 
 // It is specified to tell a daemon to kill itself after runfor minutes.
@@ -3510,6 +3511,9 @@ bool dc_release_background_parent(int status)
 // Disable default log setup and ignore -l log. Must be called before dc_main()
 void DC_Disable_Default_Log() { disable_default_log = true; }
 
+// Add CONFIG_OPT_xxx flags to the initial config load. Must be called before dc_main() loads config
+void DC_Add_Config_Options(int options) { extra_config_options |= options; }
+
 // This is the main entry point for daemon core.  On WinNT, however, we
 // have a different, smaller main which checks if "-f" is ommitted from
 // the command line args of the condor_master, in which case it registers as 
@@ -3857,6 +3861,7 @@ int dc_main( int argc, char** argv )
 	//config_options |= get_mySubSystem()->isType(SUBSYSTEM_TYPE_MASTER) ? CONFIG_OPT_DEPRECATION_WARNINGS : 0;
 	if (wantsQuiet) { config_options |= CONFIG_OPT_WANT_QUIET; }
 	if (wantsConfigExcept) { config_options |= CONFIG_OPT_WANT_EXCEPT; } // should this really be all daemons?
+	config_options |= extra_config_options;
 	config_ex(config_options);
 
 
