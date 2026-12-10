@@ -472,6 +472,10 @@ public:
 	void set_bypass_outbound_ccb(bool b) { m_bypass_outbound_ccb = b; }
 	bool bypass_outbound_ccb() const { return m_bypass_outbound_ccb; }
 
+	// True if this socket's last connect went through OUTBOUND_CCB_ADDRESS.  Its
+	// peer address is then the broker's, not the target's.
+	bool via_outbound_ccb() const { return m_via_outbound_ccb; }
+
 		// The connect path caches OUTBOUND_CCB_ADDRESS so it does not do a param
 		// lookup on every outbound connect.  DaemonCore::reconfig() calls this so
 		// config changes are picked up; non-DaemonCore processes (tools) never need
@@ -644,6 +648,8 @@ private:
 	// See set_bypass_outbound_ccb(): when true, special_connect() does not route
 	// this socket through OUTBOUND_CCB_ADDRESS.
 	bool m_bypass_outbound_ccb{false};
+	// See via_outbound_ccb().
+	bool m_via_outbound_ccb{false};
 	///
 	// Buffer to hold the string version of our peer's IP address. 
 	mutable char _peer_ip_buf[IP_STRING_BUF_SIZE];

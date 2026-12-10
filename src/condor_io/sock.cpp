@@ -3151,6 +3151,7 @@ Sock::bypassOutboundCCBForTarget( char const *target_sinful, char const *outboun
 int
 Sock::special_connect(char const *host,int /*port*/,bool nonblocking,CondorError * errorStack)
 {
+	m_via_outbound_ccb = false;
 	if( !host || *host != '<' ) {
 		return CEDAR_ENOCCB;
 	}
@@ -3251,6 +3252,7 @@ Sock::special_connect(char const *host,int /*port*/,bool nonblocking,CondorError
 		if( !outbound_ccb.empty()
 			&& !bypassOutboundCCBForTarget( host, outbound_ccb.c_str() ) )
 		{
+			m_via_outbound_ccb = true;
 			return do_outbound_ccb_connect( outbound_ccb.c_str(), host, nonblocking, errorStack );
 		}
 	}
