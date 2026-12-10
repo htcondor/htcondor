@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+
+import time
+
+from libRabbitMQ import RabbitMQHTTP
+
+import classad2
+import htcondor2
+
+
+def main():
+    htcondor2.set_subsystem('DASHBOARD_SINK')
+    htcondor2.enable_log()
+
+    host = htcondor2.param['DASHBOARD_HTTPS_HOST']
+    username = htcondor2.param['DASHBOARD_HTTPS_USERNAME']
+    password = htcondor2.param['DASHBOARD_HTTPS_PASSWORD']
+    vhost = htcondor2.param['DASHBOARD_HTTPS_VHOST']
+    routing_key = htcondor2.param['DASHBOARD_HTTPS_ROUTING_KEY']
+    exchange = htcondor2.param['DASHBOARD_HTTPS_EXCHANGE']
+
+    rmq = RabbitMQHTTP(
+        host,
+        username,
+        password,
+        vhost,
+        routing_key,
+        exchange
+    )
+
+    pool = htcondor2.param.get('DASHBOARD_SINK_COLLECTOR')
+    i = htcondor2.param['DASHBOARD_SINK_INTERVAL']
+    try:
+        interval = int(i)
+    except ValueError:
+        htcondor2.log(
+                htcondor2.LogLevel.Always,
+                f"DASHBOARD_SINK_INTERVAL ('{i}') is not an integer"
+        )
+        return
+    collector = htcondor2.Collector(pool=pool)
+
+
+    with rmq.session(verify="/home/tlmiller/condor/test/rabbitmq/ca_cert.pem") as session:
+        while True:
+            all_ads = list()
+
+            htcondor2.log(
+                htcondor2.LogLevel.Always,
+                f"Getting ads from broker..."
+            )
+
+            while True:
+                (ok, response) = rmq.get_messages(session)
+                if not ok:
+                    htcondor2.log(
+                        htcondor2.LogLevel.Always,
+                        f"... failed to get ads from broker: {response}"
+                    )
+                    return
+
+                messages = response.json()
+                ads = [classad2.ClassAd(message["payload"]) for message in messages]
+
+                if len(ads) == 0:
+                    break
+                htcondor2.log(
+                    htcondor2.LogLevel.Always,
+                    f"... got {len(ads)} ads from the broker..."
+                )
+                all_ads.extend(ads)
+
+            if len(all_ads) == 0:
+                htcondor2.log(
+                    htcondor2.LogLevel.Always,
+                    f"Broker had no ads, sleeping for {interval} seconds..."
+                )
+                time.sleep(interval)
+                continue
+
+            htcondor2.log(
+                htcondor2.LogLevel.Always,
+                f"... got {len(all_ads)} total ads from the broker..."
+            )
+
+            htcondor2.log(
+                htcondor2.LogLevel.Always,
+                f"Sending {len(all_ads)} ads to the collector..."
+            )
+            try:
+                collector.advertise(all_ads, 'UPDATE_STARTD_AD')
+            except htcondor2.HTCondorException:
+                htcondor2.log(
+                    htcondor2.LogLevel.Always,
+                    f".. failed to send {len(all_ads)} ads to the collector"
+                )
+                return
+            else:
+                htcondor2.log(
+                    htcondor2.LogLevel.Always,
+                    f"... sent {len(all_ads)} to the collector."
+                )
+
+
+if __name__ == "__main__":
+    main()
