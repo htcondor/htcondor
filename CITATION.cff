@@ -26,7 +26,7 @@ references:
 license: Apache-2.0
 # --- Updates happen below this line. ---
 # Required.
-date-released: 2027-01-07
+date-released: 2027-01-28
 # Required.
 version: 25.0.17
 # Strongly recommended.  Really ought to correspond to the version above.
