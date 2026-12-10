@@ -430,6 +430,7 @@ static bool read_classad_file(const char *filename, classad::ClassAdCollection &
 			bool is_eof;
 			int cAttrs = InsertFromStream(lexsrc, *classad, is_eof, error, &parse_helper);
 
+			// This ignores empty ads, but that's OK in this context.
 			bool include_classad = cAttrs > 0 && error >= 0;
 			if (include_classad && constr) {
 				classad::Value val;

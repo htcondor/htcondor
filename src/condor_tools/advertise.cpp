@@ -242,6 +242,7 @@ int main( int argc, char *argv[] )
 			delete ad;
 			return 1;
 		}
+		// This ignores empty ads, but that's OK in this context.
 		if (cAttrs > 0) {
 			ads.emplace_back(ad);
 		} else {

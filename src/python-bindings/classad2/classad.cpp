@@ -626,10 +626,10 @@ _classad_parse_next( PyObject *, PyObject * args ) {
     }
 
     ClassAd * result = new ClassAd();
-    int numAttrs = ccafi.next( * result );
+    int numAttrs = ccafi.next( * result, false );
     offset += lexsrc.GetCurrentLocation(); // calculate end offset relative to from_string
 
-    if( numAttrs <= 0 ) {
+    if( numAttrs < 0 ) {
         if( offset == (long)from_string_length ) {
             Py_INCREF(Py_None);
             return Py_BuildValue("Oi", Py_None, 0);
@@ -639,7 +639,6 @@ _classad_parse_next( PyObject *, PyObject * args ) {
         PyErr_SetString(PyExc_ValueError, "Unable to parse input stream into a ClassAd.");
         return NULL;
     }
-
 
     auto py_class_ad = py_new_classad2_classad(result);
     return Py_BuildValue("Nl", py_class_ad, offset);
@@ -685,8 +684,8 @@ _classad_parse_next_fd( PyObject *, PyObject * args ) {
     }
 
     ClassAd * result = new ClassAd();
-    int numAttrs = ccafi.next( * result );
-    if( numAttrs <= 0 ) {
+    int numAttrs = ccafi.next( * result, false );
+    if( numAttrs < 0 ) {
         if( feof(file) ) {
             Py_RETURN_NONE;
         }

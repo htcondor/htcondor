@@ -1842,15 +1842,10 @@ int InsertFromStream(classad::LexerSource & lexsrc, classad::ClassAd &ad, bool& 
 		// new classad style parsers do all of the work in the NewParser callback
 		// they will return non-zero to indicate that they are new classad style parsers.
 		bool detected_long = false;
-		// cAttrs = phelp->NewParser(ad, lexsrc, detected_long, buffer);
 
 		auto [code, value] = phelp->NewParser(ad, lexsrc, detected_long, buffer);
 		switch( code ) {
 			case CondorClassAdFileParseHelper::ParseResult::EMPTY_AD:
-				// FIXME:  All of InsertFromStream()'s callers need to be able
-				// to distinguish between the successful parse of an empty ad
-				// and the other cases which (might) return 0, like END_OF_FILE
-				// and some (other) implementations of OnParseError().
 				error = 0;
 				is_eof = false;
 				return 0;
@@ -1960,6 +1955,8 @@ InsertFromFile(FILE *file, classad::ClassAd &ad, const std::string &delim, int& 
 	bool eof_bool = false;
 	int c_attrs = InsertFromStream(fls, ad, eof_bool, error, &helper);
 	is_eof = eof_bool;
+	// Callers who want to distinguish between empty ads and end-of-file
+	// can do so, because we set is_eof explicitly and independently of cAttrs.
 	empty = c_attrs <= 0;
 	return c_attrs;
 }
@@ -1996,21 +1993,33 @@ bool CondorClassAdFileIterator::begin(
 }
 
 
-int CondorClassAdFileIterator::next(ClassAd & classad, bool merge /*=false*/)
-{
+int CondorClassAdFileIterator::next(
+	ClassAd & classad,
+	bool ignore_empty_ads /* = true */,
+	bool merge /* = false*/
+) {
 	if ( ! merge) classad.Clear();
 	if (at_eof) return 0;
 	if ( ! lexsrc) { error = -1; return -1; }
 
 	int cAttrs = InsertFromStream(*lexsrc, classad, at_eof, error, parse_help);
-	if (cAttrs > 0) return cAttrs;
-	if (at_eof) {
+	if( cAttrs == 0 && (! at_eof)) {
+		if( ignore_empty_ads ) {
+			// For backwards-compatible semantics, skip the empty ad.
+			return InsertFromStream( *lexsrc, classad, at_eof, error, parse_help );
+		} else {
+			return 0;
+		}
+	} else if( cAttrs > 0 ) {
+		return cAttrs;
+	} else if( at_eof ) {
 		if (lexsrc && free_lexer_src) { delete lexsrc; lexsrc = nullptr; }
 		return 0;
-	}
-	if (error < 0)
+	} else if( error < 0 ) {
 		return error;
-	return 0;
+	} else {
+		return 0;
+	}
 }
 
 ClassAd * CondorClassAdFileIterator::next(classad::ExprTree * constraint)

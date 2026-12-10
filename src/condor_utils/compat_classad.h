@@ -403,7 +403,7 @@ public:
 		return begin(new CompatStringCopyLexerSource(that), true, type);
 	}
 
-	int  next(ClassAd & out, bool merge=false);
+	int next(ClassAd & out, bool ignore_empty_ads = true, bool merge = false );
 	ClassAd * next(classad::ExprTree * constraint);
 	CondorClassAdFileParseHelper::ParseType getParseType();
 	void clear() {
