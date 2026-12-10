@@ -271,6 +271,7 @@ These macros affect the *condor_negotiator*.
     the submitters negotiated for in a priority round, for example
     ``ScheddName == "ap1.example.com"`` to favor one access point.
     There is no default; if it is unset, there is no priority round.
+    See :ref:`Negotiator Priority Round` for an overview.
 
     The priority round runs once per negotiation cycle, after any slot
     bundles and before the floor round and the fair-share round. The
