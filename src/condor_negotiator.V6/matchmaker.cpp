@@ -2043,8 +2043,8 @@ Matchmaker::negotiateBundleRound(const NegotiationCycle &cycle, std::vector<Clas
 //     round's slots counts as its usage; what it holds elsewhere does not, so
 //     the round can put it over its pool-wide fair share.  Matches are
 //     charged to the accountant as usual.
-//   * No partitionable-slot preemption either: m_in_priority_round turns off
-//     ALLOW_PSLOT_PREEMPTION in matchmakingAlgorithm() for the round.
+//   * No partitionable-slot preemption either: the round's mayPreempt()
+//     turns off ALLOW_PSLOT_PREEMPTION in matchmakingAlgorithm().
 //
 // The ads are copied into the round, not taken out of submitterAds: the
 // favored submitters still take part in the floor and fair-share rounds.
@@ -2123,9 +2123,7 @@ Matchmaker::negotiatePriorityRound(const NegotiationCycle &cycle, const std::vec
 	negotiation_cycle_stats[0]->priority_submitters = (int)names.size();
 	time_t start_time_priority = time(nullptr);
 
-	m_in_priority_round = true;
 	negotiateWithGroup(view, round, prioritySubmitterAds);
-	m_in_priority_round = false;
 
 	// A slot the round matched is gone from the view; take it out of the
 	// cycle's slot list too, so the rounds after this one do not see it.
@@ -2824,8 +2822,8 @@ negotiateWithGroup(const NegotiationCycle &cycle,
         // submitterLimit w/ respect to jobs which are strictly preferred by resource
         // offers (via startd rank).  However, if preemption is not being considered,
         // we respect submitter limits on all iterations.
-        // The priority round never preempts, so it never does this.
-        const bool ignore_submitter_limit = ((spin_pie == 1) && ConsiderPreemption && !round.isPriority());
+        // A round that may not preempt (the priority round) never does this.
+        const bool ignore_submitter_limit = ((spin_pie == 1) && ConsiderPreemption && round.mayPreempt());
 
         double groupusage = (NULL != groupName) ? accountant.GetWeightedResourcesUsed(groupName) : 0.0;
         if (!ignore_submitter_limit && (NULL != groupName) && (groupusage >= groupQuota)) {
@@ -2867,7 +2865,7 @@ negotiateWithGroup(const NegotiationCycle &cycle,
 				/* result parameters: */
 			pieLeft);
 
-		if ((!ConsiderPreemption || round.isPriority()) && (pieLeft <= 0)) {
+		if ((!ConsiderPreemption || !round.mayPreempt()) && (pieLeft <= 0)) {
 			dprintf(D_ALWAYS,
 				"Halting negotiation: no slots available to match (%s,%zu trimmed slots,pieLeft=%.3f)\n",
 				round.isPriority() ? "priority round" : "preemption disabled",
@@ -3147,7 +3145,7 @@ negotiateWithGroup(const NegotiationCycle &cycle,
 						negotiatingGroup = assignedGroup.c_str();
 					}
 				}
-				result=negotiate(negotiatingGroup, submitterName.c_str(), submitter_ad, submitterPrio,
+				result=negotiate(negotiatingGroup, round, submitterName.c_str(), submitter_ad, submitterPrio,
                               submitterLimit, submitterLimitUnclaimed, submitterCeiling,
 							  startdAds, claimIds,
 							  ignore_submitter_limit,
@@ -4479,7 +4477,8 @@ Matchmaker::startNegotiateProtocol(const std::string &submitter, const ClassAd &
 }
 
 int Matchmaker::
-negotiate(char const* groupName, char const *submitterName, const ClassAd *submitterAd, double priority,
+negotiate(char const* groupName, const NegotiationRound &round,
+		   char const *submitterName, const ClassAd *submitterAd, double priority,
 		   double submitterLimit, double submitterLimitUnclaimed, int submitterCeiling,
 		   std::vector<ClassAd *> &startdAds, ClaimIdHash &claimIds,
 		   bool ignore_schedd_limit, time_t deadline,
@@ -4654,7 +4653,7 @@ negotiate(char const* groupName, char const *submitterName, const ClassAd *submi
 		{
             remoteUser = "";
 			// 2e(i).  find a compatible offer
-			offer=matchmakingAlgorithm(submitterName, scheddAddr.c_str(), scheddName.c_str(), request,
+			offer=matchmakingAlgorithm(round, submitterName, scheddAddr.c_str(), scheddName.c_str(), request,
                                              startdAds, priority,
                                              limitUsed, limitUsedUnclaimed,
                                              submitterLimit, submitterLimitUnclaimed,
@@ -5051,7 +5050,8 @@ schedd, thanks to CCB.  It _is_ suitable for use as a unique identifier, for
 display to the user, or for calls to sockCache->invalidateSock.
 */
 ClassAd *Matchmaker::
-matchmakingAlgorithm(const char *submitterName, const char *scheddAddr, const char* scheddName, ClassAd &request,
+matchmakingAlgorithm(const NegotiationRound &round,
+					 const char *submitterName, const char *scheddAddr, const char* scheddName, ClassAd &request,
 					 std::vector<ClassAd *> &startdAds,
 					 double preemptPrio,
 					 double limitUsed, double limitUsedUnclaimed,
@@ -5196,9 +5196,9 @@ matchmakingAlgorithm(const char *submitterName, const char *scheddAddr, const ch
 	rejPreemptForRank = 0;
 	rejForSubmitterLimit = 0;
 
-	// The priority round never preempts, and preempting dynamic slots to
-	// make room in their partitionable slot is still preemption.
-	bool allow_pslot_preemption = !m_in_priority_round && param_boolean("ALLOW_PSLOT_PREEMPTION", false);
+	// Preempting dynamic slots to make room in their partitionable slot is
+	// still preemption, so a round that may not preempt does not do it.
+	bool allow_pslot_preemption = round.mayPreempt() && param_boolean("ALLOW_PSLOT_PREEMPTION", false);
 	double allocatedWeight = 0.0;
 		// Set up for parallel matchmaking, if enabled
 	std::vector<ClassAd *> par_candidates;

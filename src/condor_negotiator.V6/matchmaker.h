@@ -177,32 +177,6 @@ class Matchmaker : public Service
 		typedef std::map<ClassAd *, JobRanks> RanksMapType;
 		RanksMapType ranksMap;
 
-		/** Negotiate w/ one schedd for one user, for one 'pie spin'.
-            @param groupName name of group negotiating under (or NULL)
-			@param submitterName Name attribute from the submitter ad.
-			@param scheddAddr Sinful string of schedd for this submitter.
-			@param priority Priority of this user from the accountant.
-			@param share Priority w/o up-down (just relative prio factor).
-			@param submitterLimit Give away this many matches max
-			@param startdAds
-			@param claimIds
-			@param scheddVersion
-			@param ignore_schedd_limit After hit submitterLimit, keep 
-					negotiating but only consider startd rank.
-			@param numMatched on return this is set to number of machines
-			        matched to this submitter.
-			@return MM_RESUME if schedd hits its resource limit before
-					negotiation finished,
-					MM_DONE if schedd got all the resources it wanted,
-					MM_ERROR if problem negotiating w/ this schedd.
-		**/
-		int negotiate(char const* groupName, char const *submitterName, const ClassAd *submitterAd,
-		   double priority,
-           double submitterLimit, double submitterLimitUnclaimed, int submitterCeiling,
-		   std::vector<ClassAd *> &startdAds, ClaimIdHash &claimIds, 
-		   bool ignore_schedd_limit, time_t deadline,
-           int& numMatched, double &pieLeft);
-
 		// A negotiation cycle runs a fixed sequence of rounds, each over its
 		// own set of submitters, and each seeing only the slots the rounds
 		// before it left unmatched:
@@ -260,7 +234,39 @@ class Matchmaker : public Service
 			bool isFloor() const { return kind == RoundKind::Floor; }
 			bool isBundle() const { return kind == RoundKind::Bundle; }
 			bool isPriority() const { return kind == RoundKind::Priority; }
+			// The priority round never preempts: not claimed slots, not by
+			// ignoring submitter limits for startd rank, and not dynamic
+			// slots to make room in their partitionable slot.
+			bool mayPreempt() const { return kind != RoundKind::Priority; }
 		};
+
+		/** Negotiate w/ one schedd for one user, for one 'pie spin'.
+            @param groupName name of group negotiating under (or NULL)
+			@param round The round being negotiated
+			@param submitterName Name attribute from the submitter ad.
+			@param scheddAddr Sinful string of schedd for this submitter.
+			@param priority Priority of this user from the accountant.
+			@param share Priority w/o up-down (just relative prio factor).
+			@param submitterLimit Give away this many matches max
+			@param startdAds
+			@param claimIds
+			@param scheddVersion
+			@param ignore_schedd_limit After hit submitterLimit, keep 
+					negotiating but only consider startd rank.
+			@param numMatched on return this is set to number of machines
+			        matched to this submitter.
+			@return MM_RESUME if schedd hits its resource limit before
+					negotiation finished,
+					MM_DONE if schedd got all the resources it wanted,
+					MM_ERROR if problem negotiating w/ this schedd.
+		**/
+		int negotiate(char const* groupName, const NegotiationRound &round,
+		   char const *submitterName, const ClassAd *submitterAd,
+		   double priority,
+           double submitterLimit, double submitterLimitUnclaimed, int submitterCeiling,
+		   std::vector<ClassAd *> &startdAds, ClaimIdHash &claimIds, 
+		   bool ignore_schedd_limit, time_t deadline,
+           int& numMatched, double &pieLeft);
 
 		int negotiateWithGroup(const NegotiationCycle &cycle,
 		                       const NegotiationRound &round,
@@ -291,7 +297,8 @@ class Matchmaker : public Service
 		                        const char *groupName = nullptr);
 
 		
-		ClassAd *matchmakingAlgorithm(const char* submitterName, const char* scheddAddr, const char* scheddName, ClassAd& request, std::vector<ClassAd *>& startdAds,
+		ClassAd *matchmakingAlgorithm(const NegotiationRound &round,
+		                              const char* submitterName, const char* scheddAddr, const char* scheddName, ClassAd& request, std::vector<ClassAd *>& startdAds,
 									  double preemptPrio, 
                                       double limitUsed, double limitUsedUnclaimed,
                                       double submitterLimit, double submitterLimitUnclaimed, 
@@ -479,8 +486,6 @@ class Matchmaker : public Service
 		// Narrows the priority round to the slots it matches; none means
 		// every slot.
 		std::unique_ptr<classad::ExprTree> m_priority_slot_constraint;
-		// True while the priority round negotiates; it must never preempt.
-		bool m_in_priority_round{false};
 		std::string m_JobConstraintStr;
 
 		bool m_staticRanks;
