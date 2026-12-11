@@ -134,17 +134,23 @@ UserProc::JobReaper(int pid, int status)
 		// and EXCEPT, just as is done when an executable is unable
 		// to be run.  Ideally, both failure cases would propagate
 		// into the job ad
-		fp = safe_fopen_wrapper_follow(filename.c_str(), "r");
-		if (!fp) {
-			dprintf(D_ALWAYS, "Unable to open \"%s\" for reading: "
-					"%s (errno %d)\n", filename.c_str(),
-					strerror(errno), errno);
-		} else {
-			while (readLine(line, fp))
-			{
-				error_txt += line;
+		{
+			// Read the job-owned file as the job owner, but restore
+			// our priv before EXCEPT, which runs the starter's
+			// cleanup code and never returns here.
+			TemporaryPrivSentry sentry(PRIV_USER);
+			fp = safe_fopen_wrapper(filename.c_str(), "r");
+			if (!fp) {
+				dprintf(D_ALWAYS, "Unable to open \"%s\" for reading: "
+						"%s (errno %d)\n", filename.c_str(),
+						strerror(errno), errno);
+			} else {
+				while (readLine(line, fp))
+				{
+					error_txt += line;
+				}
+				fclose(fp);
 			}
-			fclose(fp);
 		}
 		trim(error_txt);
 		// Do NOT pass newlines into this exception, since it ends up
