@@ -3467,6 +3467,20 @@ Scheduler::act_on_ocu_create(const ClassAd &request) {
 		}
 	}
 
+	// Optional: which jobs of other users may borrow this OCU's claim when
+	// its owner has nothing to run on it.  Evaluated with the claimed slot
+	// as MY and the borrowing job as TARGET; defaults to TARGET.OCUWilling.
+	// A string literal is almost certainly a quoting mistake (it could never
+	// evaluate to true), so refuse it rather than silently allow no borrowers.
+	if (ExprTree *borrower_reqs = request.Lookup(ATTR_OCU_BORROWER_REQUIREMENTS)) {
+		classad::Value val;
+		if (ExprTreeIsLiteral(borrower_reqs, val) && val.IsStringValue()) {
+			result.Assign(ATTR_RESULT, -1);
+			result.Assign(ATTR_ERROR_STRING, ATTR_OCU_BORROWER_REQUIREMENTS " must be a ClassAd expression, not a string");
+			return result;
+		}
+	}
+
 	OwnerInfo *oi = find_ownerinfo(ocu_owner.c_str());
 	if (!oi) {
 		result.Assign(ATTR_RESULT, -1);
@@ -10544,6 +10558,10 @@ Scheduler::claimedStartd( DCMsgCallback *cb ) {
 					const JobQueueProjectRec * pjrec = scheduler.find_projectinfo(ocu_project.c_str());
 					slot->m_added_attrs.Assign(ATTR_OCU_PROJECT, pjrec ? pjrec->Name() : ocu_project.c_str());
 				}
+				// And which other users' jobs may borrow it.
+				if (const ExprTree *borrower_reqs = ocu->ad.Lookup(ATTR_OCU_BORROWER_REQUIREMENTS)) {
+					slot->m_added_attrs.Insert(ATTR_OCU_BORROWER_REQUIREMENTS, borrower_reqs->Copy());
+				}
 				// m_added_attrs is reapplied whenever the match ad is refreshed
 				// from a new slot ad, so these survive that.
 				slot->my_match_ad->Update(slot->m_added_attrs);
@@ -14424,14 +14442,15 @@ mark_job_running(const PROC_ID & job_id)
 	if (mrec && mrec->is_ocu) {
 		int ocu_cluster = mrec->ocu_originator.cluster;
 		bool ocu_wanted = false;
-		bool ocu_willing = false;
-		GetAttributeBool(job_id.cluster, job_id.proc, "OCUWanted",&ocu_wanted);
-		GetAttributeBool(job_id.cluster, job_id.proc, "OCUWilling", &ocu_willing);
+		GetAttributeBool(job_id.cluster, job_id.proc, ATTR_OCU_WANTED, &ocu_wanted);
 
+		// Any job on an OCU claim that doesn't want the OCU got there by
+		// satisfying the OCU's borrower requirements, which need not
+		// mention OCUWilling.
 		std::string ocu_attr_name;
 		if (ocu_wanted) {
 			ocu_attr_name = ATTR_OCU_OWNER_ACTIVATIONS;
-		} else if (ocu_willing) {
+		} else {
 			ocu_attr_name = ATTR_OCU_BORROWER_ACTIVATIONS;
 		}
 		
@@ -15003,15 +15022,14 @@ Scheduler::child_exit(int pid, int status)
 			int ocu_cluster = srec->match->ocu_originator.cluster;
 			int ocu_proc = srec->match->ocu_originator.proc;
 			bool ocu_wanted = false;
-			bool ocu_willing = false;
-			GetAttributeBool(srec->job_id.cluster, srec->job_id.proc, "OCUWanted",&ocu_wanted);
-			GetAttributeBool(srec->job_id.cluster, srec->job_id.proc, "OCUWilling", &ocu_willing);
+			GetAttributeBool(srec->job_id.cluster, srec->job_id.proc, ATTR_OCU_WANTED, &ocu_wanted);
 
+			// As at activation: anything but the owner's OCUWanted job is a borrower.
 			std::string ocu_attr_name;
 			if (ocu_wanted) {
-				ocu_attr_name = "OCUOwnerActivationTime";
-			} else if (ocu_willing) {
-				ocu_attr_name = "OCUBorrowerActivationTime";
+				ocu_attr_name = ATTR_OCU_OWNER_ACTIVATION_TIME;
+			} else {
+				ocu_attr_name = ATTR_OCU_BORROWER_ACTIVATION_TIME;
 			}
 			time_t ocu_start_time = 0;
 			time_t now = time(nullptr);
