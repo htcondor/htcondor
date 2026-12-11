@@ -3761,6 +3761,12 @@ SecMan::getPreferredOldCryptProtocol(const std::string &name)
 bool
 SecMan::CreateNonNegotiatedSecuritySession(DCpermission auth_level, char const *sesid,char const *private_key,char const *exported_session_info,const char *auth_method,char const *peer_fqu, char const *peer_sinful, time_t duration, classad::ClassAd *policy_input, bool new_session)
 {
+	if (!private_key || !*private_key) {
+		dprintf(D_ALWAYS, "SECMAN: refusing to create non-negotiated security session %s with an empty key.\n",
+			sesid ? sesid : "(null)");
+		return false;
+	}
+
 	if (policy_input) {
 		dprintf(D_SECURITY|D_VERBOSE, "NONNEGOTIATEDSESSION: policy_input ad is:\n");
 		dPrintAd(D_SECURITY|D_VERBOSE, *policy_input);

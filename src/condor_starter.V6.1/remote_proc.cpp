@@ -307,7 +307,7 @@ bool RemoteProc::PublishUpdateAd( ClassAd * ad ) {
 
 	std::string status_file = starter->GetWorkingDir(WD::OUTER);
 	status_file += "/.job.ad.out";
-	FILE *status_fp = safe_fopen_wrapper_follow(status_file.c_str(), "r");
+	FILE *status_fp = safe_fopen_wrapper(status_file.c_str(), "r");
 	if ( status_fp != NULL ) {
 		bool is_eof = false;
 		int error = 0;
