@@ -9286,6 +9286,7 @@ FreeJobAd(ClassAd *&ad)
 
 } /* should match the extern "C" */
 
+static JobRunnableState mapRunnableReasonCode(runnable_reason_code code);
 
 // probes for timing the autoclustering code
 schedd_runtime_probe GetAutoCluster_runtime;
@@ -9319,21 +9320,19 @@ int get_job_prio(JobQueueJob *job, const JOB_ID_KEY & jid, void *)
 	// or not.
 	// For now we want to put jobs that would cause the user to exceed MaxJobsRunning
 	// into the prio-rec array anyway, so treat them as runnable here..
+	// TODO: change to include ShortCooldown in the array
 	runnable_reason_code code;
-	if ( ! Runnable(job, code) && code != runnable_reason_code::MaxRunningAlready) {
-		job->run = JobRunnableState::NotRunnable;
-		if (code == runnable_reason_code::IsNoopJob) {
-			job->run = JobRunnableState::Noop;
-		}
+	if ( ! Runnable(job, code) && code <= runnable_reason_code::InShortCooldown) {
+		job->run = mapRunnableReasonCode(code);
 		return 0;
-	} else {
-		job->run = JobRunnableState::Runnable;
-		if (scheduler.FindMrecByJobID(job->jid)) {
-			job->run = JobRunnableState::Matched;
-			return 0;
-		}
 	}
-
+	// To get here the job must be IDLE (and a bunch of other things must be true)
+	// We want to put jobs that have matches, but are not yet in RUN state
+	// in the array, but we set a flag to tell code that scans the array
+	// to double check each time that the Mrec is still assigned to the job.
+	// once a job actually enters the RUN state, it can leave the array
+	bool has_mrec = scheduler.FindMrecByJobID(job->jid);
+	if (has_mrec) { job->run = JobRunnableState::Matched; }
 
 	// --- Insert this job into the PrioRec array ---
 
@@ -9401,7 +9400,7 @@ int get_job_prio(JobQueueJob *job, const JOB_ID_KEY & jid, void *)
 	rec.post_job_prio1 = post_job_prio1;
 	rec.post_job_prio2 = post_job_prio2;
 	rec.not_runnable   = false;
-	rec.matched        = false;
+	rec.match_in_flight= has_mrec;
 	if (job->autocluster_id < 0) {
 		rec.auto_cluster_id = jid.cluster;
 	} else {
@@ -9420,7 +9419,6 @@ static JobRunnableState mapRunnableReasonCode(runnable_reason_code code)
 		JobRunnableState::Noop,        //IsNoopJob,
 		JobRunnableState::NotRunnable, //NotIdle,
 		JobRunnableState::NotRunnable, //UniverseNotInService,
-	//	JobRunnableState::NotRunnable, //IsOCUClaimer,
 		JobRunnableState::NotRunnable, //InLongCooldown,
 		JobRunnableState::Cooldown,    //InShortCooldown,
 		JobRunnableState::Matched,     //AlreadyMatched,
@@ -9452,11 +9450,7 @@ int update_autocluster_id(JobQueueJob *job, const JOB_ID_KEY & /*jid*/, void * p
 	else { GetAutoCluster_hit_runtime += last_autocluster_runtime; }
 	SCGetAutoClusterType = last_autocluster_type;
 
-	// Figure out if we should put this job into the PrioRec array
-	// or not, only jobs that end up in state Runnable will go into the prio rec array
-	// todo maybe also put short cooldown jobs in the array?
-	// For now we want to put jobs that would cause the user to exceed MaxJobsRunning
-	// into the prio-rec array anyway, so treat them as runnable here..
+	// Figure out the runnable state and count jobs in various categories
 	runnable_reason_code code;
 	if ( ! Runnable(job, code) && code != runnable_reason_code::MaxRunningAlready) {
 		job->run = mapRunnableReasonCode(code);
@@ -9908,7 +9902,7 @@ static void DoBuildPrioRecArray() {
 	PrioRec.clear();
 	struct _get_job_prio_info info;
 	WalkJobQueue2(update_autocluster_id, &info);
-	grow_prio_recs(info.num_runnable + info.num_cooldown + 5); // +5 because ToddT sez so...
+	grow_prio_recs(info.num_runnable + info.num_matched + info.num_cooldown + 5); // +5 because ToddT sez so...
 	// PrioRecMinCoolDownTime is a global that will be incremented
 	// as we walk the job queue.
 	PrioRecMinCoolDownTime = 0;
@@ -10045,8 +10039,14 @@ bool UniverseUsesVanillaStartExpr(int universe)
  * any user; o.w. only get jobs for specified user.
  * If pool is non-empty, check whether jobs can flock there
  */
-void FindRunnableJob(PROC_ID & jobid, ClassAd* my_match_ad, const char * user, const char* pool, bool is_ocu, bool is_new_match)
+prio_rec* FindRunnableJob(
+	ClassAd* my_match_ad,
+	const char * user,
+	const char* pool,
+	bool is_ocu,
+	bool is_new_match)
 {
+	prio_rec * ret = nullptr;
 	JobQueueJob *job = nullptr;
 	runnable_reason_code runnable_code;
 	std::unordered_set<std::string> blocked_limits;
@@ -10059,21 +10059,16 @@ void FindRunnableJob(PROC_ID & jobid, ClassAd* my_match_ad, const char * user, c
 			user ? user : "<any>", pool ? pool : "<none>", slotname.c_str(), (int)is_new_match);
 	}
 
-	// indicate failure by setting proc to -1.  do this now
-	// so if we bail out early anywhere, we say we failed.
-	jobid.proc = -1;	
-
 	if (user && (strlen(user) == 0)) {
 		user = nullptr;
 	}
 
-	// this is true only when we are claiming the local startd
-	// because the negotiator went missing for too long.
-// This may be true when claiming the local startd
-// (because the negotiator went missing for too long)
-// or when the match is OCU but the OCU's owner
-// had no matching jobs.
-bool match_any_user = user == nullptr;
+	// This may be true when claiming the local startd
+	// (because the negotiator went missing for too long)
+	// or when the match is OCU but the OCU's owner
+	// had no matching jobs.
+	bool match_any_user = user == nullptr;
+
 	// Stringify the user to make comparison faster
 	std::string user_str = user ? user : "";
 
@@ -10122,7 +10117,7 @@ bool match_any_user = user == nullptr;
 		}
 	} else if ( ! start_is_true) {
 		// START_VANILLA is const and false, no job will ever match, nothing more to do
-		return;
+		return nullptr;
 	}
 #endif
 
@@ -10149,9 +10144,8 @@ bool match_any_user = user == nullptr;
 		// dprintf( D_ZKM, "Entering priorec array loop\n" );
 		for (auto p = first; p != end; p++) {
 			// dprintf( D_ZKM, "%d.%d: considering..\n", p->id.cluster, p->id.proc );
-			if ( p->not_runnable /* || p->matched */ ) {
-					// This record has been disabled, because it is no longer runnable
-					// (can't trust the matched flag here like we can in ::negotiate)
+			if (p->not_runnable) {
+				// This record has been disabled, because it is no longer runnable
 				// dprintf( D_ZKM, "%d.%d: case A\n", p->id.cluster, p->id.proc );
 				continue;
 			}
@@ -10171,18 +10165,26 @@ bool match_any_user = user == nullptr;
 				continue;
 			}
 
-			// the matched flag is used by Scheduler::negotiate, but is often stale when
-			// we get to this function, so we will force it to be correct here, but not trust it.
-			//bool matched_flag = p->matched;
-			p->matched = false;
-			if ( ! Runnable(job, runnable_code)) {
-				// TODO: special case for cooldown here??
-				p->not_runnable = runnable_code != runnable_reason_code::MaxRunningAlready;
-				// dprintf( D_ZKM, "%d.%d: case D\n", p->id.cluster, p->id.proc );
-			} else if (scheduler.FindMrecByJobID(job->jid)) {
-				p->matched = true;
-				runnable_code = runnable_reason_code::AlreadyMatched;
-				// dprintf( D_ZKM, "%d.%d: case E\n", p->id.cluster, p->id.proc );
+			// the match_in_flight flag is set when we start to claim or activate a match
+			// for a given prio_rec array entry (i.e. job).  if claim or activation fails
+			// the match is moved to a new job or deleted, so the match_in_flight flag will be stale
+			if ( ! Runnable(job, runnable_code) && runnable_code <= runnable_reason_code::InShortCooldown) {
+				// If the code is not one of the transient not-runnable codes
+				// permanently mark the record as not-runnable so we skip this record
+				// at the top of the loop in future scans.
+				p->not_runnable = true;
+			} else if (p->match_in_flight ||
+				       runnable_code == runnable_reason_code::AlreadyMatched || // CurrentHosts >= MaxHosts
+				       job->run == JobRunnableState::Matched) { // set when we create the match record
+				// check to see if a match_in_flight job still has a match
+				p->match_in_flight = scheduler.FindMrecByJobID(job->jid);
+				if (p->match_in_flight) {
+					runnable_code = runnable_reason_code::AlreadyMatched;
+				} else if (runnable_code == runnable_reason_code::AlreadyMatched) {
+					// this should not be possible
+					dprintf(D_ZKM, "FindRunnableJob: %d.%d has CurrentHosts >= MaxHosts but no Match record!\n",
+						p->id.cluster, p->id.proc);
+				}
 			}
 
 			bool OCUWanted = false;
@@ -10336,7 +10338,7 @@ bool match_any_user = user == nullptr;
 				}
 			}
 
-			jobid = job->jid; // success!
+			ret = &(*p); // success!
 			if (is_ocu) {
 				if (my_match_ad) {
 					int ocu_claims = 0;
@@ -10357,7 +10359,7 @@ bool match_any_user = user == nullptr;
 					}
 				}
 			}
-			return;
+			return ret;
 
 		}	// end of for loop through PrioRec array
 
@@ -10391,6 +10393,7 @@ bool match_any_user = user == nullptr;
 	}
 
 	// no more jobs to run anywhere.  nothing more to do.  failure.
+	return nullptr;
 }
 
 int  MaxRunningPer(const JobQueueUserRec * urec)
@@ -10420,12 +10423,6 @@ bool Runnable(JobQueueJob *job, runnable_reason_code & reason)
 		reason = runnable_reason_code::IsNoopJob;
 		return false;
 	}
-
-	// no longer used
-	//if (job->IsOCUClaimer()) {
-	//	reason = runnable_reason_code::IsOCUClaimer;
-	//	return true;
-	//}
 
 	if (job->Status() != IDLE) {
 		reason = runnable_reason_code::NotIdle;
