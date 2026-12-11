@@ -814,7 +814,7 @@ int VanillaProc::pidNameSpaceReaper( int status ) {
 	}
 
 	TemporaryPrivSentry sentry(PRIV_ROOT);
-	FILE *f = safe_fopen_wrapper_follow(m_pid_ns_status_filename.c_str(), "r");
+	FILE *f = safe_fopen_wrapper(m_pid_ns_status_filename.c_str(), "r");
 	if (f == NULL) {
 		// Probably couldn't exec the wrapper.  Badness
 		dprintf(D_ALWAYS, "JobReaper: condor_pid_ns_init didn't drop filename %s (%d)\n", m_pid_ns_status_filename.c_str(), errno);
