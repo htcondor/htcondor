@@ -71,7 +71,6 @@ PyInit_classad2_impl(void) {
 
 	DynamicPyType_Handle dpt_handle("classad2_impl._handle");
 	PyObject * pt_handle_object = PyType_FromSpec(& dpt_handle.type_spec);
-	Py_INCREF(pt_handle_object);
 	PyModule_AddObject(the_module, "_handle", pt_handle_object);
 
     // Create the new exception type(s).
