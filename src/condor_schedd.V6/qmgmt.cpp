@@ -10269,11 +10269,16 @@ bool match_any_user = user == nullptr;
 						continue;
 					}
 				} else {
-					// Someone else's OCU claim
-					// only allow a job that is willing
-					bool OCUWilling = false;
-					job->LookupBool("OCUWilling", OCUWilling);
-					if ( ! OCUWilling) {
+					// Someone else's OCU claim: only allow a job that satisfies
+					// the OCU's borrower requirements, or, if it has none,
+					// a job that is willing.
+					bool may_borrow = false;
+					if (my_match_ad->Lookup(ATTR_OCU_BORROWER_REQUIREMENTS)) {
+						EvalBool(ATTR_OCU_BORROWER_REQUIREMENTS, my_match_ad, job, may_borrow);
+					} else {
+						job->LookupBool("OCUWilling", may_borrow);
+					}
+					if ( ! may_borrow) {
 						continue;
 					}
 				}
