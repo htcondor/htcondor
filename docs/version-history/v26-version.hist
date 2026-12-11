@@ -12,10 +12,20 @@
   for jobs belonging to nodes assigned a category.
   :jira:`4141`
 
+- :tool:`condor_watch_q` now shows its progress while reading a large backlog
+  of job events, and has new **-alt-screen**/**-no-alt-screen** options.
+  :jira:`4148`
+
 *** 26.3.0 bugs
 
 - Remote history queries are now answered as the condor user instead of root.
   :jira:`4006`
+
+- Fixed a bug where :tool:`condor_watch_q` could take hours to read a job
+  event log containing a cluster with a very large number of jobs, because
+  every job that left the queue caused it to recheck the state of every job
+  in that cluster.
+  :jira:`4148`
 
 - Removed support for the SGE (Sun/Oracle Grid Engine) batch system from
   the **batch** grid :subcom:`universe` and :tool:`condor_remote_cluster`.
