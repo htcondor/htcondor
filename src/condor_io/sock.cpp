@@ -127,6 +127,7 @@ Sock::Sock(const Sock & orig) : Stream(), _policy_ad(NULL) {
 	_crypto_method = NULL;
 	_tried_authentication = false;
 	ignore_timeout_multiplier = orig.ignore_timeout_multiplier;
+	m_peer_is_ccb_broker = orig.m_peer_is_ccb_broker;
 	connect_state.connect_failed = false;
 	connect_state.failed_once = false;
 	connect_state.connect_refused = false;
@@ -2529,6 +2530,11 @@ Sock::peer_is_local() const
 	if (!peer_addr().is_valid())
 		return false;
 
+		// A broker relaying the connection is local or not regardless of
+		// where the connection came from.
+	if (m_peer_is_ccb_broker)
+		return false;
+
 	return addr_is_local(peer_addr());
 }
 
@@ -3005,6 +3011,41 @@ addressIsMyself( const Sinful &addr )
 	return false;
 }
 
+	// OUTBOUND_CCB_ADDRESS, like CCB_ADDRESS, may name each broker as host:port,
+	// with a hostname or an IP.  Sock::connect() takes only a sinful string or a
+	// bare IP, and the broker and self tests in bypassOutboundCCBForTarget()
+	// compare IPs, so rewrite each entry as a sinful string with an IP, keeping
+	// the hostname as its alias.  An entry that does not parse or resolve is
+	// kept as written.
+static std::string
+normalizeOutboundCCBAddress( const std::string &value )
+{
+	std::string result;
+	for( const auto &entry : StringTokenIterator( value, " " ) ) {
+		std::string normalized = entry;
+		Sinful broker( entry.c_str() );
+		if( broker.valid() && broker.getHost() ) {
+			condor_sockaddr addr;
+			std::string host = broker.getHost();
+			if( !addr.from_ip_string( host ) ) {
+				std::vector<condor_sockaddr> addrs = resolve_hostname( host );
+				if( !addrs.empty() ) {
+					broker.setHost( addrs.front().to_ip_string().c_str() );
+					if( !broker.getAlias() ) {
+						broker.setAlias( host.c_str() );
+					}
+				}
+			}
+			normalized = broker.getSinful();
+		}
+		if( !result.empty() ) {
+			result += ' ';
+		}
+		result += normalized;
+	}
+	return result;
+}
+
 	// OUTBOUND_CCB_ADDRESS is consulted on every outbound CEDAR connect, so cache
 	// it rather than doing a param lookup (hashtable + string alloc) per connect.
 	// DaemonCore::reconfig() calls invalidateOutboundCCBAddressCache() so config
@@ -3018,8 +3059,9 @@ const std::string &
 Sock::outboundCCBAddress()
 {
 	if( !_outbound_ccb_address_cached ) {
-		_outbound_ccb_address_cache.clear();
-		param( _outbound_ccb_address_cache, "OUTBOUND_CCB_ADDRESS" );
+		std::string configured;
+		param( configured, "OUTBOUND_CCB_ADDRESS" );
+		_outbound_ccb_address_cache = normalizeOutboundCCBAddress( configured );
 		_outbound_ccb_address_cached = true;
 	}
 	return _outbound_ccb_address_cache;
@@ -3115,6 +3157,7 @@ Sock::bypassOutboundCCBForTarget( char const *target_sinful, char const *outboun
 int
 Sock::special_connect(char const *host,int /*port*/,bool nonblocking,CondorError * errorStack)
 {
+	m_peer_is_ccb_broker = false;
 	if( !host || *host != '<' ) {
 		return CEDAR_ENOCCB;
 	}
@@ -3215,6 +3258,7 @@ Sock::special_connect(char const *host,int /*port*/,bool nonblocking,CondorError
 		if( !outbound_ccb.empty()
 			&& !bypassOutboundCCBForTarget( host, outbound_ccb.c_str() ) )
 		{
+			m_peer_is_ccb_broker = true;
 			return do_outbound_ccb_connect( outbound_ccb.c_str(), host, nonblocking, errorStack );
 		}
 	}

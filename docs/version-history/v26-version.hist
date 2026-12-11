@@ -18,6 +18,25 @@
 
 *** 26.3.0 bugs
 
+- :macro:`OUTBOUND_CCB_ADDRESS` now accepts ``host:port``, as
+  :macro:`CCB_ADDRESS` does.
+  :jira:`4150`
+
+- A daemon that reaches its collector through :macro:`OUTBOUND_CCB_ADDRESS`
+  no longer loses its first update after startup, which delayed it from
+  joining the pool by one update interval.
+  :jira:`4150`
+
+- A daemon can now register with a CCB started by the same
+  *condor_master* when that CCB authenticates clients with ``FS`` only.
+  :jira:`4150`
+
+- With :macro:`CCB_OUTBOUND_PROXY` enabled, the CCB now accepts outbound
+  connections at the same authorization levels it accepts registrations:
+  ``DAEMON``, ``ADVERTISE_STARTD``, ``ADVERTISE_SCHEDD`` or
+  ``ADVERTISE_MASTER``.
+  :jira:`4150`
+
 - Remote history queries are now answered as the condor user instead of root.
   :jira:`4006`
 

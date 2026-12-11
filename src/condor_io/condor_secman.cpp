@@ -1487,13 +1487,18 @@ SecManStartCommand::sendAuthInfo_inner()
 			}
 		}
 	}
-	// The family session is only available in the primary session cache
-	if( !m_have_session && !m_raw_protocol && !m_use_tmp_sec_session && daemonCore && !daemonCore->m_family_session_id.empty() && m_sec_man.m_tag.empty() ) {
+	// The family session is only available in the primary session cache.
+	// It is tried even when a temporary session was asked for (CCBListener
+	// does, so it never resumes a stale cached session its CCB cannot
+	// invalidate): the family session does not go stale, and a peer outside
+	// the family refuses it and lands in m_not_my_family.
+	if( !m_have_session && !m_raw_protocol && daemonCore && !daemonCore->m_family_session_id.empty() && m_sec_man.m_tag.empty() ) {
 		// We have a process family security session.
 		// Try using it if the following are all true:
 		// 1) Peer is on a local network interface
 		// 2) If we're using shared port, peer is using same command port as us
 		// 3) Peer isn't in m_not_my_family
+		// A connection relayed by a CCB broker is not local (peer_is_local()).
 		if ( m_sock->peer_is_local() && (oursinful.getSharedPortID() == NULL || oursinful.getPortNum() == destsinful.getPortNum()) && m_sec_man.m_not_my_family.count(m_sock->get_connect_addr()) == 0 ) {
 			dprintf(D_SECURITY, "Trying family security session for local peer\n");
 			m_have_session = m_sec_man.LookupNonExpiredSession(daemonCore->m_family_session_id.c_str(), session_entry);
