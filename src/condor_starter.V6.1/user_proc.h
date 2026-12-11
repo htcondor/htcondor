@@ -82,6 +82,10 @@ public:
 		*/
 	virtual bool PublishUpdateAd( ClassAd* ad );
 
+		// called so that a UserProc task (i.e. the firstTask)
+		// can account for the useage of another task.
+	virtual void AccumulateUsage(UserProc *) {};
+
 		/** Put all the environment variables we'd want for other
 			procs into the given Env object.
 			@param proc_env The environment to publish to
@@ -120,7 +124,14 @@ public:
 	ClassAd * taskAd() const { return JobAd; }
 	int taskId() const { return taskid; }
 	void set_taskId(int id) { taskid = id; } // TODO: move this into constructor?
-	void set_finalTask(bool val) { m_finalTask = val; }
+	void set_finalTask(bool val, UserProc * nextTask) {
+		if (nextTask && (nextTask != this)) {
+			nextTask->AccumulateUsage(this);
+		}
+		m_finalTask = val;
+	}
+	bool finalTask() const { return m_finalTask; }
+	bool isTask() const { return ! name; }
 	void skipFutureTasks(int code) { m_skipFutureTasks = code; }
 	int shouldSkipFutureTasks() { return m_skipFutureTasks; }
 
@@ -137,15 +148,16 @@ public:
 
 	const ClassAd * jobAd() { return JobAd; }
 	int Universe() { return job_universe; }
+	static int getTasksExitStatus(std::vector<UserProc *> *proc_list, int & status, classad::ExprList * exit_codes);
 
 protected:
 
 	void initialize( void );
 
 	ClassAd *JobAd;
-	int JobPid;
+	int JobPid{-1};
 	int job_universe;
-	int exit_status;
+	int exit_status{-1};
 	int taskid{0};
 	int m_skipFutureTasks{0}; // set when this task fails in such a way that we should not try and run more tasks
 	bool requested_exit;
@@ -165,14 +177,19 @@ protected:
 			as NULL, but for PRE/POST ScriptProc objects, it's got a
 			real value...
 		*/
-	char* name;
+	char* name{nullptr};
+	std::string prefix_attr(const char * attr) {
+		if ( ! name || ! *name) return attr;
+		return std::string(name) + attr;
+	}
 
 	int soft_kill_sig = SIGTERM;
 	int rm_kill_sig   = SIGTERM;
 	int hold_kill_sig = SIGTERM;
 
-	struct timeval job_start_time;
-	struct timeval job_exit_time;
+	struct timeval pid_start_time; // the time that we launched that process indicated by JobPid
+	struct timeval pid_exit_time;  // the time we reaped the process indicated by JobPid
+	struct timeval first_start_time; // pid_start_time of the first job task
 
 	virtual int outputOpenFlags() { return O_WRONLY | O_CREAT | O_TRUNC | O_APPEND | O_LARGEFILE; }
 	virtual int streamingOpenFlags( bool isOutput ) { return isOutput ? O_CREAT | O_TRUNC | O_WRONLY : O_RDONLY; }

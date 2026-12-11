@@ -1056,6 +1056,8 @@
 
 #define ATTR_ON_EXIT_BY_SIGNAL  "ExitBySignal"
 #define ATTR_ON_EXIT_CODE  "ExitCode"
+#define ATTR_TASK_EXIT_CODES  "TaskExitCodes"
+#define ATTR_NUM_TASKS_STARTED  "NumTasksStarted"
 #define ATTR_ON_EXIT_HOLD_CHECK  "OnExitHold"
 #define ATTR_ON_EXIT_HOLD_REASON  "OnExitHoldReason"
 #define ATTR_ON_EXIT_HOLD_SUBCODE  "OnExitHoldSubCode"

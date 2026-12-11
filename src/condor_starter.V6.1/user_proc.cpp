@@ -57,8 +57,9 @@ UserProc::initialize( void )
 	m_proc_exited = false;
 	m_deleteJobAd = false;
 	job_universe = 0;  // we'll fill in a real value if we can...
-	timerclear( &job_start_time );
-	timerclear( &job_exit_time );
+	timerclear( &pid_start_time );
+	timerclear( &pid_exit_time );
+	timerclear( &first_start_time );
 	int i;
 	for(i=0;i<3;i++) {
 		m_pre_defined_std_fds[i] = -1;
@@ -158,7 +159,7 @@ UserProc::JobReaper(int pid, int status)
 	if (JobPid == pid) {
 		m_proc_exited = true;
 		exit_status = status;
-		condor_gettimestamp( job_exit_time );
+		condor_gettimestamp( pid_exit_time );
 
 		// Let the base starter know, for file-transfer purposes, what
 		// the job's exit status was (as opposed to, for instance, being
@@ -173,27 +174,61 @@ UserProc::JobReaper(int pid, int status)
 }
 
 
+// construct consensus exit code for all of the tasks
+// returned status will be WIFSIGNALED if any task exited by signal
+// Otherwise it will be the first non-zero exit code, or zero if all tasked exited with status = 0
+// return value is the number of tasks that exited on their own
+// the size of the exit_codes vector (if any) will be the number of tasks attempted.
+/*static*/ int
+UserProc::getTasksExitStatus(std::vector<UserProc *> *proc_list, int & status, classad::ExprList * exit_codes)
+{
+	int exit_code = 0;
+	int signal = 0;
+	int completed_tasks = 0;
+
+	// return the consensus
+	for (auto *job: *proc_list) {
+		if ( ! job->isTask()) continue;
+		if (WIFSIGNALED(job->exit_status)) {
+			if ( ! signal) signal = job->exit_status;
+		} else {
+			if ( ! exit_code) exit_code = job->exit_status;
+		}
+		if ( ! job->m_proc_exited || WIFSIGNALED(job->exit_status)) {
+			if (exit_codes) exit_codes->push_back(classad::Literal::MakeUndefined());
+		} else {
+			completed_tasks += 1;
+			if (exit_codes) exit_codes->push_back(classad::Literal::MakeInteger(job->exit_status));
+		}
+	}
+	status = signal ? signal : exit_code;
+	return completed_tasks;
+}
+
 bool
 UserProc::PublishUpdateAd( ClassAd* ad )
 {
-	std::string prefix = name ? name : "";
-	std::string attrn;
-
-	if( JobPid >= 0 ) {
-		attrn = prefix + ATTR_JOB_PID;
-		ad->Assign( attrn, JobPid );
+	if (JobPid >= 0) {
+		ad->Assign( prefix_attr(ATTR_JOB_PID), JobPid );
 	}
 
-	if( job_start_time.tv_sec > 0 ) {
-		attrn = prefix + ATTR_JOB_START_DATE;
-		ad->Assign( attrn, (long)job_start_time.tv_sec );
+	timeval start_time{0,0};
+	if (first_start_time.tv_sec > 0) {
+		start_time = first_start_time;
+		ad->Assign( prefix_attr(ATTR_JOB_START_DATE), first_start_time.tv_sec );
+	} else if (pid_start_time.tv_sec > 0) {
+		start_time = pid_start_time;
+		ad->Assign( prefix_attr(ATTR_JOB_START_DATE), pid_start_time.tv_sec );
 	}
 
 	if (m_proc_exited) {
 
-		if( job_exit_time.tv_sec > 0 ) {
-			attrn = prefix + ATTR_JOB_DURATION;
-			ad->Assign( attrn, timersub_double( job_exit_time, job_start_time ) );
+		double duration = -1;
+		if (pid_exit_time.tv_sec > 0 && start_time.tv_sec > 0) {
+			duration = timersub_double( pid_exit_time, start_time );
+			if (name || finalTask()) {
+				ad->Assign( prefix_attr(ATTR_JOB_DURATION), duration );
+			}
 		}
 
 			/*
@@ -206,24 +241,23 @@ UserProc::PublishUpdateAd( ClassAd* ad )
 			  got back from a different platform.
 			*/
 		if( WIFSIGNALED(exit_status) ) {
-			attrn = prefix + ATTR_ON_EXIT_BY_SIGNAL;
-			ad->Assign( attrn, true );
-			attrn = prefix + ATTR_ON_EXIT_SIGNAL;
-			ad->Assign( attrn, WTERMSIG(exit_status) );
-			attrn = prefix + ATTR_EXIT_REASON;
+			ad->Assign( prefix_attr(ATTR_ON_EXIT_BY_SIGNAL), true );
+			ad->Assign( prefix_attr(ATTR_ON_EXIT_SIGNAL), WTERMSIG(exit_status) );
 			std::string attrv = "died on ";
 			attrv += daemonCore->GetExceptionString(WTERMSIG(exit_status));
-			ad->Assign( attrn, attrv );
+			ad->Assign( prefix_attr(ATTR_EXIT_REASON), attrv );
 		} else {
-			attrn = prefix + ATTR_ON_EXIT_BY_SIGNAL;
-			ad->Assign( attrn, false );
-			attrn = prefix + ATTR_ON_EXIT_CODE;
-			ad->Assign( attrn, WEXITSTATUS(exit_status) );
+			ad->Assign( prefix_attr(ATTR_ON_EXIT_BY_SIGNAL), false );
+			ad->Assign( prefix_attr(ATTR_ON_EXIT_CODE), WEXITSTATUS(exit_status) );
+		}
+		if (finalTask()) {
+			int d_backtrace = /*finalTask() ? D_BACKTRACE : */ 0;
+			dprintf(D_ZKM | d_backtrace, "UserProc::PublishUpdateAd exited=true taskid=%d %s duration=%.2f\n",
+				taskid, finalTask() ? "final": "", duration);
 		}
 	}
 	return true;
 }
-
 
 void
 UserProc::PublishToEnv( Env* proc_env )

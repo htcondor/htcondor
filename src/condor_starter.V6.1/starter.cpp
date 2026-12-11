@@ -2641,6 +2641,11 @@ Starter::AllocateJob(int taskid)
 		}
 		taskAd.ChainToAd(jobAd);
 		jobAd = &taskAd;
+	} else {
+		// when we allocate the first UserProc, check to see if this is a multi-task job.
+		// Right now this is just used to keep track of whether an early failure
+		// is a regular job failure, or a multi-task failure.
+		m_job_has_tasks = jobAd->Lookup("task1");
 	}
 
 	UserProc *job = nullptr;
@@ -2787,7 +2792,7 @@ Starter::SpawnJob(UserProc * job /* = nullptr */)
 	if (job->StartJob()) {
 		if ( ! m_reaped_job_list.empty()) {
 			dprintf(D_ZKM, "Setting task %d to not-final\n", m_reaped_job_list.back()->taskId());
-			m_reaped_job_list.back()->set_finalTask(false);
+			m_reaped_job_list.back()->set_finalTask(false, job);
 		}
 		m_job_list.emplace_back(job);
 		
@@ -3315,23 +3320,10 @@ Starter::transferOutput( void )
 
 		// Send, if the JIC thinks it is talking to a shadow of the right
 		// version, a message about the termination of the job to the shadow in
-		// the event of a file transfer failure.  The UserProc's classad which
-		// has an ATTR_JOB_PID attribute is the actual job the starter ran on
-		// behalf of the user. For other types of jobs like pre/post scripts,
-		// that attribute is name mangled and won't be present as ATTR_JOB_PID
-		// in the published ad.
-		//
-		// See the usage of the "name" variable in user_proc.h/cpp
-
-		for (auto *job: m_reaped_job_list) {
-			ClassAd ad;
-			int pid;
-			job->PublishUpdateAd(&ad);
-			if (ad.LookupInteger(ATTR_JOB_PID, pid)) {
-				jic->notifyJobTermination(job);
-				break;
-			}
-		}
+		// the event of a file transfer failure.
+		UserProc * job = lastReapedTask();
+		if (job) { jic->notifyJobTermination(job); }
+		else { dprintf(D_ALWAYS, "?? notifyJobTermination not called on transfer output failure : no last reaped task\n"); }
 
 		// If we've lost the syscall socket at this point, there's no point
 		// in doing the output transfer mop-up, but the shadow might reconnect.
@@ -3385,19 +3377,21 @@ Starter::cleanupJobs( void )
 bool
 Starter::publishUpdateAd( ClassAd* ad )
 {
-	return publishJobInfoAd(&m_job_list, ad);
+	const bool not_final_update{0};
+	return publishJobInfoAd(&m_job_list, ad, not_final_update);
 }
 
 
 bool
 Starter::publishJobExitAd( ClassAd* ad )
 {
-	return publishJobInfoAd(&m_reaped_job_list, ad);
+	const bool final_update{1};
+	return publishJobInfoAd(&m_reaped_job_list, ad, final_update);
 }
 
 
 bool
-Starter::publishJobInfoAd(std::vector<UserProc *> *proc_list, ClassAd* ad)
+Starter::publishJobInfoAd(std::vector<UserProc *> *proc_list, ClassAd* ad, bool final_update)
 {
 		// Iterate through all our UserProcs and have those publish,
 		// as well.  This method is virtual, so we'll get all the
@@ -3408,9 +3402,71 @@ Starter::publishJobInfoAd(std::vector<UserProc *> *proc_list, ClassAd* ad)
 		found_one = true;
 	}
 	
-	for (auto *job: *proc_list) {
-		if( job->PublishUpdateAd(ad) ) {
+#if 0 // per-task final update ad for Pid, ExitCode
+	if (final_update) {
+		// per-task update ad for some attributes
+		std::unique_ptr<classad::ExprList> taskads(new classad::ExprList());
+		for (auto *job: *proc_list) {
+			if (job->isTask()) {
+				ClassAd tmpad;
+				if (job->PublishUpdateAd(&tmpad)) {
+					std::string adattr = "toe" + std::to_string(job->taskId());
+					std::unique_ptr<ClassAd> taskad(new ClassAd());
+					static const char * const attrs[]{
+						ATTR_JOB_PID,
+						ATTR_ON_EXIT_CODE,
+						ATTR_ON_EXIT_BY_SIGNAL,
+						ATTR_EXIT_REASON,
+					};
+					for (const auto * attr : attrs) {
+						std::unique_ptr<classad::ExprTree> expr{tmpad.Remove(attr)};
+						if (expr.get()) { taskad->Insert(attr, expr.release()); }
+					}
+					ad->Insert(adattr, taskad.release());
+					taskads->push_back(classad::AttributeReference::MakeAttributeReference(nullptr, adattr, false));
+				}
+			}
+		}
+		if (taskads->size() > 0) {
+			// Toes is now a vector of ads that have per-task JobPid, and either ExitCode, or ExitBySignal, ExitReason
+			ad->Insert("Toes", taskads.release());
 			found_one = true;
+		}
+	}
+#endif
+
+	for (auto *job: *proc_list) {
+		if (job->isTask() && job->finalTask() && job->PublishUpdateAd(ad) ) {
+			found_one = true;
+		}
+	}
+	if (final_update) {
+		int exit_status;
+		std::unique_ptr<classad::ExprList> exit_codes(new classad::ExprList());
+		int tasks_completed = UserProc::getTasksExitStatus(proc_list, exit_status, exit_codes.get());
+		size_t tasks_tried = exit_codes->size();
+		if (tasks_completed || tasks_tried) {
+			if (WIFSIGNALED(exit_status)) {
+				ad->Assign(ATTR_ON_EXIT_BY_SIGNAL, true);
+				ad->Assign(ATTR_ON_EXIT_SIGNAL, WTERMSIG(exit_status));
+				std::string attrv = "died on ";
+				attrv += daemonCore->GetExceptionString(WTERMSIG(exit_status));
+				ad->Assign(ATTR_EXIT_REASON, attrv );
+			} else if (tasks_completed) {
+				ad->Assign(ATTR_ON_EXIT_BY_SIGNAL, false);
+				ad->Assign(ATTR_ON_EXIT_CODE, WEXITSTATUS(exit_status));
+				if (WEXITSTATUS(exit_status) != 0) {
+					ad->Insert(ATTR_TASK_EXIT_CODES, exit_codes.release());
+				}
+			} else if (m_job_has_tasks || tasks_tried > 1) {
+				// no exit by signal, but also no tasks completed.
+				// in that case we publish the exit codes vector only
+				// (which presumably will contain a single undefined entry)
+				ad->Insert(ATTR_TASK_EXIT_CODES, exit_codes.release());
+			}
+		}
+		if (m_job_has_tasks || tasks_tried > 1) {
+			ad->Assign(ATTR_NUM_TASKS_STARTED, tasks_tried);
 		}
 	}
 	if( post_script && post_script->PublishUpdateAd(ad) ) {

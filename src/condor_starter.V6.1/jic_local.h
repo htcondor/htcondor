@@ -164,8 +164,7 @@ public:
 			@param reason The Condor-defined exit reason
 			@param user_proc The UserProc that was running the job
 		*/
-	bool notifyJobExit( int exit_status, int reason, 
-						UserProc* user_proc );  
+	bool notifyJobExit( int exit_status, int reason, UserProc* user_proc );
 
 	int notifyJobTermination( UserProc* ) { return 0; };
 

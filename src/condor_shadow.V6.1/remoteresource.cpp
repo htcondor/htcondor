@@ -1543,6 +1543,16 @@ RemoteResource::updateFromStarter( ClassAd* update_ad )
 		jobAd->Assign(ATTR_ON_EXIT_CODE, long_value);
 		exit_value = long_value;
 	}
+	// update TaskExitCodes and NumTasksStarted.
+	// These attributes are only sent in the final update, so we need to capture them.
+	tree = update_ad->Lookup(ATTR_TASK_EXIT_CODES);
+	if (tree) {
+		jobAd->Insert(ATTR_TASK_EXIT_CODES, tree->Copy());
+		tree = nullptr;
+	}
+	if( update_ad->LookupInteger(ATTR_NUM_TASKS_STARTED, long_value) ) {
+		jobAd->Assign(ATTR_NUM_TASKS_STARTED, long_value);
+	}
 
 	if( update_ad->LookupString(ATTR_EXIT_REASON,string_value) ) {
 		jobAd->Assign(ATTR_EXIT_REASON, string_value);
@@ -1712,6 +1722,12 @@ RemoteResource::updateFromStarter( ClassAd* update_ad )
 			classad::ExprTree *expr_copy = it->second->Copy();
 			jobAd->Insert(it->first, expr_copy);
 			shadow->watchJobAttr(it->first);
+	#if 0 // Enable for per-task nested ad containing Pid, ExitCode, etc for each task.
+		} else if ( starts_with_ignore_case(it->first, "Toe") && it->first.size() >= 4 && (isdigit(it->first[3]) || it->first[3] == 's') ) {
+			classad::ExprTree *expr_copy = it->second->Copy();
+			jobAd->Insert(it->first, expr_copy);
+			shadow->watchJobAttr(it->first);
+	#endif
 		}
 	}
 
@@ -2166,18 +2182,18 @@ void
 RemoteResource::beginExecution( void )
 {
 	//
-	// Self-checkpointing jobs may begin execution more than once per
-	// activation.  Record that information for use by the activation
+	// Self-checkpointing jobs or jobs with multiple tasks may begin execution more than once
+	// per activation.  Record that information for use by the activation
 	// metrics (HTCONDOR-861).
 	//
-	time_t now = time(NULL);
-	activation.StartExecutionTime = now;
-
 	if( began_execution ) {
 		return;
 	}
-
 	began_execution = true;
+
+	time_t now = time(NULL);
+	activation.StartExecutionTime = now;
+
 	setResourceState( RR_EXECUTING );
 
 	// add the execution start time into the job ad.
