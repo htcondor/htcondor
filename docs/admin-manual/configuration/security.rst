@@ -509,13 +509,6 @@ macros are described in the :doc:`/admin-manual/security` section.
     the configuration of these values in the *condor_schedd*,
     *condor_shadow*, and *condor_starter* are ignored.
 
-    Important: for this mechanism to be secure, integrity
-    and encryption, should be enabled in the startd configuration. Also,
-    some form of strong mutual authentication (e.g. SSL) should be
-    enabled between all daemons and the central manager.  Otherwise, the shared
-    secret which is exchanged in matchmaking cannot be safely encrypted
-    when transmitted over the network.
-
     The *condor_schedd* and *condor_shadow* will be authenticated as
     ``submit-side@matchsession`` when they talk to the *condor_startd* and
     *condor_starter*. The *condor_startd* and *condor_starter* will

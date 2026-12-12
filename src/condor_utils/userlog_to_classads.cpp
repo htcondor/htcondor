@@ -274,13 +274,14 @@ bool userlog_to_classads(const char *filename,
 	  jobClassAd->InsertAttr("CompletionDate",eventTime);
 	}
 
-	if (term_event->normal) {
+	int code = INT_MIN;
+	if (term_event->is_normal(code)) {
 	  // normal termination
 	  jobClassAd->InsertAttr("ExitBySignal",false);
-	  jobClassAd->InsertAttr("ExitCode",term_event->returnValue);
+	  jobClassAd->InsertAttr("ExitCode",code);
 	} else {
 	  jobClassAd->InsertAttr("ExitBySignal",true);
-	  jobClassAd->InsertAttr("ExitSignal",term_event->signalNumber);
+	  jobClassAd->InsertAttr("ExitSignal",code); // code is signalNumber if not normal term
 	}
 
 	jobClassAd->InsertAttr("LastLocalUserCpu",tmval2double(term_event->run_local_rusage.ru_utime));

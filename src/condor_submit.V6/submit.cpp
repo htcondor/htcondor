@@ -485,6 +485,7 @@ main( int argc, const char *argv[] )
 				}
 				cmd_file = *ptr;
 			} else if (is_dash_arg_prefix(ptr[0], "digest", 6)) {
+				// hidden option: intentionally not shown in usage()
 				if (!(--argc) || !(*(++ptr)) || ((*ptr)[0] == '-')) {
 					fprintf(stderr, "%s: -digest requires a filename argument that is not -\n", MyName);
 					exit(1);
@@ -494,6 +495,7 @@ main( int argc, const char *argv[] )
 				dash_factory++;
 				DisableFileChecks = 1;
 			} else if (is_dash_arg_prefix(ptr[0], "generator", 1)) {
+				// hidden option: intentionally not shown in usage()
 				dash_factory++;
 				DisableFileChecks = 1;
 			} else if (is_dash_arg_prefix(ptr[0], "address", 2)) {
@@ -671,6 +673,7 @@ main( int argc, const char *argv[] )
 				// schedd to query the credentials from...
 				query_credential = false;
 			} else if (is_dash_arg_prefix(ptr[0], "force-mpi-universe", 7)) {
+				// hidden option: intentionally not shown in usage()
 				use_condor_mpi_universe = true;
 			} else if (is_dash_arg_prefix(ptr[0], "allow-crlf-script", 8)) {
 				allow_crlf_script = true;
@@ -2441,6 +2444,8 @@ usage(FILE* out)
 {
 	fprintf( out, "Usage: %s [options] [<attrib>=<value>] [- | <submit-file>]\n", MyName );
 	fprintf( out, "    [options] are\n" );
+	fprintf( out, "\t-help [<topics>]\tDisplay this usage information and exit, or print\n"
+				  "\t                \tsubmit <topics>: commands, attributes\n" );
 	fprintf( out, "\t-file <submit-file>\tRead Submit commands from <submit-file>\n");
 	fprintf( out, "\t-terse  \t\tDisplay terse output, jobid ranges only\n" );
 	fprintf( out, "\t-verbose\t\tDisplay verbose output, jobid and full job ClassAd\n" );
@@ -2448,7 +2453,7 @@ usage(FILE* out)
 	fprintf( out, "\t-debug  \t\tDisplay debugging output\n" );
 	fprintf( out, "\t-append <line>\t\tadd line to submit file before processing\n"
 				  "\t              \t\t(overrides submit file; multiple -a lines ok)\n" );
-	fprintf( out, "\t-table <file> \t\tappend QUEUE FROM TABLE <file> before processing\n"
+	fprintf( out, "\t-table <file> \t\tappend ITERATE FROM TABLE <file> before processing\n"
 				  "\t              \t\t(submit file must not already have a Queue or Iterate)\n" );
 	fprintf( out, "\t-queue <queue-opts>\tappend Queue statement to submit file before processing\n"
 				  "\t                   \t(submit file must not already have a Queue or Iterate)\n" );
@@ -2456,6 +2461,7 @@ usage(FILE* out)
 				  "\t                    \t(submit file must not already have a Queue or Iterate)\n" );
 	fprintf( out, "\t-batch-name <name>\tappend a line to submit file that sets the batch name\n"
 					/* "\t                  \t(overrides batch_name in submit file)\n" */);
+	fprintf( out, "\t-batch-id <id>\t\tappend a line to submit file that sets the batch id\n" );
 	fprintf( out, "\t-disable\t\tdisable file permission checks\n" );
 	fprintf( out, "\t-dry-run <filename>\tprocess submit file and write ClassAd attributes to <filename>\n"
 				  "\t        \t\tbut do not actually submit the job(s) to the SCHEDD\n" );
@@ -2463,7 +2469,6 @@ usage(FILE* out)
 	fprintf( out, "\t-single-cluster\t\tDo not submit if more than one ClusterId is needed.\n" );
 	fprintf( out, "\t-unused\t\t\ttoggles unused or unexpanded macro warnings\n"
 					 "\t       \t\t\t(overrides config file; multiple -u flags ok)\n" );
-	//fprintf( stderr, "\t-force-mpi-universe\tAllow submission of obsolete MPI universe\n );
 	fprintf( out, "\t-allow-crlf-script\tAllow submitting #! executable script with DOS/CRLF line endings\n" );
 	fprintf( out, "\t-dump <filename>\tWrite job ClassAds to <filename> instead of\n"
 					 "\t                \tsubmitting to a schedd.\n" );

@@ -386,9 +386,17 @@ DockerProc::PullReaper(int pid, int status) {
 		formatstr(message, "Cannot pull image %s", imageName.c_str());
 		std::string pull_stderror;
 		{
-			TemporaryPrivSentry sentry(PRIV_ROOT);
+			TemporaryPrivSentry sentry(PRIV_USER);
 			// best-effort; if unreadable pull_stderror stays empty
-			std::ignore = htcondor::readShortFile(DockerErrorFile(), pull_stderror);
+			int fd = safe_open_no_create(DockerErrorFile().c_str(), O_RDONLY | _O_BINARY);
+			if (fd >= 0) {
+				char buf[4096];
+				ssize_t r = full_read(fd, buf, sizeof(buf));
+				if (r > 0) {
+					pull_stderror.assign(buf, r);
+				}
+				close(fd);
+			}
 		}
 		std::erase(pull_stderror, '\n');
 		message += ' ' + pull_stderror;
@@ -1081,9 +1089,8 @@ DockerProc::getStats( int /* timerID */ ) {
 			std::string jobAdFileName;
 			formatstr( jobAdFileName, "%s/.job.ad", starter->GetWorkingDir(WD::OUTER) );
 			{
-				TemporaryPrivSentry sentry(PRIV_ROOT);
-				// ... sigh ...
-				FILE * jobAdFile = safe_fopen_wrapper_follow(jobAdFileName.c_str(), "a");
+				TemporaryPrivSentry sentry(PRIV_USER);
+				FILE * jobAdFile = safe_fopen_wrapper(jobAdFileName.c_str(), "a");
 				if(! jobAdFile) {
 					dprintf(D_ALWAYS, "Failed to write docker service ports to .job.ad file (%d): %s\n",
 					        errno, strerror(errno));

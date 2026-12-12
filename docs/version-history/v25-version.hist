@@ -2,6 +2,11 @@
 
 *** 25.0.17 bugs
 
+- Fixed a bug where a job whose *condor_shadow* reconnected to its
+  *condor_starter* after a network interruption had its output transfer
+  refused, so that the job was evicted and ran again from the start.
+  :jira:`4140`
+
 - Update :macro:`SEC_FS_ENFORCE_CHANNEL_BINDING` in daemons to work with
   clients that are version 25.14.1 or later.
   :jira:`4098`
@@ -12,6 +17,12 @@
   exhaust the *condor_schedd*'s offer budget for a negotiation cycle and
   starve a lower priority auto cluster, even when matching slots were idle.
   :jira:`3855`
+
+- Fixed a bug introduced in 25.14.1 in the python bindings
+  :py:meth:`htcondor2.Negotiator.getPriorities` and :py:meth:`htcondor2.Negotiator.getResourceUsage`.
+  When more than nine records were returned by the *condor_negotiator*,
+  multiple records would be merged into a single ClassAd.
+  :jira:`4078`
 
 - Fixed a bug in :tool:`condor_userprio` where using both ``-allusers`` and ``-name`` 
   options would result in no output.
@@ -796,7 +807,7 @@
   the Singularity or Apptainer runtime uses the setuid flow.
   :jira:`3308`
 
-- The negotiator now has access to the :ad-attr:`RemoteUserFloor` to avoid
+- The negotiator now has access to the ``RemoteUserFloor`` attribute to avoid
   going beneath a user's floor number of resources while preempting.
   :jira:`3226`
 

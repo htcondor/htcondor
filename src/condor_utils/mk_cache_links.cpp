@@ -60,6 +60,10 @@ static std::string MakeHashName(const char* fileName, time_t fileModifiedTime) {
 	// Now calculate the hash
 	unsigned char *theHash = Condor_MD_MAC::computeOnce(hashSource,
 		strlen((const char *) hashSource));
+	if (!theHash) {
+		delete [] hashSource;
+		return {};
+	}
 	memcpy(hashResult, theHash, HASHNAMELEN);
 	free(theHash);
 
@@ -293,7 +297,7 @@ void ProcessCachedInpFiles(ClassAd *const Ad, std::vector<std::string> &InputFil
 			}
 
 			std::string hashName = MakeHashName( fullPath.c_str(), fileModifiedTime );
-			if (MakeLink(fullPath.c_str(), hashName)) {
+			if (!hashName.empty() && MakeLink(fullPath.c_str(), hashName)) {
 				std::erase_if(InputFiles, [&](auto& f) {return f == path;});
 
 				remap += hashName;

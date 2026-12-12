@@ -357,6 +357,13 @@ all attributes.
 
           -append +DAGParentNodeNames="B,C"
 
+:classad-attribute-def:`DAGManNodeCategory`
+    For a DAGMan node job only, the name of the node category (as assigned
+    by the DAG :dag-cmd:`CATEGORY` command) that the job's node belongs to.
+    Categories local to a splice are given by their scoped name
+    (i.e. ``SpliceName+CategoryName``). This attribute is not set for jobs
+    whose node is not assigned to a category.
+
 :classad-attribute-def:`DAGManNodesLog`
     For a DAGMan node job only, gives the path to an event log used
     exclusively by DAGMan to monitor the state of the DAG's jobs. Events

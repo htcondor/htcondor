@@ -576,7 +576,6 @@ match_rec::~match_rec()
 		user = nullptr;
 	}
 	if (pool) { free(pool); pool = nullptr; }
-	delete auth_hole_id; auth_hole_id = nullptr;
 
 		// If we are shuting down, the daemonCore instance will be null
 		// and any use of it will cause a core dump.  At best.
@@ -937,6 +936,101 @@ Scheduler::getOCU(int ocu_id, OwnerInfo ** owner) {
 		}
 	}
 	return nullptr;
+}
+
+void
+Scheduler::armOCUTimeLimitTimer(time_t delay)
+{
+	if (delay < 0) { delay = 0; }
+	time_t when = time(nullptr) + delay;
+
+	if (m_ocu_time_limit_tid != -1) {
+		if (m_ocu_time_limit_when <= when) {
+			return; // already going to fire soon enough
+		}
+		daemonCore->Reset_Timer(m_ocu_time_limit_tid, delay, 0);
+	} else {
+		m_ocu_time_limit_tid = daemonCore->Register_Timer(delay,
+			(TimerHandlercpp)&Scheduler::checkOCUTimeLimits,
+			"checkOCUTimeLimits", this);
+	}
+	m_ocu_time_limit_when = when;
+}
+
+// For each OCU with an OCUTimeLimit, vacate the job running on its claim
+// once that job's current run (JobCurrentStartDate) has gone on longer than
+// the limit.  The OCU keeps its claim, so when the shadow exits the claim
+// goes to whichever job FindRunnableJob ranks best -- which may be the job
+// we just evicted.  Re-arms itself for the next deadline, if any.
+void
+Scheduler::checkOCUTimeLimits(int timerID)
+{
+	if (timerID == m_ocu_time_limit_tid) {
+		// one-shot timer, daemonCore has already forgotten it
+		m_ocu_time_limit_tid = -1;
+		m_ocu_time_limit_when = 0;
+	}
+
+	time_t now = time(nullptr);
+	time_t next_deadline = 0;
+
+	for (const auto &[_, oi]: OwnersInfo) {
+		for (auto &ocu: oi->ocus) {
+			long long time_limit = 0;
+			if ( ! ocu.ad.LookupInteger(ATTR_OCU_TIME_LIMIT, time_limit) || time_limit <= 0) {
+				continue;
+			}
+			match_rec *mrec = ocu.mrec;
+			if ( ! mrec || mrec->status != M_ACTIVE) {
+				continue;
+			}
+			shadow_rec *srec = mrec->shadowRec;
+			// Skip runs already being vacated, by us on an earlier pass or by
+			// anything else.  Don't consult the job ad for this: the user can
+			// write VacateReason and would thereby escape the time limit.
+			if ( ! srec || srec->pid == 0 || srec->preempted || srec->ocu_time_limit_vacated
+				|| ! srec->job_id.isJobKey()) {
+				continue;
+			}
+			const PROC_ID jid = srec->job_id;
+
+			time_t start = 0;
+			if (GetAttributeInt(jid.cluster, jid.proc, ATTR_JOB_CURRENT_START_DATE, &start) < 0 || start <= 0) {
+				continue;
+			}
+
+			time_t deadline = start + time_limit;
+			if (deadline > now) {
+				if (next_deadline == 0 || deadline < next_deadline) {
+					next_deadline = deadline;
+				}
+				continue;
+			}
+
+			dprintf(D_ALWAYS, "Evicting job %d.%d: it has run %lld seconds on OCU %d, over its OCUTimeLimit of %lld\n",
+				jid.cluster, jid.proc, (long long)(now - start), ocu.ocu_id, time_limit);
+
+			std::string reason;
+			formatstr(reason, "Job exceeded the OCU time limit of %lld seconds", time_limit);
+			SetAttributeString(jid.cluster, jid.proc, ATTR_VACATE_REASON, reason.c_str());
+			SetAttributeInt(jid.cluster, jid.proc, ATTR_VACATE_REASON_CODE, CONDOR_HOLD_CODE::ScheddVacate);
+			SetAttributeInt(jid.cluster, jid.proc, ATTR_VACATE_REASON_SUBCODE, 0);
+
+			int evictions = 0;
+			ocu.ad.LookupInteger(ATTR_OCU_TIME_LIMIT_EVICTIONS, evictions);
+			ocu.ad.Assign(ATTR_OCU_TIME_LIMIT_EVICTIONS, evictions + 1);
+
+			// OCUWanted jobs have an effectively infinite MaxJobRetirementTime,
+			// so this must be a fast vacate.
+			srec->ocu_time_limit_vacated = true;
+			enqueueActOnJobMyself(jid, JA_VACATE_FAST_JOBS, true);
+		}
+	}
+
+	// The next job to start on an OCU claim re-arms this from add_shadow_rec().
+	if (next_deadline) {
+		armOCUTimeLimitTimer(next_deadline - now);
+	}
 }
 
 // Look up the slot bundle defined by a job cluster, if that cluster is one.
@@ -3367,6 +3461,16 @@ Scheduler::act_on_ocu_create(const ClassAd &request) {
 		result.Assign(ATTR_RESULT, -1);
 		result.Assign(ATTR_ERROR_STRING, "Missing required attribute: " ATTR_OWNER);
 		return result;
+	}
+
+	// Optional: maximum seconds any one job may run on this OCU's claim
+	if (request.Lookup(ATTR_OCU_TIME_LIMIT)) {
+		long long time_limit = 0;
+		if ( ! request.LookupInteger(ATTR_OCU_TIME_LIMIT, time_limit) || time_limit <= 0) {
+			result.Assign(ATTR_RESULT, -1);
+			result.Assign(ATTR_ERROR_STRING, ATTR_OCU_TIME_LIMIT " must be a positive integer number of seconds");
+			return result;
+		}
 	}
 
 	OwnerInfo *oi = find_ownerinfo(ocu_owner.c_str());
@@ -6401,11 +6505,9 @@ Scheduler::WriteTerminateToUserLog(const JobQueueJob* job, int status)
 
 	if( WIFEXITED(status) ) {
 			// Normal termination
-		event.normal = true;
-		event.returnValue = WEXITSTATUS(status);
+		event.set_normal_term(WEXITSTATUS(status));
 	} else {
-		event.normal = false;
-		event.signalNumber = WTERMSIG(status);
+		event.set_abnormal_sig(WTERMSIG(status));
 	}
 	bool rval = ULog->writeEvent(&event, job);
 	delete ULog;
@@ -6443,11 +6545,9 @@ Scheduler::WriteRequeueToUserLog(const JobQueueJob* job, int status, const char 
 
 	if( WIFEXITED(status) ) {
 			// Normal termination
-		event.normal = true;
-		event.return_value = WEXITSTATUS(status);
+		event.set_normal_term(WEXITSTATUS(status));
 	} else {
-		event.normal = false;
-		event.signal_number = WTERMSIG(status);
+		event.set_abnormal_sig(WTERMSIG(status));
 	}
 	if (reason && reason[0]) {
 		event.setReason(reason);
@@ -10306,38 +10406,6 @@ Scheduler::claimedStartd( DCMsgCallback *cb ) {
 		slots.push_back(match);
 	}
 
-	// now that we've completed authentication (if enabled),
-	// punch holes in our security layer to authorize this startd for READ operations
-	//
-	std::string auth_hole_id;
-	if (strcmp(msg->startd_fqu(), EXECUTE_SIDE_MATCHSESSION_FQU) == 0) {
-		auth_hole_id = msg->startd_fqu();
-	} else if (*msg->startd_fqu()) {
-		formatstr(auth_hole_id, "%s/%s", msg->startd_fqu(), msg->startd_ip_addr());
-	} else {
-		auth_hole_id = msg->startd_ip_addr();
-	}
-	IpVerify* ipv = daemonCore->getSecMan()->getIpVerify();
-	for (match_rec* slot : slots) {
-		// if match doesn't already have a hole punched, do that now
-		if ( ! slot->auth_hole_id) {
-			if ( ! ipv->PunchHole(READ, auth_hole_id)) {
-				dprintf(D_ALWAYS,
-					"WARNING: IpVerify::PunchHole error for %s: "
-					"job %d.%d may fail to execute\n",
-					auth_hole_id.c_str(),
-					slot->jid.cluster,
-					slot->jid.proc);
-
-				break; // no point in trying the other slots, they will just fail also
-
-			} else {
-				// store a pointer to the hole id so we know to remove it
-				slot->auth_hole_id = new std::string(auth_hole_id);
-			}
-		}
-	}
-
 	// If the startd returned any "leftover" partitionable slot resources,
 	// we want to create a match record for it (so we can subsequently find
 	// a job to run on it). 
@@ -10613,13 +10681,12 @@ Scheduler::makeReconnectRecords( const PROC_ID & job, const ClassAd* match_ad )
 {
 	int cluster = job.cluster;
 	int proc = job.proc;
-	char* pool = NULL;
+	std::string pool;
 	std::string user;
 	std::string claim_id;
 	std::string publicId; // in case we need to print the claim id.
-	char* startd_addr = NULL;
-	char* startd_name = NULL;
-	char* startd_principal = NULL;
+	std::string startd_addr;
+	std::string startd_name;
 
 	// NOTE: match_ad could be deallocated when this function returns,
 	// so if we need to keep it around, we must make our own copy of it.
@@ -10648,7 +10715,7 @@ Scheduler::makeReconnectRecords( const PROC_ID & job, const ClassAd* match_ad )
 		scheduler.stats.JobsRestartReconnectsFailed += 1;
 		return;
 	}
-	if( GetAttributeStringNew(cluster, proc, ATTR_REMOTE_HOST, &startd_name) < 0 ) {
+	if( GetAttributeString(cluster, proc, ATTR_REMOTE_HOST, startd_name) < 0 ) {
 			//
 			// No attribute. Clean up and return
 			//
@@ -10659,33 +10726,24 @@ Scheduler::makeReconnectRecords( const PROC_ID & job, const ClassAd* match_ad )
 		scheduler.stats.JobsRestartReconnectsFailed += 1;
 		return;
 	}
-	if( GetAttributeStringNew(cluster, proc, ATTR_STARTD_IP_ADDR, &startd_addr) < 0 ) {
-			// We only expect to get here when reading a job queue created
-			// by a version of Condor older than 7.1.3, because we no longer
-			// rely on the claim id to tell us how to connect to the startd.
-		dprintf( D_ALWAYS, "WARNING: %s not in job queue for %d.%d, "
-				 "so using claimid.\n", ATTR_STARTD_IP_ADDR, cluster, proc );
-		ClaimIdParserLite id_parser(claim_id);
-		startd_addr = strviewdup(id_parser.startdSinfulAddr());
-		SetAttributeString(cluster, proc, ATTR_STARTD_IP_ADDR, startd_addr);
+	if( GetAttributeString(cluster, proc, ATTR_STARTD_IP_ADDR, startd_addr) < 0 ) {
+			//
+			// No attribute. Clean up and return
+			//
+		dprintf( D_ALWAYS, "WARNING: %s no longer in job queue for %d.%d\n",
+				ATTR_STARTD_IP_ADDR, cluster, proc );
+		mark_job_stopped( job );
+		scheduler.stats.JobsRestartReconnectsAttempting -= 1;
+		scheduler.stats.JobsRestartReconnectsFailed += 1;
+		return;
 	}
 	
 	int universe = -1;
 	GetAttributeInt( cluster, proc, ATTR_JOB_UNIVERSE, &universe );
 	ASSERT(universe != -1);
 
-
-	if( GetAttributeStringNew(cluster, proc, ATTR_REMOTE_POOL,
-							  &pool) < 0 ) {
-		pool = NULL;
-	}
-
-	if( 0 > GetAttributeStringNew(cluster,
-	                              proc,
-	                              ATTR_STARTD_PRINCIPAL,
-	                              &startd_principal)) {
-		startd_principal = NULL;
-	}
+	// Leave as an empty string if the attribute is undefined
+	GetAttributeString(cluster, proc, ATTR_REMOTE_POOL, pool);
 
 	JobQueueJob* job_ad = GetJobAd(cluster, proc);
 	// Already checked above, but let's be sure
@@ -10694,10 +10752,6 @@ Scheduler::makeReconnectRecords( const PROC_ID & job, const ClassAd* match_ad )
 		mark_job_stopped( job );
 		scheduler.stats.JobsRestartReconnectsAttempting -= 1;
 		scheduler.stats.JobsRestartReconnectsFailed += 1;
-		if (startd_addr) free(startd_addr);
-		if (startd_name) free(startd_name);
-		if (startd_principal) free(startd_principal);
-		if (pool) free(pool);
 		return;
 	}
 
@@ -10724,44 +10778,13 @@ Scheduler::makeReconnectRecords( const PROC_ID & job, const ClassAd* match_ad )
 				 "(%s: %s)\n", cluster, proc, attr_JobUser.c_str(), user.c_str() );
 		publicId = ClaimIdParserLite(claim_id).publicClaimId();
 		dprintf( D_FULLDEBUG, "ClaimId: %s\n", publicId.c_str() );
-		if( pool ) {
-			dprintf( D_FULLDEBUG, "Pool: %s (via flocking)\n", pool );
+		if (!pool.empty()) {
+			dprintf(D_FULLDEBUG, "Pool: %s (via flocking)\n", pool.c_str());
 		}
 	}
 		// note: AddMrec will makes its own copy of match_ad
-	match_rec *mrec = AddMrec( claim_id.c_str(), startd_addr, job, match_ad,
-							   user.c_str(), pool );
-
-		// authorize this startd for READ access
-	if (startd_principal != NULL) {
-		mrec->auth_hole_id = new std::string(startd_principal);
-		ASSERT(mrec->auth_hole_id != NULL);
-		free(startd_principal);
-		IpVerify* ipv = daemonCore->getIpVerify();
-		if (!ipv->PunchHole(READ, *mrec->auth_hole_id)) {
-			dprintf(D_ALWAYS,
-			        "WARNING: IpVerify::PunchHole error for %s: "
-			            "job %d.%d may fail to execute\n",
-			        mrec->auth_hole_id->c_str(),
-			        mrec->jid.cluster,
-			        mrec->jid.proc);
-			delete mrec->auth_hole_id;
-			mrec->auth_hole_id = NULL;
-		}
-	}
-
-	if( pool ) {
-		free( pool );
-		pool = NULL;
-	}
-	if( startd_addr ) {
-		free( startd_addr );
-		startd_addr = NULL;
-	}
-	if( startd_name ) {
-		free( startd_name );
-		startd_name = NULL;
-	}
+	match_rec *mrec = AddMrec(claim_id.c_str(), startd_addr.c_str(), job, match_ad,
+	                          user.c_str(), pool.c_str());
 
 		// this should never be NULL, particularly after the checks
 		// above, but just to be extra safe, check here, too.
@@ -12832,6 +12855,8 @@ Scheduler::start_sched_universe_job(const PROC_ID & job_id)
 	bool wrote_job_ad = false;
 	bool directory_exists = false;
 	bool success = false;
+	bool is_daemon_core = false;
+	int job_opt_mask = DCJOBOPT_NO_ENV_INHERIT;
 	FamilyInfo fi;
 
 	fi.max_snapshot_interval = 15;
@@ -13193,6 +13218,15 @@ Scheduler::start_sched_universe_job(const PROC_ID & job_id)
 		envobject.SetEnv(ENV_CONDOR_SEC_SESSION, cmd_secret.c_str());
 	} // End Scope
 
+	// A DaemonCore scheduler universe job (DAGMan sets IsDaemonCore unless
+	// DAGMAN_DISABLE_PORT, in which case it never reads CONDOR_INHERIT anyway)
+	// still gets a clean environment, but is told our pid via CONDOR_INHERIT
+	// so its parent check can notice if we die and it is orphaned.
+	userJob->LookupBool(ATTR_IS_DAEMON_CORE, is_daemon_core);
+	if (is_daemon_core) {
+		job_opt_mask |= DCJOBOPT_PASS_CONDOR_INHERIT_ONLY;
+	}
+
 	// Scheduler universe jobs should not be told about the shadow
 	// command socket in the inherit buffer.
 	daemonCore->SetInheritParentSinful(nullptr);
@@ -13205,7 +13239,7 @@ Scheduler::start_sched_universe_job(const PROC_ID & job_id)
 		 .env(&envobject)
 		 .std(inouterr)
 		 .niceInc(niceness)
-		 .jobOptMask(DCJOBOPT_NO_ENV_INHERIT)
+		 .jobOptMask(job_opt_mask)
 		 .coreHardLimit(core_size_ptr)
 		 );
 
@@ -13794,14 +13828,6 @@ Scheduler::add_shadow_rec( shadow_rec* new_rec )
 				new_rec->matchInfo->InsertAttr( ATTR_REMOTE_POOL, mrec->pool );
 			}
 		}
-
-		if ( mrec->auth_hole_id ) {
-			if(! transfer_proc) {
-				SetAttributeString(cluster, proc, ATTR_STARTD_PRINCIPAL, mrec->auth_hole_id->c_str());
-			} else {
-				new_rec->matchInfo->InsertAttr( ATTR_STARTD_PRINCIPAL, mrec->auth_hole_id->c_str() );
-			}
-		}
 	}
 
 	if(! transfer_proc) {
@@ -13817,6 +13843,11 @@ Scheduler::add_shadow_rec( shadow_rec* new_rec )
 		}
 		add_shadow_birthdate( cluster, proc, new_rec->is_reconnect );
 		CommitTransactionOrDieTrying();
+
+			// A run started on an OCU claim; enforce any OCUTimeLimit.
+		if (mrec && mrec->is_ocu) {
+			armOCUTimeLimitTimer(0);
+		}
 
 		if( new_rec->pid ) {
 			dprintf( D_FULLDEBUG, "Added shadow record for PID %d, job (%d.%d)\n",
@@ -17337,9 +17368,11 @@ Scheduler::Init()
 		IpVerify* ipv = daemonCore->getIpVerify();
 		if ( new_match_password ) {
 			ipv->PunchHole( CLIENT_PERM, EXECUTE_SIDE_MATCHSESSION_FQU );
+			ipv->PunchHole( READ, EXECUTE_SIDE_MATCHSESSION_FQU );
 			ipv->PunchHole( NEGOTIATOR, NEGOTIATOR_SIDE_MATCHSESSION_FQU );
 		} else {
 			ipv->FillHole( CLIENT_PERM, EXECUTE_SIDE_MATCHSESSION_FQU );
+			ipv->FillHole( READ, EXECUTE_SIDE_MATCHSESSION_FQU );
 			ipv->FillHole( NEGOTIATOR, NEGOTIATOR_SIDE_MATCHSESSION_FQU );
 		}
 		m_matchPasswordEnabled = new_match_password;
@@ -18396,18 +18429,6 @@ Scheduler::unlinkMrec(match_rec* match)
 		PROC_ID prompting_jid = match->shadowRec->job_id;
 		prompting_jid.proc = transferToPromptingProcID(prompting_jid.proc);
 		release_block_condition(prompting_jid, CommonTransfer, "transfer-shadow match deleted");
-	}
-
-		// fill any authorization hole we made for this match
-	if (match->auth_hole_id != NULL) {
-		IpVerify* ipv = daemonCore->getSecMan()->getIpVerify();
-		if (!ipv->FillHole(READ, *match->auth_hole_id)) {
-			dprintf(D_ALWAYS,
-			        "WARNING: IpVerify::FillHole error for %s\n",
-			        match->auth_hole_id->c_str());
-		}
-		delete match->auth_hole_id;
-		match->auth_hole_id = NULL;
 	}
 
 	// Remove this match from the associated shadowRec.

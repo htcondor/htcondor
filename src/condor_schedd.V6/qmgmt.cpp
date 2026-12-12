@@ -9613,7 +9613,10 @@ int mark_idle(JobQueueJob *job, const JobQueueKey& /*key*/, void* /*pvArg*/)
 		}
 		dprintf( D_FULLDEBUG, "Job %d.%d was left marked as removed, "
 				 "cleaning up now\n", cluster, proc );
-		scheduler.WriteAbortToUserLog(job);
+		bool write_result = scheduler.WriteAbortToUserLog(job);
+		if (!write_result) {
+			dprintf(D_ALWAYS,"Failed to write abort event to the user log\n" );
+		}
 		DestroyProc( cluster, proc );
 	}
 	else if ( status == SUSPENDED || status == RUNNING || status == TRANSFERRING_OUTPUT || hosts > 0 ) {

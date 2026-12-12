@@ -9,9 +9,9 @@ Version 26.3.0
 
 Release Notes:
 
-.. HTCondor version 26.3.0 released on January 7, 2027.
+.. HTCondor version 26.3.0 released on January 28, 2027.
 
-- HTCondor version 26.3.0 planned release date is January 7, 2027.
+- HTCondor version 26.3.0 planned release date is January 28, 2027.
 
 New Features:
 
@@ -26,9 +26,9 @@ Version 26.2.0
 
 Release Notes:
 
-.. HTCondor version 26.2.0 released on December 10, 2026.
+.. HTCondor version 26.2.0 released on December 17, 2026.
 
-- HTCondor version 26.2.0 planned release date is December 10, 2026.
+- HTCondor version 26.2.0 planned release date is December 17, 2026.
 
 New Features:
 

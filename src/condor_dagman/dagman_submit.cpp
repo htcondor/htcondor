@@ -96,9 +96,7 @@ SubmitResult DagSubmit::FakeSubmit(Node& node, CondorID& condorID, const std::st
 	termEvent.cluster = condorID._cluster;
 	termEvent.proc = condorID._proc;
 	termEvent.subproc = condorID._subproc;
-	termEvent.normal = true;
-	termEvent.returnValue = 0;
-	termEvent.signalNumber = 0;
+	termEvent.set_normal_term(0);
 
 	if (!ulog.writeEvent(&termEvent)) {
 		EXCEPT("Error: writing dummy terminated event for NOOP node failed!");
@@ -244,6 +242,11 @@ std::vector<CustomVar> DagSubmit::InitVars(const Node& node) {
 	}
 
 	for (const auto& [key, val] : dm.inheritAttrs) { vars.emplace_back(std::string("My.") + key, val, false); }
+
+	if (node.HasCategory()) {
+		std::string quoted;
+		vars.emplace_back("My." ATTR_DAG_NODE_CATEGORY, QuoteAdStringValue(std::string(node.GetCategory()).c_str(), quoted), true);
+	}
 
 	vars.emplace_back(ATTR_DAG_NODE_NAME_ALT, nodeName, true);
 	vars.emplace_back(SUBMIT_KEY_LogNotesCommand, std::string("DAG Node: ") + nodeName, true);

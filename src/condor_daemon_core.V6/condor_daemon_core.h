@@ -104,6 +104,10 @@ bool dc_args_is_background(int argc, char** argv); // return true if we should r
 bool dc_args_default_to_background(bool background);
 // Disable default log setup and ignore -l log directory. Must be called before dc_main()
 void DC_Disable_Default_Log();
+// Add CONFIG_OPT_xxx flags to the initial configuration load. Must be called before
+// dc_main() loads config (i.e. from main_pre_dc_init); config options are fixed at the
+// first load and persist through reconfigs, so later calls have no effect
+void DC_Add_Config_Options(int options);
 
 // functions to temporarily disable the address file
 // and then to re-enable it and drop a fresh one.
@@ -189,6 +193,11 @@ const int DCJOBOPT_NO_UDP           = (1<<4);
 const int DCJOBOPT_NO_CONDOR_ENV_INHERIT = (1<<5);   // do not pass CONDOR_INHERIT to the child
 const int DCJOBOPT_USE_SYSTEMD_INET_SOCKET = (1<<6);	     // Pass the reli sock from systemd as the command socket.
 const int DCJOBOPT_INHERIT_FAMILY_SESSION = (1<<7);
+	// Pass CONDOR_INHERIT (only; never CONDOR_PRIVATE_INHERIT) to the child
+	// even when DCJOBOPT_NO_ENV_INHERIT is set.  For a DaemonCore child,
+	// such as DAGMan, that otherwise gets a clean environment but still
+	// needs to know its parent's pid so its parent check works.
+const int DCJOBOPT_PASS_CONDOR_INHERIT_ONLY = (1<<8);
 
 const int DC_STATUS_OOM_KILLED = (1 << 24);
 
@@ -199,6 +208,7 @@ const int DC_STATUS_OOM_KILLED = (1 << 24);
 #define HAS_DCJOBOPT_NO_UDP(mask) ((mask)&DCJOBOPT_NO_UDP)
 #define HAS_DCJOBOPT_CONDOR_ENV_INHERIT(mask)  (!((mask)&DCJOBOPT_NO_CONDOR_ENV_INHERIT))
 #define HAS_DCJOBOPT_INHERIT_FAMILY_SESSION(mask)  ((mask)&DCJOBOPT_INHERIT_FAMILY_SESSION)
+#define HAS_DCJOBOPT_PASS_CONDOR_INHERIT_ONLY(mask)  ((mask)&DCJOBOPT_PASS_CONDOR_INHERIT_ONLY)
 #define HAS_DCJOBOPT_USE_SYSTEMD_INET_SOCKET(mask) ((mask)&DCJOBOPT_USE_SYSTEMD_INET_SOCKET)
 
 // structure to be used as an argument to Create_Process for tracking process
