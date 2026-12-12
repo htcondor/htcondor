@@ -4352,7 +4352,7 @@ Matchmaker::startNegotiateProtocol(const std::string &submitter, const ClassAd &
 
 		std::string capability;
 		std::string sess_id;
-		if (submitterAd.LookupString(ATTR_CAPABILITY, capability)) {
+		if (MatchPasswordEnabled && submitterAd.LookupString(ATTR_CAPABILITY, capability)) {
 			ClaimIdParser cidp(capability.c_str());
 			sess_id = cidp.secSessionId();
 		}

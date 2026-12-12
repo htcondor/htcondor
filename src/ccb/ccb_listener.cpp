@@ -127,19 +127,8 @@ CCBListener::SendMsgToCCB(ClassAd &msg,bool blocking)
 			return false;
 		}
 
-		// Specifying USE_TMP_SEC_SESSION to force a fresh security
-		// session.  Otherwise we can end up in a catch-22 where we
-		// are trying to reconnect to the CCB server and we try to use
-		// a cached security session which is no longer valid, but our
-		// CCB server cannot send us the invalidation message because
-		// we are trying to reconnect to it.  Expring this session
-		// right away is also a good idea, because if we are just
-		// starting up, the return address associated with it will not
-		// have any CCB information attached, which again means that
-		// the CCB server has no way to invalidate it.
-
 		if( blocking ) {
-			m_sock = ccb.startCommand( cmd, Stream::reli_sock, CCB_TIMEOUT, NULL, NULL, false, USE_TMP_SEC_SESSION );
+			m_sock = ccb.startCommand(cmd, Stream::reli_sock, CCB_TIMEOUT);
 			if( m_sock ) {
 				Connected();
 			}
@@ -163,12 +152,13 @@ CCBListener::SendMsgToCCB(ClassAd &msg,bool blocking)
 				// alive until the callback fires (or the closure is destroyed).
 				// This replaces the old manual incRefCount()/decRefCount() pair.
 			classy_counted_ptr<CCBListener> self(this);
-			ccb.startCommand_nonblocking( cmd, m_sock, CCB_TIMEOUT, nullptr,
-				[self](bool success, Sock *sock, CondorError * /*errstack*/,
+			CondorError* errstack = new CondorError();
+			ccb.startCommand_nonblocking( cmd, m_sock, CCB_TIMEOUT, errstack,
+				[self](bool success, Sock *sock, CondorError * errstack,
 						const std::string & /*trust_domain*/, bool /*should_try_token_auth*/) {
-					self->handleCCBConnect(success, sock);
-				},
-				nullptr, false, USE_TMP_SEC_SESSION );
+					self->handleCCBConnect(success, sock, errstack);
+				}
+			);
 			return false;
 		}
 	}
@@ -193,7 +183,7 @@ CCBListener::WriteMsgToCCB(ClassAd &msg)
 }
 
 void
-CCBListener::handleCCBConnect(bool success, Sock *sock)
+CCBListener::handleCCBConnect(bool success, Sock *sock, CondorError* errstack)
 {
 	m_waiting_for_connect = false;
 
@@ -207,8 +197,15 @@ CCBListener::handleCCBConnect(bool success, Sock *sock)
 	else {
 		delete m_sock;
 		m_sock = nullptr;
-		Disconnected();
+		// If the server didn't like our security session, that likely means
+		// it just restarted. We've just purged the session from our cache,
+		// so retry the connection quickly, where we'll authenticate from
+		// scratch.
+		bool fast_retry = (errstack->code() == SECMAN_ERR_NO_SESSION);
+		Disconnected(fast_retry);
 	}
+
+	delete errstack;
 
 	// Our refcount (held by the lambda that called us) drops when the lambda
 	// is destroyed after this returns.
@@ -239,7 +236,7 @@ CCBListener::Connected()
 }
 
 void
-CCBListener::Disconnected()
+CCBListener::Disconnected(bool fast_retry)
 {
 	if( m_sock ) {
 		daemonCore->Cancel_Socket( m_sock );
@@ -260,7 +257,7 @@ CCBListener::Disconnected()
 		return; // already in progress
 	}
 
-	int reconnect_time = param_integer("CCB_RECONNECT_TIME",60);
+	int reconnect_time = fast_retry ? 5 : param_integer("CCB_RECONNECT_TIME",60);
 
 	dprintf(D_ALWAYS,
 			"CCBListener: connection to CCB server %s failed; "
