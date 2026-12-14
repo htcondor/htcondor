@@ -920,7 +920,6 @@ DaemonCommandProtocol::CommandProtocolResult DaemonCommandProtocol::ReadCommand(
 					m_comTable[m_cmd_index].perm,
 					our_policy,
 					false,
-					false,
 					m_comTable[m_cmd_index].force_authentication ? SecMan::SEC_REQ_REQUIRED : SecMan::SEC_REQ_UNDEFINED ) )
 				{
 						// our policy is invalid even without the other
@@ -1478,7 +1477,6 @@ DaemonCommandProtocol::CommandProtocolResult DaemonCommandProtocol::VerifyComman
 				if( ! m_sec_man->FillInSecurityPolicyAdFromCache(
 					m_comTable[m_cmd_index].perm,
 					our_policy,
-					false,
 					false,
 					m_comTable[m_cmd_index].force_authentication ? SecMan::SEC_REQ_REQUIRED : SecMan::SEC_REQ_UNDEFINED ) )
 				{
