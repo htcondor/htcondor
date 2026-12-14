@@ -453,6 +453,7 @@ GridUserIdentity::GridUserIdentity(JobQueueJob& job_ad):
 
 struct job_data_transfer_t {
 	int mode;
+	int userrec_id;
 	std::vector<PROC_ID> *jobs;
 	char peer_version[1]; // We'll malloc enough extra space for this
 };
@@ -6786,6 +6787,7 @@ pid_t Scheduler::spawnJobFilesWorker(void* arg, Stream* stream, int reaper_id)
 	// ReliSock* rsock = (ReliSock*)stream;
 	std::vector<PROC_ID> *jobs = ((job_data_transfer_t *)arg)->jobs;
 	char *peer_version = ((job_data_transfer_t *)arg)->peer_version;
+	int userrec_id = ((job_data_transfer_t *)arg)->userrec_id;
 	//int mode = ((job_data_transfer_t *)arg)->mode;
 
 	auto_free_ptr helper_exe(param("SPOOL_HELPER"));
@@ -6798,6 +6800,7 @@ pid_t Scheduler::spawnJobFilesWorker(void* arg, Stream* stream, int reaper_id)
 	}
 	ArgList args;
 	args.AppendArg("spool_helper");
+
 	// tell it to write to an inherited socket, providing the peer version if it is known
 	if (peer_version && *peer_version) {
 		std::string inherit_arg("-inherit:");
@@ -6807,8 +6810,19 @@ pid_t Scheduler::spawnJobFilesWorker(void* arg, Stream* stream, int reaper_id)
 	} else {
 		args.AppendArg("-inherit");
 	}
-
 	Stream *inherit_list[] = {stream, NULL};
+
+	// Optionally, tell it what osuser to switch to when writing ads
+	if (userrec_id) {
+		auto * urec = GetUserRecAd(userrec_id);
+		if (urec && urec->OsUser()) {
+			args.AppendArg("-osuser");
+			args.AppendArg(urec->OsUser());
+		} else {
+			dprintf( D_ALWAYS, "ERROR: no user record with defined osuser for id %d for spawning the spool_helper\n", userrec_id);
+			return FALSE;
+		}
+	}
 
 	// Setup the array of fds for stdin, stdout, stderr
 	// we want a stdin pipe that we will write the spooling job ads into
@@ -6840,6 +6854,7 @@ pid_t Scheduler::spawnJobFilesWorker(void* arg, Stream* stream, int reaper_id)
 		.reaperID(reaper_id)
 		.std(std_fds_p)
 		.socketInheritList(inherit_list));
+
 	if ( ! pid) {
 
 		std::string arg_string;
@@ -7203,6 +7218,7 @@ Scheduler::spoolJobFiles(int mode, Stream* s)
 			break;
 	}
 
+	int os_userrec_id = 0; // osuser of the first job
 	jobs = new std::vector<PROC_ID>;
 	ASSERT(jobs);
 
@@ -7224,6 +7240,9 @@ Scheduler::spoolJobFiles(int mode, Stream* s)
 				if (job && (job->IsJob() || job->IsCluster()) && UserCheck2(job, sock_owner)) {
 					jobs->emplace_back(a_job.cluster, a_job.proc);
 					formatstr_cat(job_ids_string, "%d.%d, ", a_job.cluster, a_job.proc);
+
+					// remember the ownerinfo of the first proc, we will use this to get osuser
+					if ( ! os_userrec_id) { os_userrec_id = job->ownerinfo->jid.proc; }
 
 						// Must not allow stagein to happen more than
 						// once, because this could screw up
@@ -7322,6 +7341,7 @@ Scheduler::spoolJobFiles(int mode, Stream* s)
 	job_data_transfer_t *thread_arg = (job_data_transfer_t *)malloc( sizeof(job_data_transfer_t) + peer_version.length());
 	ASSERT( thread_arg != NULL );
 	thread_arg->mode = mode;
+	thread_arg->userrec_id = os_userrec_id;
 	thread_arg->peer_version[0] = '\0';
 	strcpy(thread_arg->peer_version, peer_version.c_str());
 	thread_arg->jobs = jobs;

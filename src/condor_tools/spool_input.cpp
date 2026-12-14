@@ -68,6 +68,7 @@ void Usage(const char* name, int iExitCode)
 		"\t-help\t\t\tDisplay this screen\n"
 		"\t-debug[:<level>]\t\t\tDebug logging. <level> sets debug level\n"
 		//	"\t-inherit[:<ver>]\t\tUse socket inherited from parent\n" // for use when acting as spool server for the schedd
+		//	"\t-osuser <name>\t\tWrite spooled files as OS account <name>\n" // for use when acting as spool server
 		, name);
   exit(iExitCode);
 }
@@ -116,16 +117,17 @@ int spool_job_files(DCSchedd & schedd, std::vector<ClassAd*> & jobads)
 	return 0;
 }
 
+/*
 static void refuse(ReliSock *sock)
 {
 	sock->encode();
 	sock->put( NOT_OK );
 	sock->end_of_message();
 }
+*/
 
 static bool add_to_classad_list(void* pv, ClassAd* ad) {
 	std::vector<ClassAd*> * plist = (std::vector<ClassAd*>*)pv;
-	if (spool_helper) { dprintf(D_ALWAYS, "got ad\n"); }
 	plist->push_back(ad);
 	return false; // return false to indicate we took ownership of the ad.
 }
@@ -188,6 +190,9 @@ main(int argc, const char* argv[])
 	bool server = false;
 	bool dash_local = false; // set if -local is passed
 	bool dash_inherit = false;
+	const char * osuser = nullptr;
+	const char * osdomain = nullptr;
+	std::string userbuf;
 	const char * inherit_ver = nullptr;
 	std::unique_ptr<CondorVersionInfo> peer_version;
 	const char* jobads_file=nullptr;
@@ -225,12 +230,27 @@ main(int argc, const char* argv[])
 				if ( ! peer_version->is_valid(ver.c_str())) {
 					// if peer version doesn't look like a valid version, just ignore it.
 					peer_version.reset();
+					dprintf(D_ERROR, "Ignoring invalid version in -inherit:%s\n", inherit_ver);
 				}
 			}
 
 			dash_inherit = true;
 			server = true;
 			spool_helper = true;
+		}
+		else if (is_dash_arg_prefix(argv[i], "osuser", 2)) {  // Purposefully undocumented (used by spool_helper)
+			if (argc <= i+1) {
+				fprintf( stderr, "Error: -osuser requires a OS account name\n");
+				exit(1);
+			} else {
+				i++;
+			#if defined(WIN32)
+				osuser = name_of_user(argv[i], userbuf);
+				osdomain = domain_of_user(argv[i], nullptr);
+			#else
+				osuser = argv[i];
+			#endif
+			}
 		}
 		else if (is_dash_arg_prefix(argv[i],"help",1)) {
 			Usage(argv[0],0);
@@ -414,11 +434,35 @@ main(int argc, const char* argv[])
 		// priv state - copied without understanding from Scheduler::generalJobFilesWorkerThread
 		priv_state xfer_priv = PRIV_UNKNOWN;
 	#if !defined(WIN32)
-		xfer_priv = PRIV_USER;
+		if (osuser) { xfer_priv = PRIV_USER; }
 	#endif
 
+		JOB_ID_KEY jid{-1,-1};
+		int answer = OK; // assume success
+
+		if (g_jobads.empty()) {
+			// nothing to do, and no need to uninit user ids
+			xfer_priv = PRIV_UNKNOWN;
+			goto finis;
+		}
+
+		// grab the first job id in case we need to report
+		g_jobads.front()->LookupInteger(ATTR_CLUSTER_ID, jid.cluster);
+		g_jobads.front()->LookupInteger(ATTR_PROC_ID, jid.proc);
+
+		if (xfer_priv == PRIV_USER) {
+			if ( !init_user_ids(osuser,osdomain) ) {
+				dprintf( D_AUDIT | D_ERROR_ALSO, *sock, "condor_spool_input: "
+					"failed to initialize OS user id %s@%s for job %d.%d\n",
+					osuser, osdomain ? osdomain : ".", jid.cluster, jid.proc );
+				answer = NOT_OK;
+				xfer_priv = PRIV_UNKNOWN; // No need to uninit
+				goto finis;
+			}
+		}
+
 		for (auto & jobad : g_jobads) {
-			JOB_ID_KEY jid{-1,-1};
+			jid.proc = -1;
 			jobad->LookupInteger(ATTR_CLUSTER_ID, jid.cluster);
 			jobad->LookupInteger(ATTR_PROC_ID, jid.proc);
 
@@ -430,10 +474,9 @@ main(int argc, const char* argv[])
 			int success = ftrans.SimpleInit(jobad, want_check_perms, is_server,
 				sock, xfer_priv, use_catalog /*, is_spool*/);
 			if (success) {
+
 				if (peer_version.get()) {
 					ftrans.setPeerVersion(*peer_version.get());
-				} else if (inherit_ver) {
-					dprintf(D_ERROR, "Ignoring invalid version in -inherit:%s\n", inherit_ver);
 				}
 
 				// DownloadFiles returns 1 on success, 0 on failure
@@ -449,31 +492,37 @@ main(int argc, const char* argv[])
 				}
 			}
 			if ( ! success) {
-				dprintf(D_AUDIT | D_ERROR_ALSO, *sock, "generalJobFilesWorkerThread(): "
-					"failed to transfer files for job %d.%d \n",
-					jid.cluster, jid.proc);
-				sock->timeout( 10 ); // avoid hanging due to huge timeout
-				refuse(sock);
-				sock->timeout(old_timeout);
+				answer = NOT_OK;
 				break;
 			}
 		} // while
 
+	finis:
+		if (xfer_priv == PRIV_USER) {
+			uninit_user_ids();
+		}
+		if (answer != OK) {
+			sock->timeout( 10 ); // avoid hanging due to huge timeout
+		}
 		sock->end_of_message();
-		int answer = OK;
 		sock->encode();
 		if ( ! sock->code(answer)) {
-			dprintf(D_ERROR,"generalJobFilesWorkerThread(): cannot send answer to client\n");
+			dprintf(D_ERROR,"condor_spool_input: server cannot send answer to client\n");
 		}
 		sock->end_of_message();
 		sock->timeout(old_timeout);
+		sock->close();
 
-		dprintf( D_AUDIT, *sock, (answer==OK) ? "Transfer completed\n" : "Error received from client\n" );
-		dprintf( D_ALWAYS, (answer==OK) ? "Transfer completed\n" : "Error received from client\n" );
+		if (answer != OK) {
+			dprintf(D_AUDIT | D_ERROR_ALSO, *sock,
+				"condor_spool_input: server failed to transfer files for job %d.%d\n",
+				jid.cluster, jid.proc);
+		} else {
+			dprintf( D_AUDIT, *sock, "Transfer completed\n");
+			dprintf( D_ALWAYS, "Transfer completed\n");
+		}
 
 		result = (answer == OK) ? 0 : 1;
-
-		sock->close();
 
 	} else {
 
