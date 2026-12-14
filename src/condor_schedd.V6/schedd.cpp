@@ -3963,11 +3963,19 @@ Scheduler::calcSlotWeight(match_rec *mrec) const {
 				job_weight = 1.0; // or fall back to one if CPUS isn't in the startds
 			}
 		} else if (scheduler.m_use_slot_weights) {
-			// machine == NULL, this happens on schedd restart and reconnect
-			// calculate using request_* attributes, as we do with idle
+			// machine == NULL, this happens on schedd restart and reconnect.
+			// Prefer the SlotWeight of the slot we matched, which the schedd
+			// copied into the job ad when the shadow started (via
+			// SYSTEM_JOB_MACHINE_ATTRS).  Otherwise calculate using request_*
+			// attributes, as we do with idle.  That guess undercounts when the
+			// startd's SLOT_WEIGHT depends on GPUs or other custom resources,
+			// so WeightedRunningJobs would drop below the accountant's usage.
 			JobQueueJob *job = GetJobAd(mrec->jid);
 			if (job) {
-				if (scheduler.slotWeightOfJob) {
+				double matched_weight = 0;
+				if (job->LookupFloat(ATTR_JOB_MACHINE_ATTR_SLOT_WEIGHT0, matched_weight) && matched_weight > 0) {
+					job_weight = matched_weight;
+				} else if (scheduler.slotWeightOfJob) {
 					classad::Value result;
 					int rval = EvalExprToNumber( scheduler.slotWeightOfJob, job, NULL, result );
 
