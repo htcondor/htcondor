@@ -96,10 +96,6 @@ _placement_query_users(PyObject *, PyObject * args) {
 	std::vector<std::unique_ptr<ClassAd>> result_list;
 	do {
 		auto resultAd = std::make_unique<ClassAd>();
-		if(! resultAd) {
-			PyErr_SetString(PyExc_MemoryError, "_placement_query_users");
-		}
-
 		if(! getClassAd(sock, * resultAd) ) {
 			PyErr_SetString( PyExc_HTCondorException, "Failed to receive reply from PlacementD\n");
 			delete sock;
@@ -169,11 +165,6 @@ _placement_query_tokens(PyObject *, PyObject * args) {
 	std::vector<std::unique_ptr<ClassAd>> result_list;
 	do {
 		auto resultAd = std::make_unique<ClassAd>();
-		if(! resultAd ) {
-			PyErr_SetString(PyExc_MemoryError, "_placement_query_tokens");
-			delete sock;
-			return nullptr;
-		}
 
 		if(! getClassAd(sock, * resultAd)) {
 			PyErr_SetString( PyExc_HTCondorException, "Failed to receive reply from PlacementD\n");
@@ -238,11 +229,6 @@ _placement_query_authorizations(PyObject *, PyObject * args) {
 	std::vector<std::unique_ptr<ClassAd>> result_list;
 	do {
 		auto resultAd = std::make_unique<ClassAd>();
-		if(! resultAd ) {
-			PyErr_SetString(PyExc_MemoryError, "_placement_query_authorizations");
-			delete sock;
-			return nullptr;
-		}
 
 		if(! getClassAd(sock, * resultAd)) {
 			PyErr_SetString( PyExc_HTCondorException, "Failed to receive reply from PlacementD\n");
