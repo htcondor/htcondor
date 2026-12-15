@@ -289,7 +289,7 @@ class ClaimIdParser {
 			// This must return the same thing for both the schedd and
 			// the startd, so be careful making any version-incompatible
 			// changes.
-		if( !ignore_session_info && !secSessionInfo() ) {
+		if( !ignore_session_info && secSessionInfo()[0] == '\0' ) {
 				// There is no session info, so no security session
 				// was created.
 			return "";

@@ -74,6 +74,13 @@
 
 *** 26.0.3 bugs
 
+- Fixed a bug when Hierarchical Group quotas are enabled in the
+  negotiator, group surplus is enabled, and all groups are using
+  their full quota, and the *condor_schedd* restarts and
+  successfully reconnects jobs.  New jobs in those groups would not
+  get matched until all reconnected jobs completed.
+  :jira:`4152`
+
 - Fixed a rare bug that would cause the *condor_procd*, and then
   all other daemons to hang. This would only happen on systems
   that do not use cgroups.  That is, glideins, personal condors,

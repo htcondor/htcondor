@@ -312,10 +312,19 @@ class TestDAGManNodeStatusGroupByCategory:
             return
 
         schedd = default_condor.get_local_schedd()
-        ads = schedd.history(
-            constraint=f"DAGManJobId == {dag_handle.clusterid}",
-            projection=["DAGNodeName", CATEGORY_ATTR],
-        )
+
+        # Wait 45 seconds for all history records
+        ads = []
+        start = time.time()
+        while time.time() - start <= 45:
+            ads = schedd.history(
+                constraint=f"DAGManJobId == {dag_handle.clusterid}",
+                projection=["DAGNodeName", CATEGORY_ATTR],
+            )
+
+            # Expected number of ads found so break and verify results
+            if len(ads) == len(group_case.job_categories):
+                break
 
         found = {ad["DAGNodeName"]: ad.get(CATEGORY_ATTR) for ad in ads}
         assert found == group_case.job_categories

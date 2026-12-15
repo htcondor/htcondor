@@ -480,9 +480,13 @@ GroupEntry::hgq_negotiate_with_all_groups(GroupEntry *hgq_root_group, std::vecto
 				double target = std::max(group->allocated, group->quota);
 
 				double delta = std::max(0.0, target - group->usage);
-				// If delta > 0, we know maxdelta also > 0.  Otherwise, it means we actually are using more than
-				// we just got allocated, so just negotiate for what we were allocated.
-				double slots = (delta > 0) ? group->usage + (delta * (n / maxdelta)) : target;
+				// If delta == 0, we are using at least our target, so just negotiate for the target.
+				// delta > 0 does NOT imply maxdelta > 0: maxdelta was computed above from allocated
+				// alone when accepting surplus, but target here may be the larger quota.  If every
+				// group has allocated <= usage, maxdelta == n == 0 and n / maxdelta would be NaN,
+				// which the int callback below turns into INT_MIN, so the group would never match.
+				double fraction = (maxdelta > 0) ? (n / maxdelta) : 1.0;
+				double slots = (delta > 0) ? group->usage + (delta * fraction) : target;
 				// Defensive -- do not exceed allocated slots
 				slots = std::min(slots, target);
 				if (!accountant.UsingWeightedSlots()) {

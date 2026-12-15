@@ -81,10 +81,10 @@ class CCBListener: public Service, public ClassyCountedPtr {
 
 	bool SendMsgToCCB(ClassAd &msg,bool blocking);
 	bool WriteMsgToCCB(ClassAd &msg);
-	void handleCCBConnect(bool success, Sock *sock);
+	void handleCCBConnect(bool success, Sock *sock, CondorError* errstack);
 	void ReconnectTime(int timerID = -1);
 	void Connected();
-	void Disconnected();
+	void Disconnected(bool fast_retry = false);
 	int HandleCCBMsg(Stream *sock);
 	bool ReadMsgFromCCB();
 	bool HandleCCBRegistrationReply( ClassAd &msg );
