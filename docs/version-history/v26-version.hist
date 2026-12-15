@@ -34,6 +34,24 @@
 - Fixed a bug that incorrectly calculated :ad-attr:`TransferOutQueued`
   :jira:`3987`
 
+- GPU utilization should no longer be misreported when using backfill-type
+  (:macro:`SLOT_TYPE_<N>_BACKFILL`) slots.
+  :jira:`4017`
+
+- If a job starts before the GPU monitor returns its first sample, HTCondor
+  will not report any utilization for that job.  (This should only happen when
+  first starting the startd.)  To minimize the window of vulnerability, the
+  GPU monitor now reports a zero-utilization sample immediately after start-up.
+  :jira:`4017`
+
+- :tool:`condor_wait` now flushes output between events when echoing events to a pipe.
+  This avoids a delay between an event arriving in the log file and being visible to a reader of the pipe.
+  :jira:`4087`
+
+- Fixed a bug where a jobs submitted on hold using late materialization would
+  materialize in the Idle state instead of the Held state.
+  :jira:`3996`
+
 *** 26.0.1 bugs
 
 - Fixed a rare bug that could cause *condor_dagman* to crash when the
