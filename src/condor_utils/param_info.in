@@ -57,6 +57,11 @@ tag=startd
 default=true
 type=bool
 
+[KERNEL_TUNING_LIMIT_DIRTY_BYTES]
+default=false
+type=bool
+description=When true, the kernel tuning script limits /proc/sys/vm/dirty_bytes even on machines without cgroup v1 or a startd
+
 [KERNEL_TUNING_LOG]
 default=$(LOG)/KernelTuning.log
 type=path
@@ -1212,7 +1217,7 @@ type=string
 tags=had,AbstractReplicatorStateMachine
 
 [TRANSFER_JOB_ATTRS]
-default=NumShadowStarts,DAGManJobId,DAGNodeName
+default=NumShadowStarts,DAGNodeName
 type=string
 
 [MAX_TRANSFER_LIFETIME]
@@ -2273,6 +2278,12 @@ default=false
 type=bool
 tags=submit
 
+[ORGANIZED_OUTPUT_PATTERN]
+description=Default pattern for the  organized_output submit command
+default=$(batch_name:$(ClusterId))/$(JobId)
+type=string
+tags=submit
+
 [DEFAULT_UNIVERSE]
 default=
 type=string
@@ -3138,6 +3149,18 @@ default=true
 type=bool
 tags=negotiator,matchmaker
 
+[NEGOTIATOR_PRIORITY_SUBMITTER_CONSTRAINT]
+default=
+type=string
+description=Submitters matching this expression are negotiated first, in a priority round
+tags=negotiator,matchmaker
+
+[NEGOTIATOR_PRIORITY_SLOT_CONSTRAINT]
+default=
+type=string
+description=The priority round only matches slots matching this expression
+tags=negotiator,matchmaker
+
 [NEGOTIATOR_SLOT_POOLSIZE_CONSTRAINT]
 aliases=GROUP_DYNAMIC_MACH_CONSTRAINT
 default=
@@ -3381,7 +3404,7 @@ tags=schedd,qmgmt
 description=All users can edit other users jobs
 
 [SYSTEM_SECURE_JOB_ATTRS]
-default=x509userProxySubject x509UserProxyEmail x509UserProxyVOName x509UserProxyFirstFQAN x509UserProxyFQAN TotalSubmitProcs AuthTokenSubject AuthTokenIssuer AuthTokenGroups AuthTokenId AuthTokenScopes AuthTokenProject OsUser
+default=x509userProxySubject x509UserProxyEmail x509UserProxyVOName x509UserProxyFirstFQAN x509UserProxyFQAN TotalSubmitProcs AuthTokenSubject AuthTokenIssuer AuthTokenGroups AuthTokenId AuthTokenScopes AuthTokenProject OsUser IsOCUHolder
 type=string
 customization=devel
 description=System defined list of job attributes that only the Schedd can change
@@ -7032,7 +7055,7 @@ default : @end
   # any retirement time.  VM universe jobs can't go over their
   # disk allocations, so we ignore them.
   #
-  DISK_EXCEEDED = (JobUniverse != 13 && DiskUsage =!= UNDEFINED && DiskUsage > Disk)
+  DISK_EXCEEDED = (JobUniverse != 13 && !(MY.IsDataSlot ?: false) && DiskUsage =!= UNDEFINED && DiskUsage > Disk)
   use POLICY : PREEMPT_IF(DISK_EXCEEDED)
 @end
 
@@ -7045,7 +7068,7 @@ default : @end
   # universe jobs can't go over their disk allocations, so
   # we ignore them.
   #
-  DISK_EXCEEDED = (JobUniverse != 13 && MY.IsDataSlot ?: false && DiskUsage =!= UNDEFINED && DiskUsage > Disk)
+  DISK_EXCEEDED = (JobUniverse != 13 && !(MY.IsDataSlot ?: false) && DiskUsage =!= UNDEFINED && DiskUsage > Disk)
   HOLD_REASON_DISK_EXCEEDED = disk usage exceeded allocated disk
   use POLICY : WANT_HOLD_IF( DISK_EXCEEDED, $(HOLD_SUBCODE_DISK_EXCEEDED:104), $(HOLD_REASON_DISK_EXCEEDED) )
 @end

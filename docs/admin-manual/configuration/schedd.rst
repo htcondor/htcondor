@@ -653,7 +653,8 @@ These macros control the *condor_schedd*.
     holds them all until the whole cluster can start at once. That lets a
     user reserve capacity ahead of everyone else, so the feature is off
     unless an administrator turns it on. When ``False``, ``IsBundle`` is
-    ignored and such jobs are scheduled normally.
+    ignored and such jobs are scheduled normally. See :ref:`job-bundles`
+    for how users submit a slot bundle.
 
 :macro-def:`QUEUE_SUPER_USER_MAY_IMPERSONATE`
     A regular expression that matches the operating system user names

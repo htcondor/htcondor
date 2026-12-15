@@ -1676,6 +1676,8 @@ SubmitEvent::initFromClassAd(ClassAd* ad)
 	ExprTree * tree = ad->Lookup(ATTR_SUBMIT_EVENT_STRUCTURED_NOTES);
 	if (tree && tree->isClassad(&notes)) {
 		structuredNotes = static_cast<ClassAd*>(notes->Copy());
+		// Copy() keeps the parent scope, which is the source ad the caller may free
+		structuredNotes->SetParentScope(nullptr);
 	}
 }
 
@@ -2090,6 +2092,8 @@ ExecuteEvent::initFromClassAd(ClassAd* ad)
 	ExprTree * tree = ad->Lookup("ExecuteProps");
 	if (tree && tree->isClassad(&props)) {
 		executeProps = static_cast<ClassAd*>(props->Copy());
+		// Copy() keeps the parent scope, which is the source ad the caller may free
+		executeProps->SetParentScope(nullptr);
 	}
 }
 
@@ -2302,7 +2306,7 @@ JobEvictedEvent::JobEvictedEvent(void)
 
 	terminate_and_requeued = false;
 	normal = false;
-	return_value = -1;
+	return_value = INT_MIN;
 	signal_number = -1;
 	pusageAd = NULL;
 }
@@ -2555,12 +2559,12 @@ JobEvictedEvent::toClassAd(bool event_time_utc)
 		return NULL;
 	}
 
-	if( return_value >= 0 ) {
+	if( normal ) {
 		if( !myad->InsertAttr("ReturnValue", return_value) ) {
 			delete myad;
 			return NULL;
 		}
-	}
+	} else
 	if( signal_number >= 0 ) {
 		if( !myad->InsertAttr("TerminatedBySignal", signal_number) ) {
 			delete myad;
@@ -2620,15 +2624,20 @@ JobEvictedEvent::initFromClassAd(ClassAd* ad)
 	ad->LookupFloat("SentBytes", sent_bytes);
 	ad->LookupFloat("ReceivedBytes", recvd_bytes);
 
+	if ( ! ad->LookupInteger("ReturnValue", return_value)) {
+		return_value = INT_MIN;
+		normal = false;
+	}
+
 	if( ad->LookupInteger("TerminatedAndRequeued", reallybool) ) {
 		terminate_and_requeued = reallybool ? TRUE : FALSE;
 	}
 	if( ad->LookupInteger("TerminatedNormally", reallybool) ) {
 		normal = reallybool ? TRUE : FALSE;
 	}
-
-	ad->LookupInteger("ReturnValue", return_value);
-	ad->LookupInteger("TerminatedBySignal", signal_number);
+	if ( ! ad->LookupInteger("TerminatedBySignal", signal_number)) {
+		signal_number = -1;
+	}
 
 	ad->LookupString("Reason", reason);
 	ad->LookupInteger("ReasonCode", reason_code);
@@ -2725,7 +2734,8 @@ JobAbortedEvent::initFromClassAd(ClassAd* ad)
 TerminatedEvent::TerminatedEvent(void)
 {
 	normal = false;
-	returnValue = signalNumber = -1;
+	returnValue = INT_MIN;
+	signalNumber = -1;
 	pusageAd = NULL;
 
 	(void)memset((void*)&run_local_rusage,0,(size_t)sizeof(run_local_rusage));
@@ -3058,12 +3068,13 @@ JobTerminatedEvent::toClassAd(bool event_time_utc)
 		delete myad;
 		return NULL;
 	}
-	if( returnValue >= 0 ) {
+	if( normal ) {
 		if( !myad->InsertAttr("ReturnValue", returnValue) ) {
 			delete myad;
 			return NULL;
 		}
 	}
+	else
 	if( signalNumber >= 0 ) {
 		if( !myad->InsertAttr("TerminatedBySignal", signalNumber) ) {
 			delete myad;
@@ -3136,13 +3147,18 @@ JobTerminatedEvent::initFromClassAd(ClassAd* ad)
 
 	initUsageFromAd(*ad);
 
+	if ( ! ad->LookupInteger("ReturnValue", returnValue)) {
+		returnValue = INT_MIN;
+		normal = false;
+	}
 	int reallybool;
 	if( ad->LookupInteger("TerminatedNormally", reallybool) ) {
 		normal = reallybool ? TRUE : FALSE;
 	}
 
-	ad->LookupInteger("ReturnValue", returnValue);
-	ad->LookupInteger("TerminatedBySignal", signalNumber);
+	if ( ! ad->LookupInteger("TerminatedBySignal", signalNumber)) {
+		signalNumber = -1;
+	}
 
 	ad->LookupString("CoreFile", core_file);
 
@@ -3940,6 +3956,8 @@ NodeExecuteEvent::initFromClassAd(ClassAd* ad)
 	ExprTree * tree = ad->Lookup("ExecuteProps");
 	if (tree && tree->isClassad(&props)) {
 		executeProps = static_cast<ClassAd*>(props->Copy());
+		// Copy() keeps the parent scope, which is the source ad the caller may free
+		executeProps->SetParentScope(nullptr);
 	}
 }
 
@@ -4010,13 +4028,16 @@ NodeTerminatedEvent::toClassAd(bool event_time_utc)
 		delete myad;
 		return NULL;
 	}
-	if( !myad->InsertAttr("ReturnValue", returnValue) ) {
-		delete myad;
-		return NULL;
-	}
-	if( !myad->InsertAttr("TerminatedBySignal", signalNumber) ) {
-		delete myad;
-		return NULL;
+	if (normal) {
+		if( !myad->InsertAttr("ReturnValue", returnValue) ) {
+			delete myad;
+			return NULL;
+		}
+	} else if (signalNumber >= 0) {
+		if( !myad->InsertAttr("TerminatedBySignal", signalNumber) ) {
+			delete myad;
+			return NULL;
+		}
 	}
 
 	if( !core_file.empty() ) {
@@ -4091,13 +4112,17 @@ NodeTerminatedEvent::initFromClassAd(ClassAd* ad)
 
 	initUsageFromAd(*ad);
 
+	if ( ! ad->LookupInteger("ReturnValue", returnValue)) {
+		returnValue = INT_MIN;
+		normal = false;
+	}
 	int reallybool;
 	if( ad->LookupInteger("TerminatedNormally", reallybool) ) {
 		normal = reallybool ? TRUE : FALSE;
 	}
-
-	ad->LookupInteger("ReturnValue", returnValue);
-	ad->LookupInteger("TerminatedBySignal", signalNumber);
+	if (  ! ad->LookupInteger("TerminatedBySignal", signalNumber)) {
+		signalNumber = -1;
+	}
 
 	ad->LookupString("CoreFile", core_file);
 
@@ -4131,7 +4156,7 @@ PostScriptTerminatedEvent::PostScriptTerminatedEvent(void) :
 {
 	eventNumber = ULOG_POST_SCRIPT_TERMINATED;
 	normal = false;
-	returnValue = -1;
+	returnValue = INT_MIN;
 	signalNumber = -1;
 }
 
@@ -4222,12 +4247,12 @@ PostScriptTerminatedEvent::toClassAd(bool event_time_utc)
 		delete myad;
 		return NULL;
 	}
-	if( returnValue >= 0 ) {
+	if( normal ) {
 		if( !myad->InsertAttr("ReturnValue", returnValue) ) {
 			delete myad;
 			return NULL;
 		}
-	}
+	} else
 	if( signalNumber >= 0 ) {
 		if( !myad->InsertAttr("TerminatedBySignal", signalNumber) ) {
 			delete myad;
@@ -4251,13 +4276,17 @@ PostScriptTerminatedEvent::initFromClassAd(ClassAd* ad)
 
 	if( !ad ) return;
 
+	if ( ! ad->LookupInteger("ReturnValue", returnValue)) {
+		returnValue = INT_MIN;
+		normal = false;
+	}
 	int reallybool;
 	if( ad->LookupInteger("TerminatedNormally", reallybool) ) {
 		normal = reallybool ? TRUE : FALSE;
 	}
-
-	ad->LookupInteger("ReturnValue", returnValue);
-	ad->LookupInteger("TerminatedBySignal", signalNumber);
+	if ( ! ad->LookupInteger("TerminatedBySignal", signalNumber)) {
+		signalNumber = -1;
+	}
 
 	dagNodeName.clear();
 	ad->LookupString( dagNodeNameAttr, dagNodeName );
@@ -5570,6 +5599,8 @@ ClusterSubmitEvent::initFromClassAd(ClassAd* ad)
 	ExprTree * tree = ad->Lookup(ATTR_SUBMIT_EVENT_STRUCTURED_NOTES);
 	if (tree && tree->isClassad(&notes)) {
 		structuredNotes = static_cast<ClassAd*>(notes->Copy());
+		// Copy() keeps the parent scope, which is the source ad the caller may free
+		structuredNotes->SetParentScope(nullptr);
 	}
 }
 
@@ -6217,6 +6248,8 @@ CommonFilesEvent::initFromClassAd( ClassAd * ad ) {
 	ExprTree * tree = ad->Lookup("ExecuteProps");
 	if (tree && tree->isClassad(&props)) {
 		executeProps.reset(static_cast<ClassAd*>(props->Copy()));
+		// Copy() keeps the parent scope, which is the source ad the caller may free
+		executeProps->SetParentScope(nullptr);
 	} else {
 		executeProps.reset(nullptr);
 	}

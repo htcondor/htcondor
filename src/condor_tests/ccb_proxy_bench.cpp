@@ -491,7 +491,9 @@ static int targetRole_listener( int seconds, FILE *to_parent )
 		// raw socket throttles our sends and makes the bidirectional measurement
 		// lopsided.
 	int nodelay = 1;
-	setsockopt(cfd, IPPROTO_TCP, TCP_NODELAY, &nodelay, sizeof(nodelay));
+	if( setsockopt(cfd, IPPROTO_TCP, TCP_NODELAY, &nodelay, sizeof(nodelay)) != 0 ) {
+		fprintf(stderr, "listener: setsockopt(TCP_NODELAY) failed: %s\n", strerror(errno));
+	}
 
 		// Prove both relay directions are live before the (winner-take-all) blast.
 	if( !prime(cfd, 20) ) {

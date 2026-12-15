@@ -2127,18 +2127,6 @@ be modified by configuration. :index:`unauthenticated`
    jobs). This prevents these operations from being done by
    unauthenticated users and users who are authenticated but lacking a
    name in the map file.
-#. To simplify flocking, the *condor_schedd* automatically grants the
-   *condor_startd* ``READ`` access for the duration of a claim so that
-   claim-related communications are possible. The *condor_shadow*
-   grants the *condor_starter* ``DAEMON`` access so that file transfers
-   can be done. The identity that is granted access in both these cases
-   is the authenticated name (if available) and IP address of the
-   *condor_startd* when the *condor_schedd* initially connects to it
-   to request the claim. It is important that only trusted
-   *condor_startd* s are allowed to publish themselves to the
-   collector or that the *condor_schedd* 's ``ALLOW_CLIENT`` setting
-   prevent it from allowing connections to *condor_startd* s that it
-   does not trust to run jobs.
 #. When 
    :macro:`SEC_ENABLE_MATCH_PASSWORD_AUTHENTICATION` is true,
    execute-side@matchsession is automatically granted ``READ`` access to

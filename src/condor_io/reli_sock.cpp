@@ -38,6 +38,8 @@
 #include "basename.h"
 #include "ipv6_hostname.h"
 
+#include <tuple>
+
 #ifdef WIN32
 #include <mswsock.h>	// For TransmitFile()
 #endif
@@ -252,7 +254,7 @@ ReliSock::accept( ReliSock	&c )
 		   various chatty protocols. -Todd T, 9/05
 		*/
 	int on = 1;
-	c.setsockopt(IPPROTO_TCP, TCP_NODELAY, (char*)&on, sizeof(on));
+	std::ignore = c.setsockopt(IPPROTO_TCP, TCP_NODELAY, (char*)&on, sizeof(on));
 
 	return TRUE;
 }

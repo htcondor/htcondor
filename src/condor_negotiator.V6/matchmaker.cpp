@@ -44,6 +44,8 @@
 #include <vector>
 #include <string>
 #include <deque>
+#include <unordered_set>
+#include <iterator>
 
 #if defined(WANT_CONTRIB) && defined(WITH_MANAGEMENT) && defined(UNIX)
 #include "NegotiatorPlugin.h"
@@ -113,6 +115,11 @@ public:
     int bundle_matches;       // slots matched for bundles this cycle
     time_t bundle_duration;   // wall-clock seconds spent in the bundle round
 
+    // The priority round (see negotiatePriorityRound).  Zero when
+    // NEGOTIATOR_PRIORITY_SUBMITTER_CONSTRAINT is unset or matches nothing.
+    int priority_submitters;  // distinct submitter names given to that round
+    time_t priority_duration; // wall-clock seconds spent in the priority round
+
     // set of unique active schedd, id by sinful strings:
     std::set<std::string> active_schedds;
 
@@ -155,6 +162,8 @@ NegotiationCycleStats::NegotiationCycleStats():
     bundle_slots_wanted(0),
     bundle_matches(0),
     bundle_duration(0),
+    priority_submitters(0),
+    priority_duration(0),
     active_schedds(),
     active_submitters(),
     submitters_share_limit(),
@@ -343,6 +352,36 @@ struct rankSorter {
 	};
 };
 
+// The order of the slot-bundle round: oldest bundle first.  Bundles hold the
+// slots they have matched while they wait for the rest, so two bundles that
+// each want most of the pool deadlock unless every cycle fills them in the same
+// order -- priority, which changes from cycle to cycle, is not used at all.
+struct bundleSubmitterLessThan {
+	bool operator()(ClassAd *ad1, ClassAd *ad2) const {
+		long long qdate1 = LLONG_MAX, qdate2 = LLONG_MAX;
+		if ( ! ad1->LookupInteger(ATTR_BUNDLE_OLDEST_QDATE, qdate1) || qdate1 <= 0) {
+			qdate1 = LLONG_MAX;
+		}
+		if ( ! ad2->LookupInteger(ATTR_BUNDLE_OLDEST_QDATE, qdate2) || qdate2 <= 0) {
+			qdate2 = LLONG_MAX;
+		}
+		if (qdate1 != qdate2) return qdate1 < qdate2;
+
+		// Break every remaining tie on the schedd name, which is unique per
+		// schedd.  Leaving ties here would put us back where we started:
+		// std::sort is not stable, so equal keys are ordered by the input
+		// sequence, which is the order the collector happened to return the
+		// ads in and can differ from cycle to cycle.
+		std::string schedd1, schedd2;
+		ad1->LookupString(ATTR_SCHEDD_NAME, schedd1);
+		ad2->LookupString(ATTR_SCHEDD_NAME, schedd2);
+		return schedd1 < schedd2;
+	}
+};
+
+// The order of the floor and fair-share rounds: best priority first.  Slot
+// bundle submitters never reach this; negotiateBundleRound() takes them out of
+// the submitter list first.
 struct submitterLessThan {
 	Matchmaker *mm;
 	submitterLessThan(Matchmaker *mm) : mm(mm) {}
@@ -355,43 +394,6 @@ struct submitterLessThan {
 		// nameless submitters are filtered elsewhere
 		ad1->LookupString(ATTR_NAME, subname1);
 		ad2->LookupString(ATTR_NAME, subname2);
-
-		// Slot bundle requests are negotiated first, ahead of all real
-		// submitters, regardless of accountant priority.  Key on the explicit
-		// marker the schedd sets, not the submitter name.
-		//
-		// Ordering bundles ahead of everyone else is a backstop:
-		// negotiationTime() normally extracts the bundle submitters and
-		// negotiates them in a round of their own before any of this runs.  The
-		// bundle-versus-bundle ordering below, however, is *not* a backstop --
-		// it is how the bundle round itself is ordered.
-		bool bundle1 = false, bundle2 = false;
-		ad1->LookupBool(ATTR_IS_BUNDLE_SUBMITTER, bundle1);
-		ad2->LookupBool(ATTR_IS_BUNDLE_SUBMITTER, bundle2);
-		if (bundle1 != bundle2) return bundle1;
-
-		if (bundle1) {
-			// Two bundle submitters.  They must be ordered the same way in
-			// every negotiation cycle.
-			long long qdate1 = LLONG_MAX, qdate2 = LLONG_MAX;
-			if ( ! ad1->LookupInteger(ATTR_BUNDLE_OLDEST_QDATE, qdate1) || qdate1 <= 0) {
-				qdate1 = LLONG_MAX;
-			}
-			if ( ! ad2->LookupInteger(ATTR_BUNDLE_OLDEST_QDATE, qdate2) || qdate2 <= 0) {
-				qdate2 = LLONG_MAX;
-			}
-			if (qdate1 != qdate2) return qdate1 < qdate2;
-
-			// Break every remaining tie on the schedd name, which is unique per
-			// schedd.  Leaving ties here would put us back where we started:
-			// std::sort is not stable, so equal keys are ordered by the input
-			// sequence, which is the order the collector happened to return the
-			// ads in and can differ from cycle to cycle.
-			std::string schedd1, schedd2;
-			ad1->LookupString(ATTR_SCHEDD_NAME, schedd1);
-			ad2->LookupString(ATTR_SCHEDD_NAME, schedd2);
-			return schedd1 < schedd2;
-		}
 
 		double prio1 = mm->accountant.GetPriority(subname1);
 		double prio2 = mm->accountant.GetPriority(subname2);
@@ -924,6 +926,37 @@ reinitialize ()
         free (tmp);
 	}
 
+	m_priority_submitter_constraint.reset();
+	std::string priority_constraint;
+	if (param(priority_constraint, "NEGOTIATOR_PRIORITY_SUBMITTER_CONSTRAINT")) {
+		ExprTree *tree = nullptr;
+		if (ParseClassAdRvalExpr(priority_constraint.c_str(), tree) == 0) {
+			m_priority_submitter_constraint.reset(tree);
+			dprintf(D_FULLDEBUG, "NEGOTIATOR_PRIORITY_SUBMITTER_CONSTRAINT = %s\n",
+			        priority_constraint.c_str());
+		} else {
+			dprintf(D_ALWAYS, "Error parsing NEGOTIATOR_PRIORITY_SUBMITTER_CONSTRAINT expression: %s; "
+			        "there will be no priority round\n", priority_constraint.c_str());
+		}
+	}
+	m_priority_slot_constraint.reset();
+	std::string priority_slot_constraint;
+	if (m_priority_submitter_constraint &&
+	    param(priority_slot_constraint, "NEGOTIATOR_PRIORITY_SLOT_CONSTRAINT")) {
+		ExprTree *tree = nullptr;
+		if (ParseClassAdRvalExpr(priority_slot_constraint.c_str(), tree) == 0) {
+			m_priority_slot_constraint.reset(tree);
+			dprintf(D_FULLDEBUG, "NEGOTIATOR_PRIORITY_SLOT_CONSTRAINT = %s\n",
+			        priority_slot_constraint.c_str());
+		} else {
+			// Without the constraint the round would hand out every free
+			// slot in the pool, the opposite of what was asked for.
+			dprintf(D_ALWAYS, "Error parsing NEGOTIATOR_PRIORITY_SLOT_CONSTRAINT expression: %s; "
+			        "there will be no priority round\n", priority_slot_constraint.c_str());
+			m_priority_submitter_constraint.reset();
+		}
+	}
+
 	m_SubmitterConstraintStr.clear();
 	param(m_SubmitterConstraintStr, "NEGOTIATOR_SUBMITTER_CONSTRAINT");
 	if (!m_SubmitterConstraintStr.empty()) {
@@ -993,28 +1026,11 @@ Matchmaker::SetupMatchSecurity(std::vector<ClassAd *> &submitterAds)
 			continue;
 		}
 		capabilities.insert(std::make_pair(sinful, capability));
-		// CRUFT: 8.9.3 schedds send a capability that doesn't include
-		//   the encryption algorithm (attribute CryptoMethods), and the
-		//   default algorithm changed from 3DES to BLOWFISH in 8.9.4.
-		//   So we'll insert a CryptoMethods attribute into the session
-		//   policy for capabilities from 8.9.3 schedds.
-		bool old_schedd = false;
-		if (ad->EvaluateAttrString(ATTR_VERSION, version)) {
-			CondorVersionInfo vi(version.c_str());
-			if (!vi.built_since_version(8, 9, 4)) {
-				old_schedd = true;
-			}
-		}
 		ClaimIdParser cidp(capability.c_str());
+
 		dprintf(D_FULLDEBUG, "Creating a new session for capability %s\n", cidp.publicClaimId());
 		const char *session_info = cidp.secSessionInfo();
 		std::string info_str;
-		if ( old_schedd && session_info ) {
-			dprintf(D_FULLDEBUG, "Adding CryptoMethods=\"3DES\" to session policy of 8.9.3 schedd\n");
-			info_str = session_info;
-			info_str.insert(1, "CryptoMethods=\"3DES\";");
-			session_info = info_str.c_str();
-		}
 		secman->CreateNonNegotiatedSecuritySession(
 			CLIENT_PERM,
 			cidp.secSessionId(),
@@ -1912,12 +1928,34 @@ CountMatches(const std::vector<ClassAd *> &ads, classad::ExprTree* constraint) {
 	return matchCount;
 }
 
+// True for a slot that can only be had by preempting the job on it: one that
+// is Claimed or Preempting.  A partitionable slot is never such a slot, even
+// when Claimed, since it can still be carved up without preempting anyone.
+static bool
+isClaimedOrPreempting(ClassAd *ad)
+{
+	static const std::string claimed_state_str = state_to_string(claimed_state);
+	static const std::string preempting_state_str = state_to_string(preempting_state);
+
+	std::string cur_state;
+	if ( ! ad->LookupString(ATTR_STATE, cur_state)) {
+		return false;
+	}
+	if ((cur_state != claimed_state_str) && (cur_state != preempting_state_str)) {
+		return false;
+	}
+	bool is_pslot = false;
+	ad->LookupBool(ATTR_SLOT_PARTITIONABLE, is_pslot);
+	return ! is_pslot;
+}
+
 // Move the reserved slot-bundle submitter ads out of submitterAds and into
 // bundleAds.  A bundle needs all N of its slots before any of them are useful,
 // and it holds them off-the-books, so it is negotiated in a round of its own
-// ahead of every real submitter -- see negotiationTime().  Keying on
+// ahead of every real submitter -- see negotiateBundleRound().  Keying on
 // ATTR_IS_BUNDLE_SUBMITTER rather than on the submitter name keeps this working
-// however that name happens to be qualified.
+// however that name happens to be qualified.  This is the only place the
+// marker is consulted: inside the round, the round itself says what to do.
 static void
 extractBundleSubmitters(std::vector<ClassAd *> &submitterAds, std::vector<ClassAd *> &bundleAds)
 {
@@ -1929,6 +1967,192 @@ extractBundleSubmitters(std::vector<ClassAd *> &submitterAds, std::vector<ClassA
 	auto first_bundle = std::stable_partition(submitterAds.begin(), submitterAds.end(), isNotBundle);
 	bundleAds.assign(first_bundle, submitterAds.end());
 	submitterAds.erase(first_bundle, submitterAds.end());
+}
+
+// ----- Slot bundles are negotiated first, ahead of every real submitter.
+//
+// A slot bundle only becomes useful once it holds all N of its slots, and it
+// holds each one idle until then, so it must not have to wait behind a floor
+// round, an accounting group, or another submitter's fair share -- any of which
+// could leave it permanently short while its claims sit idle.  Pull the
+// reserved bundle submitters out of the list and negotiate for them in a round
+// of their own.  Slots matched here are removed from the cycle's slot list, so
+// the rounds after this one see only what is left.
+//
+// Extracting the ads (rather than just sorting them to the front) is what makes
+// this hold in the cases the sort could not reach: the floor round runs before
+// the fair-share round, and under HGQ each group is negotiated in turn, with the
+// bundle submitter landing in whichever group its name maps to.  It also keeps
+// bundles out of the group tree entirely, which is right -- a bundle match is
+// never charged to the accountant, so it has no business consuming any group's
+// quota.
+//
+// The schedd only advertises this submitter while a bundle is unsatisfied, so
+// a pool with no bundles skips the round.
+void
+Matchmaker::negotiateBundleRound(const NegotiationCycle &cycle, std::vector<ClassAd *> &submitterAds)
+{
+	std::vector<ClassAd *> bundleSubmitterAds;
+	extractBundleSubmitters(submitterAds, bundleSubmitterAds);
+	if (bundleSubmitterAds.empty()) {
+		return;
+	}
+
+	dprintf(D_ALWAYS, "Phase 3.5:  Negotiating slot bundles for %zu submitter(s) ...\n",
+		bundleSubmitterAds.size());
+	negotiation_cycle_stats[0]->bundle_submitters = (int)bundleSubmitterAds.size();
+	time_t start_time_bundles = time(nullptr);
+	NegotiationRound round;
+	round.kind = RoundKind::Bundle;
+	negotiateWithGroup(cycle, round, bundleSubmitterAds);
+	negotiation_cycle_stats[0]->bundle_duration = time(nullptr) - start_time_bundles;
+}
+
+// ----- The priority round: favored submitters get first claim on free slots.
+//
+// The submitters matching NEGOTIATOR_PRIORITY_SUBMITTER_CONSTRAINT (typically
+// every submitter from one schedd) are negotiated for in a round of their own,
+// right after the bundle round and ahead of the floor and fair-share rounds.
+// It is a soft preference:
+//
+//   * No preemption.  The round sees only the slots that can be had without
+//     preempting anyone (an unclaimed-only view of the cycle's slot list),
+//     and never ignores its submitter limits for startd rank.
+//   * Only some slots, optionally.  NEGOTIATOR_PRIORITY_SLOT_CONSTRAINT, an
+//     expression on the slot ad, narrows the view further, and the round's
+//     pie is then the weight of the slots it matches, claimed or not.
+//   * Fair share among the favored submitters, of the round's slots.  Shares
+//     are normalized over just them, and only what a submitter holds on the
+//     round's slots counts as its usage; what it holds elsewhere does not, so
+//     the round can put it over its pool-wide fair share.  Matches are
+//     charged to the accountant as usual.
+//   * No partitionable-slot preemption either: the round's mayPreempt()
+//     turns off ALLOW_PSLOT_PREEMPTION in matchmakingAlgorithm().
+//
+// The ads are copied into the round, not taken out of submitterAds: the
+// favored submitters still take part in the floor and fair-share rounds.
+//
+// Group quotas are not enforced in this round, so a favored submitter's group
+// can end up over its quota.  This round also runs before the floor round, so
+// it can take slots a floor would otherwise have guaranteed.
+void
+Matchmaker::negotiatePriorityRound(const NegotiationCycle &cycle, const std::vector<ClassAd *> &submitterAds)
+{
+	if ( ! m_priority_submitter_constraint) {
+		return;
+	}
+
+	std::vector<ClassAd *> prioritySubmitterAds;
+	std::ranges::copy_if(submitterAds, std::back_inserter(prioritySubmitterAds),
+		[this](ClassAd *ad) { return EvalExprBool(ad, m_priority_submitter_constraint.get()); });
+	if (prioritySubmitterAds.empty()) {
+		dprintf(D_FULLDEBUG, "No submitters match NEGOTIATOR_PRIORITY_SUBMITTER_CONSTRAINT, skipping the priority round\n");
+		return;
+	}
+
+	// Hand the round only the slots it can have without preempting anyone,
+	// and of those, only the ones NEGOTIATOR_PRIORITY_SLOT_CONSTRAINT allows.
+	std::vector<ClassAd *> &startdAds = *cycle.startdAds;
+	std::vector<ClassAd *> unclaimedAds;
+	classad::ExprTree *slot_constraint = m_priority_slot_constraint.get();
+	std::ranges::copy_if(startdAds, std::back_inserter(unclaimedAds),
+		[slot_constraint](ClassAd *ad) {
+			return ! isClaimedOrPreempting(ad) &&
+				( ! slot_constraint || EvalExprBool(ad, slot_constraint));
+		});
+	if (unclaimedAds.empty()) {
+		dprintf(D_FULLDEBUG, "Phase 3.6:  No unclaimed slots %sfor the priority round, skipping it\n",
+			slot_constraint ? "match NEGOTIATOR_PRIORITY_SLOT_CONSTRAINT " : "");
+		return;
+	}
+	const std::unordered_set<ClassAd *> offered(unclaimedAds.begin(), unclaimedAds.end());
+
+	// The pie is the slots the round may use, claimed or not (see
+	// negotiationTime()), so fair share among the favored submitters is
+	// computed over just those slots.
+	NegotiationCycle view = cycle;
+	view.startdAds = &unclaimedAds;
+	view.poolSize = cycle.priorityPoolSize;
+	view.weightedPoolSize = cycle.priorityWeightedPoolSize;
+
+	NegotiationRound round;
+	round.kind = RoundKind::Priority;
+
+	// Count submitters by name: one submitter can have an ad per schedd.
+	std::set<std::string> names;
+	for (ClassAd *ad: prioritySubmitterAds) {
+		std::string name;
+		if (ad->LookupString(ATTR_NAME, name)) {
+			names.insert(name);
+		}
+	}
+
+	// A submitter's usage in this round is what it holds on the round's
+	// slots.  Express that as an offset from the accountant's pool-wide
+	// figure: every match the round makes is on its slots and raises the
+	// accountant's figure, so the two move together from here on.
+	SubmitterUsage usageOffset;
+	if (cycle.priorityUsage) {
+		for (const auto &name: names) {
+			auto it = cycle.priorityUsage->find(name);
+			const double held_here = (it == cycle.priorityUsage->end()) ? 0.0 : it->second;
+			usageOffset[name] = held_here - accountant.GetWeightedResourcesUsed(name);
+		}
+		round.usageOffset = &usageOffset;
+	}
+
+	dprintf(D_ALWAYS, "Phase 3.6:  Negotiating for %zu priority submitter(s) over %zu unclaimed slot(s) ...\n",
+		names.size(), unclaimedAds.size());
+	negotiation_cycle_stats[0]->priority_submitters = (int)names.size();
+	time_t start_time_priority = time(nullptr);
+
+	negotiateWithGroup(view, round, prioritySubmitterAds);
+
+	// A slot the round matched is gone from the view; take it out of the
+	// cycle's slot list too, so the rounds after this one do not see it.
+	const std::unordered_set<ClassAd *> left(unclaimedAds.begin(), unclaimedAds.end());
+	size_t matched = std::erase_if(startdAds,
+		[&offered, &left](ClassAd *ad) { return offered.contains(ad) && ! left.contains(ad); });
+
+	negotiation_cycle_stats[0]->priority_duration = time(nullptr) - start_time_priority;
+	dprintf(D_ALWAYS, "Priority round finished: %zu slot(s) removed from consideration\n", matched);
+}
+
+// If there are any submitters who have a floor defined, and their current
+// usage is below their floor, negotiate for just those, and only up to their
+// floor.  Without group quotas this runs once over every submitter; with them,
+// once per group, just before that group's fair-share round.
+void
+Matchmaker::negotiateFloor(const NegotiationCycle &cycle, std::vector<ClassAd *> &submitterAds,
+	double quota, const char *groupName)
+{
+	std::vector<ClassAd *> submittersBelowFloor;
+	findBelowFloorSubmitters(submitterAds, submittersBelowFloor);
+	if (submittersBelowFloor.empty()) {
+		return;
+	}
+
+	dprintf(D_FULLDEBUG, "   %zu submitters have a floor defined and are below it, running a floor round for them\n",
+			submittersBelowFloor.size());
+	NegotiationRound round;
+	round.kind = RoundKind::Floor;
+	round.quota = quota;
+	round.groupName = groupName;
+	negotiateWithGroup(cycle, round, submittersBelowFloor);
+	dprintf(D_FULLDEBUG, "   Floor round finished, commencing with full negotiator round\n");
+}
+
+// Negotiate for every submitter by fair share.  Without group quotas this runs
+// once over every submitter; with them, once per group.
+void
+Matchmaker::negotiateFairShare(const NegotiationCycle &cycle, std::vector<ClassAd *> &submitterAds,
+	double quota, const char *groupName)
+{
+	NegotiationRound round;
+	round.kind = RoundKind::FairShare;
+	round.quota = quota;
+	round.groupName = groupName;
+	negotiateWithGroup(cycle, round, submitterAds);
 }
 
 void
@@ -2095,6 +2319,41 @@ Matchmaker::negotiationTime( int /* timerID */ )
         effectivePoolsize = count_effective_slots(startdAds, NULL);
     }
 
+	// The priority round's slots.  NEGOTIATOR_PRIORITY_SLOT_CONSTRAINT limits
+	// the round to some of the slots, so its pie is just those slots, claimed
+	// or not, and a submitter's usage in the round is only what it holds on
+	// them.  Both have to be counted before the claimed slots are trimmed.
+	// Slots NEGOTIATOR_SLOT_POOLSIZE_CONSTRAINT leaves out of the pool's size
+	// are left out of the round's size too.  Without the slot constraint, the
+	// round's slots are the whole pool, and these are the pool's own figures.
+	int priorityPoolsize = cPoolsize;
+	double priorityWeightedPoolsize = weightedPoolsize;
+	SubmitterUsage priorityUsage;
+	if (m_priority_submitter_constraint && m_priority_slot_constraint) {
+		classad::ExprTree *slot_constraint = m_priority_slot_constraint.get();
+		std::vector<ClassAd *> round_slots;
+		std::ranges::copy_if(startdAds, std::back_inserter(round_slots),
+			[this, slot_constraint](ClassAd *ad) {
+				return EvalExprBool(ad, slot_constraint) &&
+					(SlotPoolsizeConstraint == nullptr || EvalExprBool(ad, SlotPoolsizeConstraint));
+			});
+		priorityPoolsize = (int)round_slots.size();
+		priorityWeightedPoolsize = (accountant.UsingWeightedSlots())
+			? sumSlotWeights(round_slots, nullptr, nullptr)
+			: priorityPoolsize;
+		// Charge each claimed slot to whoever CheckMatches() charged it to.
+		// As in the pool-wide pie, usage counts every slot the round may
+		// use, including ones left out of its size.
+		for (ClassAd *ad: startdAds) {
+			std::string customer;
+			if (EvalExprBool(ad, slot_constraint) && accountant.IsClaimed(ad, customer)) {
+				priorityUsage[customer] += accountant.GetSlotWeight(ad);
+			}
+		}
+		dprintf(D_ALWAYS, "NEGOTIATOR_PRIORITY_SLOT_CONSTRAINT gives the priority round %d of %d slots (weighted %g)\n",
+			priorityPoolsize, cTotalSlots, priorityWeightedPoolsize);
+	}
+
 	// Trim out ads that we should not bother considering
 	// during matchmaking now.  (e.g. when NEGOTIATOR_CONSIDER_PREEMPTION=False)
 	// note: we cannot trim out the Unclaimed ads before we call CheckMatches,
@@ -2128,55 +2387,27 @@ Matchmaker::negotiationTime( int /* timerID */ )
 
 	SetupMatchSecurity(submitterAds);
 
-	// ----- Slot bundles are negotiated first, ahead of every real submitter.
-	//
-	// A slot bundle only becomes useful once it holds all N of its slots, and it
-	// holds each one idle until then, so it must not have to wait behind a floor
-	// round, an accounting group, or another submitter's fair share -- any of
-	// which could leave it permanently short while its claims sit idle.  Pull the
-	// reserved bundle submitters out of the list and negotiate for them in a
-	// round of their own.  Slots matched here are removed from startdAds, so the
-	// rounds below see only what is left.
-	//
-	// Extracting the ads (rather than just sorting them to the front) is what
-	// makes this hold in the cases the sort could not reach: the floor round runs
-	// before the main round, and under HGQ each group is negotiated in turn, with
-	// the bundle submitter landing in whichever group its name maps to.  It also
-	// keeps bundles out of the group tree entirely, which is right -- a bundle
-	// match is never charged to the accountant, so it has no business consuming
-	// any group's quota.
-	//
-	// The schedd only advertises this submitter while a bundle is unsatisfied,
-	// so a pool with no bundles skips the round.
-	std::vector<ClassAd *> bundleSubmitterAds;
-	extractBundleSubmitters(submitterAds, bundleSubmitterAds);
-	if (!bundleSubmitterAds.empty()) {
-		dprintf(D_ALWAYS, "Phase 3.5:  Negotiating slot bundles for %zu submitter(s) ...\n",
-			bundleSubmitterAds.size());
-		negotiation_cycle_stats[0]->bundle_submitters = (int)bundleSubmitterAds.size();
-		time_t start_time_bundles = time(nullptr);
-		negotiateWithGroup(false /*isFloorRound*/, cPoolsize, weightedPoolsize,
-			minSlotWeight, startdAds, claimIds, bundleSubmitterAds);
-		negotiation_cycle_stats[0]->bundle_duration = time(nullptr) - start_time_bundles;
+	NegotiationCycle cycle;
+	cycle.startdAds = &startdAds;
+	cycle.claimIds = &claimIds;
+	cycle.poolSize = cPoolsize;
+	cycle.weightedPoolSize = weightedPoolsize;
+	cycle.minSlotWeight = minSlotWeight;
+	cycle.priorityPoolSize = priorityPoolsize;
+	cycle.priorityWeightedPoolSize = priorityWeightedPoolsize;
+	if (m_priority_slot_constraint) {
+		cycle.priorityUsage = &priorityUsage;
 	}
+
+	negotiateBundleRound(cycle, submitterAds);
+	negotiatePriorityRound(cycle, submitterAds);
 
     if (hgq_groups.size() <= 1) {
         // If there is only one group (the root group) we are in traditional non-HGQ mode.
         // It seems cleanest to take the traditional case separately for maximum backward-compatible behavior.
         // A possible future change would be to unify this into the HGQ code-path, as a "root-group-only" case.
-
-		// If there are any submitters who have a floor defined, and their current usage is below
-		// their floor, negotiator for just those, and only up to their floor.
-		std::vector<ClassAd *> submittersBelowFloor;
-		findBelowFloorSubmitters(submitterAds,submittersBelowFloor);
-		if (submittersBelowFloor.size() > 0) {
-			dprintf(D_FULLDEBUG, "   %zu submitters have a floor defined and are below it, running a floor round for them\n",
-					submittersBelowFloor.size());
-			negotiateWithGroup(true /*isFloorRound*/, cPoolsize, weightedPoolsize, minSlotWeight, startdAds, claimIds, submittersBelowFloor);
-			dprintf(D_FULLDEBUG, "   Floor round finished, commencing with full negotiator round\n");
-		}
-
-        negotiateWithGroup(false /*isFloorRound*/, cPoolsize, weightedPoolsize, minSlotWeight, startdAds, claimIds, submitterAds);
+		negotiateFloor(cycle, submitterAds);
+		negotiateFairShare(cycle, submitterAds);
     } else {
         // Otherwise we are in HGQ mode, so begin HGQ computations
 
@@ -2195,31 +2426,8 @@ Matchmaker::negotiationTime( int /* timerID */ )
 				if (autoregroup && (g == hgq_root_group)) {
 					name = nullptr;
 				}
-
-				std::vector<ClassAd*> submittersBelowFloor;
-				findBelowFloorSubmitters(*(g->submitterAds), submittersBelowFloor);
-				if (submittersBelowFloor.size() > 0) {
-					dprintf(D_FULLDEBUG, "   %zu submitters have a floor defined and are below it, running a floor round for them\n",
-							submittersBelowFloor.size());
-					negotiateWithGroup(true /*isFloorRound*/, cPoolsize, 
-							weightedPoolsize, 
-							minSlotWeight, 
-							startdAds, 
-							claimIds, 
-							submittersBelowFloor,
-							slots,
-							name);
-
-				}
-				dprintf(D_FULLDEBUG, "   Floor round finished, commencing with full negotiator round\n");
-				negotiateWithGroup(false, cPoolsize,
-								weightedPoolsize,
-								minSlotWeight,
-								startdAds,
-								claimIds,
-								*(g->submitterAds),
-								slots,
-								name);
+				negotiateFloor(cycle, *(g->submitterAds), slots, name);
+				negotiateFairShare(cycle, *(g->submitterAds), slots, name);
 		};
 
 		GroupEntry::hgq_negotiate_with_all_groups(
@@ -2547,15 +2755,16 @@ consolidate_globaljobprio_submitter_ads(std::vector<ClassAd *>& submitterAds) co
 }
 
 int Matchmaker::
-negotiateWithGroup ( bool isFloorRound,
-					 int untrimmed_num_startds,
-					 double untrimmedSlotWeightTotal,
-					 double minSlotWeight,
-					 std::vector<ClassAd *>& startdAds,
-					 ClaimIdHash& claimIds,
-					 std::vector<ClassAd *>& submitterAds,
-					 double groupQuota, const char* groupName)
+negotiateWithGroup(const NegotiationCycle &cycle,
+                   const NegotiationRound &round,
+                   std::vector<ClassAd *> &submitterAds)
 {
+	std::vector<ClassAd *> &startdAds = *cycle.startdAds;
+	ClaimIdHash &claimIds = *cycle.claimIds;
+	const double minSlotWeight = cycle.minSlotWeight;
+	const char *groupName = round.groupName;
+	const double groupQuota = round.quota;
+
 	std::string    submitterName;
 	std::string    scheddName;
 	std::string    scheddAddr;
@@ -2596,7 +2805,8 @@ negotiateWithGroup ( bool isFloorRound,
         // submitterLimit w/ respect to jobs which are strictly preferred by resource
         // offers (via startd rank).  However, if preemption is not being considered,
         // we respect submitter limits on all iterations.
-        const bool ignore_submitter_limit = ((spin_pie == 1) && ConsiderPreemption);
+        // A round that may not preempt (the priority round) never does this.
+        const bool ignore_submitter_limit = ((spin_pie == 1) && ConsiderPreemption && round.mayPreempt());
 
         double groupusage = (NULL != groupName) ? accountant.GetWeightedResourcesUsed(groupName) : 0.0;
         if (!ignore_submitter_limit && (NULL != groupName) && (groupusage >= groupQuota)) {
@@ -2617,19 +2827,18 @@ negotiateWithGroup ( bool isFloorRound,
 
 		calculateNormalizationFactor( submitterAds, maxPrioValue, normalFactor,
 									  maxAbsPrioValue, normalAbsFactor);
-		numStartdAds = untrimmed_num_startds;
+		numStartdAds = cycle.poolSize;
 			// If operating on a group with a quota, consider the size of
 			// the "pie" to be limited to the groupQuota, so each user in
 			// the group gets a reasonable sized slice.
-		slotWeightTotal = untrimmedSlotWeightTotal;
+		slotWeightTotal = cycle.weightedPoolSize;
 		if ( slotWeightTotal > groupQuota ) {
 			slotWeightTotal = groupQuota;
 		}
 
 		calculatePieLeft(
 			submitterAds,
-			groupName,
-			groupQuota,
+			round,
 			groupusage,
 			maxPrioValue,
 			maxAbsPrioValue,
@@ -2639,9 +2848,10 @@ negotiateWithGroup ( bool isFloorRound,
 				/* result parameters: */
 			pieLeft);
 
-		if (!ConsiderPreemption && (pieLeft <= 0)) {
+		if ((!ConsiderPreemption || !round.mayPreempt()) && (pieLeft <= 0)) {
 			dprintf(D_ALWAYS,
-				"Halting negotiation: no slots available to match (preemption disabled,%zu trimmed slots,pieLeft=%.3f)\n",
+				"Halting negotiation: no slots available to match (%s,%zu trimmed slots,pieLeft=%.3f)\n",
+				round.isPriority() ? "priority round" : "preemption disabled",
 				startdAds.size(),pieLeft);
 			break;
 		}
@@ -2658,7 +2868,11 @@ negotiateWithGroup ( bool isFloorRound,
 			double start_usage_phase3 = get_rusage_utime();
             dprintf(D_ALWAYS, "Phase 3:  Sorting submitter ads by priority ...\n");
 
-			std::sort(submitterAds.begin(), submitterAds.end(), submitterLessThan(this));
+			if (round.isBundle()) {
+				std::sort(submitterAds.begin(), submitterAds.end(), bundleSubmitterLessThan());
+			} else {
+				std::sort(submitterAds.begin(), submitterAds.end(), submitterLessThan(this));
+			}
 
 			// Now that the submitter ad list (submitterAds) is sorted, we can
 			// scan through it looking for globaljobprio submitter ads, consolidating
@@ -2741,15 +2955,13 @@ negotiateWithGroup ( bool isFloorRound,
 
 			calculateSubmitterLimit(
 				submitterName,
-				groupName,
-				groupQuota,
+				round,
 				groupusage,
 				maxPrioValue,
 				maxAbsPrioValue,
 				normalFactor,
 				normalAbsFactor,
 				slotWeightTotal,
-				isFloorRound,
 					/* result parameters: */
 				submitterLimit,
                 submitterLimitUnclaimed,
@@ -2759,7 +2971,10 @@ negotiateWithGroup ( bool isFloorRound,
 				submitterPrio,
 				submitterPrioFactor);
 
-				if (spin_pie == 1) {
+				// The priority round's shares are over just the favored
+				// submitters and the round's slots, not the whole pool, so
+				// leave them out of the accounting ad.
+				if (spin_pie == 1 && ! round.isPriority()) {
 					// Save away the submitter share on the first pie spin to put in
 					// the accounting ad to publish to the AccountingAd.
 					ClassAd *accountingAd = accountant.GetClassAd(AccountantTable::Customer, submitterName);
@@ -2798,10 +3013,9 @@ negotiateWithGroup ( bool isFloorRound,
 			// Slot bundle requests are matched off-the-books at best priority:
 			// give the reserved bundle submitter the full remaining pie and no
 			// ceiling, so it can grab its N slots ahead of fair share.  The
-			// accountant is not charged for these matches (see AddMatch below).
-			bool is_bundle_submitter = false;
-			submitter_ad->LookupBool(ATTR_IS_BUNDLE_SUBMITTER, is_bundle_submitter);
-			if (is_bundle_submitter) {
+			// accountant is not charged for these matches (see AddMatch in
+			// matchmakingProtocol).
+			if (round.isBundle()) {
 				submitterLimit = pieLeft;
 				submitterLimitUnclaimed = pieLeft;
 				submitterCeiling = INT_MAX;
@@ -2902,7 +3116,19 @@ negotiateWithGroup ( bool isFloorRound,
                 }
 				negotiation_cycle_stats[0]->active_submitters.insert(submitterName);
 				negotiation_cycle_stats[0]->active_schedds.insert(scheddAddr.c_str());
-				result=negotiate(groupName, submitterName.c_str(), submitter_ad, submitterPrio,
+				// The priority round has no group of its own; label its
+				// requests with each submitter's group, as that group's own
+				// round would, rather than as root-group surplus.
+				const char *negotiatingGroup = groupName;
+				std::string assignedGroup;
+				if (round.isPriority() && (hgq_groups.size() > 1)) {
+					GroupEntry *group = GroupEntry::GetAssignedGroup(hgq_root_group, submitterName);
+					if (group && (group != hgq_root_group || !autoregroup)) {
+						assignedGroup = group->name;
+						negotiatingGroup = assignedGroup.c_str();
+					}
+				}
+				result=negotiate(negotiatingGroup, round, submitterName.c_str(), submitter_ad, submitterPrio,
                               submitterLimit, submitterLimitUnclaimed, submitterCeiling,
 							  startdAds, claimIds,
 							  ignore_submitter_limit,
@@ -2958,7 +3184,7 @@ negotiateWithGroup ( bool isFloorRound,
 	} while ( ( pieLeft < pieLeftOrig || submitterAds.size() < submitterAdsCountOrig )
 			  && (submitterAds.size() > 0)
 			  && (startdAds.size() > 0)
-		   	  && !isFloorRound);
+			  && !round.isFloor());
 
 	dprintf( D_ALWAYS, " negotiateWithGroup resources used submitterAds length %zu \n", submitterAds.size());
 
@@ -2987,7 +3213,7 @@ trimStartdAds(std::vector<ClassAd *> &startdAds)
 
 	removed += trimStartdAds_PreemptionLogic(startdAds);
 	removed += trimStartdAds_ShutdownLogic(startdAds);
-	removed += trimStartdAds_ClaimedPslotLogic(startdAds);
+	removed += trimStartdAds_UnmatchableClaimedLogic(startdAds);
 
 	return removed;
 }
@@ -3110,25 +3336,6 @@ trimStartdAds_PreemptionLogic(std::vector<ClassAd *> &startdAds) const
 		return removed;
 	}
 
-	const std::string claimed_state_str = state_to_string(claimed_state);
-	const std::string preempting_state_str = state_to_string(preempting_state);
-
-	auto isClaimedOrPreempting = [&claimed_state_str,&preempting_state_str](ClassAd *ad) {
-		std::string curState;
-		bool is_pslot = false;
-		if (ad->LookupString(ATTR_STATE, curState)) {
-			if ((curState == claimed_state_str) || (curState == preempting_state_str)) {
-				// Ignore Claimed pslots, they aren't eligible for preemption
-				ad->LookupBool(ATTR_SLOT_PARTITIONABLE, is_pslot);
-				if (is_pslot) {
-					return false;
-				}
-				return true;
-			}
-		}
-		return false;
-	};
-
 	auto lastGood = std::remove_if(startdAds.begin(), startdAds.end(), isClaimedOrPreempting);
 	removed = std::distance(lastGood, startdAds.end());
 	startdAds.erase(lastGood, startdAds.end());
@@ -3141,45 +3348,46 @@ trimStartdAds_PreemptionLogic(std::vector<ClassAd *> &startdAds) const
 
 
 int Matchmaker::
-trimStartdAds_ClaimedPslotLogic(std::vector<ClassAd *> &startdAds)
+trimStartdAds_UnmatchableClaimedLogic(std::vector<ClassAd *> &startdAds)
 {
 	size_t removed = 0;
 	std::string cur_state;
 	const char* claimed_state_str = state_to_string(claimed_state);
 
 	/*
-	 * Trim out claimed partitionable slots when any of the following
-	 * is true:
-	 * 1) WantMatching is false in the ad
-	 * 2) WorkingCM is set in the ad and MatchWorkingCmSlots is false
+	 * Trim out claimed slots that don't want to be matched by us:
+	 * 1) WantMatching is false in the ad (any claimed slot; e.g. a slot
+	 *    holding an OCU claim, which only its holding schedd may use)
+	 * 2) a claimed partitionable slot with WorkingCM set in the ad,
+	 *    and MatchWorkingCmSlots is false
 	*/
 
-	auto isClaimedPslot = [&](ClassAd *ad) {
+	auto isUnmatchableClaimedSlot = [&](ClassAd *ad) {
+		ad->LookupString(ATTR_STATE, cur_state);
+		if (strcmp(cur_state.c_str(), claimed_state_str) != 0) {
+			return false;
+		}
+		bool want_matching = true;
+		ad->LookupBool(ATTR_WANT_MATCHING, want_matching);
+		if ( ! want_matching) {
+			return true;
+		}
 		bool is_pslot = false;
 		ad->LookupBool(ATTR_SLOT_PARTITIONABLE, is_pslot);
-		if (is_pslot) {
-			ad->LookupString(ATTR_STATE, cur_state);
-			if (strcmp(cur_state.c_str(), claimed_state_str) != 0) {
-				return false;;
-			}
+		if (is_pslot && ! MatchWorkingCmSlots) {
 			std::string working_cm;
-			bool want_matching = true;
 			ad->LookupString("WorkingCM", working_cm);
-			ad->LookupBool(ATTR_WANT_MATCHING, want_matching);
-			if (want_matching && (MatchWorkingCmSlots || working_cm.empty())) {
-				return false;;
-			}
-			return true;
+			return ! working_cm.empty();
 		}
 		return false;
 	};
-	
-	auto lastGood = std::remove_if(startdAds.begin(), startdAds.end(), isClaimedPslot);
+
+	auto lastGood = std::remove_if(startdAds.begin(), startdAds.end(), isUnmatchableClaimedSlot);
 	removed = std::distance(lastGood, startdAds.end());
 	startdAds.erase(lastGood, startdAds.end());
 
 	dprintf(D_FULLDEBUG,
-	        "Trimmed out %zu startd ads that are claimed pslots that don't want to be matched by us\n",
+	        "Trimmed out %zu startd ads that are claimed slots that don't want to be matched by us\n",
 	        removed);
 
 	return removed;
@@ -4252,7 +4460,8 @@ Matchmaker::startNegotiateProtocol(const std::string &submitter, const ClassAd &
 }
 
 int Matchmaker::
-negotiate(char const* groupName, char const *submitterName, const ClassAd *submitterAd, double priority,
+negotiate(char const* groupName, const NegotiationRound &round,
+		   char const *submitterName, const ClassAd *submitterAd, double priority,
 		   double submitterLimit, double submitterLimitUnclaimed, int submitterCeiling,
 		   std::vector<ClassAd *> &startdAds, ClaimIdHash &claimIds,
 		   bool ignore_schedd_limit, time_t deadline,
@@ -4427,7 +4636,7 @@ negotiate(char const* groupName, char const *submitterName, const ClassAd *submi
 		{
             remoteUser = "";
 			// 2e(i).  find a compatible offer
-			offer=matchmakingAlgorithm(submitterName, scheddAddr.c_str(), scheddName.c_str(), request,
+			offer=matchmakingAlgorithm(round, submitterName, scheddAddr.c_str(), scheddName.c_str(), request,
                                              startdAds, priority,
                                              limitUsed, limitUsedUnclaimed,
                                              submitterLimit, submitterLimitUnclaimed,
@@ -4824,7 +5033,8 @@ schedd, thanks to CCB.  It _is_ suitable for use as a unique identifier, for
 display to the user, or for calls to sockCache->invalidateSock.
 */
 ClassAd *Matchmaker::
-matchmakingAlgorithm(const char *submitterName, const char *scheddAddr, const char* scheddName, ClassAd &request,
+matchmakingAlgorithm(const NegotiationRound &round,
+					 const char *submitterName, const char *scheddAddr, const char* scheddName, ClassAd &request,
 					 std::vector<ClassAd *> &startdAds,
 					 double preemptPrio,
 					 double limitUsed, double limitUsedUnclaimed,
@@ -4969,7 +5179,9 @@ matchmakingAlgorithm(const char *submitterName, const char *scheddAddr, const ch
 	rejPreemptForRank = 0;
 	rejForSubmitterLimit = 0;
 
-	bool allow_pslot_preemption = param_boolean("ALLOW_PSLOT_PREEMPTION", false);
+	// Preempting dynamic slots to make room in their partitionable slot is
+	// still preemption, so a round that may not preempt does not do it.
+	bool allow_pslot_preemption = round.mayPreempt() && param_boolean("ALLOW_PSLOT_PREEMPTION", false);
 	double allocatedWeight = 0.0;
 		// Set up for parallel matchmaking, if enabled
 	std::vector<ClassAd *> par_candidates;
@@ -5667,15 +5879,13 @@ matchmakingProtocol (ClassAd &request, ClassAd *offer,
 void
 Matchmaker::calculateSubmitterLimit(
 	const std::string &submitterName,
-	char const *groupAccountingName,
-	float groupQuota,
+	const NegotiationRound &round,
 	float groupusage,
 	double maxPrioValue,
 	double maxAbsPrioValue,
 	double normalFactor,
 	double normalAbsFactor,
 	double slotWeightTotal,
-	bool isFloorRound,
 		/* result parameters: */
 	double &submitterLimit,
     double& submitterLimitUnclaimed,
@@ -5688,6 +5898,13 @@ Matchmaker::calculateSubmitterLimit(
 		// calculate the percentage of machines that this schedd can use
 	submitterPrio = accountant.GetPriority ( submitterName );
 	submitterUsage = accountant.GetWeightedResourcesUsed( submitterName );
+	if (round.usageOffset) {
+		// The priority round counts only what the submitter holds on its slots.
+		auto it = round.usageOffset->find(submitterName);
+		if (it != round.usageOffset->end()) {
+			submitterUsage = std::max(0.0, submitterUsage + it->second);
+		}
+	}
 	submitterShare = maxPrioValue/(submitterPrio*normalFactor);
 
 	if ( param_boolean("NEGOTIATOR_IGNORE_USER_PRIORITIES",false) ) {
@@ -5700,7 +5917,8 @@ Matchmaker::calculateSubmitterLimit(
 	}
 
     submitterLimitUnclaimed = submitterLimit;
-	if (groupAccountingName) {
+	if (round.groupName) {
+		const float groupQuota = static_cast<float>(round.quota);
 		float maxAllowed = groupQuota - groupusage;
 		dprintf(D_FULLDEBUG, "   maxAllowed= %g   groupQuota= %g   groupusage=  %g\n", maxAllowed, groupQuota, groupusage);
 		if (maxAllowed < 0) maxAllowed = 0.0;
@@ -5713,15 +5931,15 @@ Matchmaker::calculateSubmitterLimit(
 		// calculate this schedd's absolute fair-share for allocating
 		// resources other than CPUs (like network capacity and licenses)
 	submitterPrioFactor = accountant.GetPriorityFactor ( submitterName );
-	submitterAbsShare =
-		maxAbsPrioValue/(submitterPrioFactor*normalAbsFactor);
+	double abs_share_denom = submitterPrioFactor * normalAbsFactor;
+	submitterAbsShare = (abs_share_denom > 0.0) ? maxAbsPrioValue / abs_share_denom : 0.0;
 
 		// if we are in the "floor round", only give up to
 		// the floor number of resources configured for this
 		// submitter.  Might get more in subseqent rounds
 		// but the floor round is to try to get everyone up
 		// to their floor.
-	if (isFloorRound) {
+	if (round.isFloor()) {
 		double floor = accountant.GetFloor(submitterName);
 		submitterLimit = std::min(floor, submitterLimit);
 		dprintf(D_FULLDEBUG, "   Floor Round: %g\n", floor);
@@ -5731,8 +5949,7 @@ Matchmaker::calculateSubmitterLimit(
 void
 Matchmaker::calculatePieLeft(
 	std::vector<ClassAd *> &submitterAds,
-	char const *groupAccountingName,
-	float groupQuota,
+	const NegotiationRound &round,
 	float groupusage,
 	double maxPrioValue,
 	double maxAbsPrioValue,
@@ -5743,7 +5960,9 @@ Matchmaker::calculatePieLeft(
 	double &pieLeft)
 {
 
-		// Calculate sum of submitterLimits in this spin of the pie.
+		// Calculate sum of submitterLimits in this spin of the pie.  The
+		// limits are the round's own, so in a floor round the pie is the sum
+		// of the floor-capped limits negotiateWithGroup() will hand out.
 	pieLeft = 0;
 
 	for (ClassAd *submitter: submitterAds) {
@@ -5760,15 +5979,13 @@ Matchmaker::calculatePieLeft(
 
 		calculateSubmitterLimit(
 			submitterName,
-			groupAccountingName,
-			groupQuota,
+			round,
 			groupusage,
 			maxPrioValue,
 			maxAbsPrioValue,
 			normalFactor,
 			normalAbsFactor,
 			slotWeightTotal,
-			false, /* is floor round */
 				/* result parameters: */
 			submitterLimit,
             submitterLimitUnclaimed,
@@ -6824,7 +7041,9 @@ Matchmaker::publishNegotiationCycleStats( ClassAd *ad )
         ATTR_LAST_NEGOTIATION_CYCLE_BUNDLE_SUBMITTERS,
         ATTR_LAST_NEGOTIATION_CYCLE_BUNDLE_SLOTS_WANTED,
         ATTR_LAST_NEGOTIATION_CYCLE_BUNDLE_MATCHES,
-        ATTR_LAST_NEGOTIATION_CYCLE_BUNDLE_DURATION
+        ATTR_LAST_NEGOTIATION_CYCLE_BUNDLE_DURATION,
+        ATTR_LAST_NEGOTIATION_CYCLE_PRIORITY_SUBMITTERS,
+        ATTR_LAST_NEGOTIATION_CYCLE_PRIORITY_DURATION
     };
     const int nattrs = sizeof(attrs)/sizeof(*attrs);
 
@@ -6868,6 +7087,8 @@ Matchmaker::publishNegotiationCycleStats( ClassAd *ad )
 		SetAttrN( ad, ATTR_LAST_NEGOTIATION_CYCLE_BUNDLE_SLOTS_WANTED, i, s->bundle_slots_wanted );
 		SetAttrN( ad, ATTR_LAST_NEGOTIATION_CYCLE_BUNDLE_MATCHES, i, s->bundle_matches );
 		SetAttrN( ad, ATTR_LAST_NEGOTIATION_CYCLE_BUNDLE_DURATION, i, s->bundle_duration );
+		SetAttrN( ad, ATTR_LAST_NEGOTIATION_CYCLE_PRIORITY_SUBMITTERS, i, s->priority_submitters );
+		SetAttrN( ad, ATTR_LAST_NEGOTIATION_CYCLE_PRIORITY_DURATION, i, s->priority_duration );
 		SetAttrN( ad, ATTR_LAST_NEGOTIATION_CYCLE_PIES, i, s->pies );
 		SetAttrN( ad, ATTR_LAST_NEGOTIATION_CYCLE_PIE_SPINS, i, s->pie_spins );
 		SetAttrN( ad, ATTR_LAST_NEGOTIATION_CYCLE_PREFETCH_DURATION, i, s->prefetch_duration );
@@ -6952,6 +7173,19 @@ Matchmaker::pslotMultiMatch(ClassAd *job, ClassAd *machine, const char *submitte
 		}
 		if ( child_claims[i] == "" ) {
 			continue;
+		}
+			// Skip dslots whose own ad says not to match them (e.g. one
+			// holding an OCU claim).  trimStartdAds() dropped those ads from
+			// the match list, but we reach the dslot here via its pslot.
+		std::string dslot_name;
+		if ( dslotLookupString( machine, ATTR_NAME, i, dslot_name ) ) {
+			auto it = m_slotNameToAdMap.find(dslot_name);
+			bool want_matching = true;
+			if ( it != m_slotNameToAdMap.end() &&
+				 it->second->LookupBool(ATTR_WANT_MATCHING, want_matching) &&
+				 ! want_matching ) {
+				continue;
+			}
 		}
 		ranks.emplace_back(i, currentRank );
 	}

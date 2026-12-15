@@ -887,7 +887,7 @@ int VanillaProc::pidNameSpaceReaper( int status ) {
 	}
 
 	TemporaryPrivSentry sentry(PRIV_ROOT);
-	FILE *f = safe_fopen_wrapper_follow(m_pid_ns_status_filename.c_str(), "r");
+	FILE *f = safe_fopen_wrapper(m_pid_ns_status_filename.c_str(), "r");
 	if (f == NULL) {
 		// Probably couldn't exec the wrapper.  Badness
 		dprintf(D_ALWAYS, "JobReaper: condor_pid_ns_init didn't drop filename %s (%d)\n", m_pid_ns_status_filename.c_str(), errno);
@@ -1200,6 +1200,13 @@ VanillaProc::JobReaper(int pid, int status)
 	ReapResult result = OsProc::JobReaper( pid, status );
 	if( pid != JobPid ) { return result; }
 
+	// Check to see if the Job classad indicates a task sequence.
+	if (result == ReapResult::JobNext) {
+		if ( ! starter->PrepareNextTask(pid, status, shouldSkipFutureTasks())) {
+			result = ReapResult::JobDone;
+		}
+	}
+
 	//
 	// We have three cases to consider:
 	//   * if we're checkpointing; or
@@ -1510,7 +1517,10 @@ int VanillaProc::outputOpenFlags() {
 	if( wantCheckpoint || wantsFileTransferOnCheckpointExit || (!dontAppend) ) {
 		return O_WRONLY | O_CREAT | O_APPEND | O_LARGEFILE;
 	} else {
-		return this->OsProc::outputOpenFlags();
+		int flags = this->OsProc::outputOpenFlags();
+		if (taskid > 0) { flags &= ~O_TRUNC; } // only the first task should truncate
+		dprintf(D_ZKM, "outputOpenFlags() 0x%x for taskid=%d\n", flags, taskid);
+		return flags;
 	}
 }
 
@@ -1524,6 +1534,9 @@ int VanillaProc::streamingOpenFlags( bool isOutput ) {
 	if( wantCheckpoint || wantsFileTransferOnCheckpointExit || (!dontAppend) ) {
 		return isOutput ? O_CREAT | O_APPEND | O_WRONLY : O_RDONLY;
 	} else {
-		return this->OsProc::streamingOpenFlags( isOutput );
+		int flags = this->OsProc::streamingOpenFlags( isOutput );
+		if (taskid > 0) { flags &= ~O_TRUNC; } // only the first task should truncate
+		dprintf(D_ZKM, "streamingOpenFlags() 0x%x for taskid=%d\n", flags, taskid);
+		return flags;
 	}
 }

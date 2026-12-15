@@ -111,6 +111,8 @@ std::vector<std::pair<const char*, const char*>> TEST_FILES = {
 		"NODE_STATUS_FILE bar 60 JSON COMPACT\n"
 		"NODE_STATUS_FILE baz 30 CLASSAD COMPACT ALWAYS-UPDATE\n"
 		"NODE_STATUS_FILE qux 45 JSON\n"
+		"NODE_STATUS_FILE quux 15 GROUP-BY CATEGORY JSON\n"
+		"NODE_STATUS_FILE corge group_by category\n"
 		"ENV GET   foo bar baz \n"
 		"ENV SET  foo=bar;baz=10;      \n"
 		"CONNECT S1 S2\n"
@@ -248,6 +250,8 @@ std::vector<std::pair<const char*, const char*>> TEST_FILES = {
 		"TOLERANCE A 5 WAIT garbage\n"
 		"TOLERANCE A -1\n"
 		"TOLERANCE A 5 % garbage\n"
+		"NODE_STATUS_FILE file GROUP-BY\n"
+		"NODE_STATUS_FILE file GROUP-BY garbage\n"
 	},
 	{
 		// DAG with missing final newline
@@ -337,10 +341,12 @@ std::vector<std::vector<std::string>> TEST_EXPECTED_RESULTS = {
 		"DOT > visual.dot  F F",
 		"DOT > visual-2.dot  T T",
 		"DOT > visual-3.dot ../path/to/header.dot F F",
-		"NODE_STATUS_FILE > foo 1000 T CLASSAD F",
-		"NODE_STATUS_FILE > bar 60 F JSON T",
-		"NODE_STATUS_FILE > baz 30 T CLASSAD T",
-		"NODE_STATUS_FILE > qux 45 F JSON F",
+		"NODE_STATUS_FILE > foo 1000 T CLASSAD F F",
+		"NODE_STATUS_FILE > bar 60 F JSON T F",
+		"NODE_STATUS_FILE > baz 30 T CLASSAD T F",
+		"NODE_STATUS_FILE > qux 45 F JSON F F",
+		"NODE_STATUS_FILE > quux 15 F JSON F T",
+		"NODE_STATUS_FILE > corge 60 F CLASSAD F T",
 		"ENV > GET foo,bar,baz",
 		"ENV > SET foo=bar;baz=10;",
 		"CONNECT > [S1]--[S2]",
@@ -474,6 +480,8 @@ std::vector<std::vector<std::string>> TEST_EXPECTED_RESULTS = {
 		FAILURE_DAG + ":113 Failed to parse TOLERANCE command: Unexpected token 'garbage'",
 		FAILURE_DAG + ":114 Failed to parse TOLERANCE command: Invalid tolerance value '-1'",
 		FAILURE_DAG + ":115 Failed to parse TOLERANCE command: Unexpected token 'garbage'",
+		FAILURE_DAG + ":116 Failed to parse NODE_STATUS_FILE command: Missing GROUP-BY criteria",
+		FAILURE_DAG + ":117 Failed to parse NODE_STATUS_FILE command: Unexpected GROUP-BY criteria 'garbage'",
 	},
 };
 

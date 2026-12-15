@@ -48,6 +48,8 @@
 #include "condor_crypt_aesgcm.h"
 #include "condor_md.h"                // Message authentication stuff
 
+#include <tuple>
+
 #if !defined(WIN32)
 #define closesocket close
 #endif
@@ -705,7 +707,10 @@ int Sock::assignSocket( condor_protocol proto, SOCKET sockd ) {
 #	error "Unable to determine correct level to pass to setsockopt for IPv6 control"
 #endif
 		int value = 1;
-		setsockopt(level, IPV6_V6ONLY, (char*)&value, sizeof(value));
+		if (!setsockopt(level, IPV6_V6ONLY, (char*)&value, sizeof(value))) {
+			dprintf(D_FULLDEBUG, "Sock::assignSocket - failed to set IPV6_V6ONLY (errno=%d, %s)\n",
+			        errno, strerror(errno));
+		}
 	}
 
     addr_changed();
@@ -825,7 +830,7 @@ int Sock::bind(condor_protocol proto, bool outbound, int port, bool loopback, co
 	static bool reuse = param_boolean("ALWAYS_REUSEADDR", true);
 	if (reuse) {	
 		int one = 1;
-    	this->setsockopt(SOL_SOCKET, SO_REUSEADDR, (char *)&one, sizeof(one));
+    	std::ignore = this->setsockopt(SOL_SOCKET, SO_REUSEADDR, (char *)&one, sizeof(one));
 	}
 
 	// If 'port' equals 0 and if we have 'LOWPORT' and 'HIGHPORT' defined
@@ -929,7 +934,7 @@ int Sock::bind(condor_protocol proto, bool outbound, int port, bool loopback, co
 	// Also set KEEPALIVE so we know if the socket disappears.
 	if ( type() == Stream::reli_sock ) {
 		struct linger linger = {0,0};
-		setsockopt(SOL_SOCKET, SO_LINGER, (char*)&linger, sizeof(linger));
+		std::ignore = setsockopt(SOL_SOCKET, SO_LINGER, (char*)&linger, sizeof(linger));
 
 		// Note: Setting TCP keepalive values on a listen socket seems
 		// pointless, but it's not harmless. On Mac OS X, once the
@@ -946,7 +951,7 @@ int Sock::bind(condor_protocol proto, bool outbound, int port, bool loopback, co
 			      various chatty protocols. -Todd T, 9/05
 			   */
 		int on = 1;
-		setsockopt(IPPROTO_TCP, TCP_NODELAY, (char*)&on, sizeof(on));
+		std::ignore = setsockopt(IPPROTO_TCP, TCP_NODELAY, (char*)&on, sizeof(on));
 	}
 
 	return TRUE;
@@ -972,9 +977,9 @@ bool Sock::set_keepalive()
 
 	// Set KEEPALIVE on socket using system defaults (likely 2hrs)
 	int on = 1;
-	if (setsockopt(SOL_SOCKET, SO_KEEPALIVE, static_cast<void*>(&on), sizeof(on)) < 0) {
+	if (!setsockopt(SOL_SOCKET, SO_KEEPALIVE, static_cast<void*>(&on), sizeof(on))) {
 		dprintf(D_FULLDEBUG,
-			"ReliSock::accept - Failed to enable TCP keepalive (errno=%d, %s)",
+			"ReliSock::accept - Failed to enable TCP keepalive (errno=%d, %s)\n",
 			errno, strerror(errno));
 		result = false;
 	}
@@ -994,13 +999,13 @@ bool Sock::set_keepalive()
 	// Set keepalive idle time as specificed in config (defaults to 6 minutes).
 	// Note Mac OS X calls it TCP_KEEPALIVE; Unix/Linux calls it TCP_KEEPIDLE.
 #if defined(HAVE_TCP_KEEPALIVE)
-	if (setsockopt(IPPROTO_TCP, TCP_KEEPALIVE, static_cast<void*>(&val), sizeof(val)) < 0)
+	if (!setsockopt(IPPROTO_TCP, TCP_KEEPALIVE, static_cast<void*>(&val), sizeof(val)))
 #else
-	if (setsockopt(IPPROTO_TCP, TCP_KEEPIDLE, static_cast<void*>(&val), sizeof(val)) < 0)
+	if (!setsockopt(IPPROTO_TCP, TCP_KEEPIDLE, static_cast<void*>(&val), sizeof(val)))
 #endif
 	{
 		dprintf(D_FULLDEBUG,
-			"Failed to set TCP keepalive idle time to %d minutes (errno=%d, %s)",
+			"Failed to set TCP keepalive idle time to %d minutes (errno=%d, %s)\n",
 			val / 60, errno, strerror(errno));
 		result = false;
 	}
@@ -1011,11 +1016,11 @@ bool Sock::set_keepalive()
 	// Note it is in ms, not seconds
 #if defined(HAVE_TCP_USER_TIMEOUT)
 	int user_timeout = (val + (5 * 5)) * 1000; // idle_secs + (interval * count) * 1000
-	if (setsockopt(IPPROTO_TCP, TCP_USER_TIMEOUT, static_cast<void*>(&user_timeout),
-				sizeof(user_timeout)) < 0)
+	if (!setsockopt(IPPROTO_TCP, TCP_USER_TIMEOUT, static_cast<void*>(&user_timeout),
+				sizeof(user_timeout)))
 	{
 		dprintf(D_FULLDEBUG,
-			"Failed to set TCP user timeout to %d seconds (errno=%d, %s)",
+			"Failed to set TCP user timeout to %d seconds (errno=%d, %s)\n",
 			user_timeout / 1000, errno, strerror(errno));
 		result = false;
 	}
@@ -1024,9 +1029,9 @@ bool Sock::set_keepalive()
 	// Set keepalive probe count to 5.
 	val = 5;
 #if defined(HAVE_TCP_KEEPCNT)
-	if (setsockopt(IPPROTO_TCP, TCP_KEEPCNT, static_cast<void*>(&val), sizeof(val)) < 0) {
+	if (!setsockopt(IPPROTO_TCP, TCP_KEEPCNT, static_cast<void*>(&val), sizeof(val))) {
 		dprintf(D_FULLDEBUG,
-			"Failed to set TCP keepalive probe count to 5 (errno=%d, %s)",
+			"Failed to set TCP keepalive probe count to 5 (errno=%d, %s)\n",
 			errno, strerror(errno));
 		result = false;
 	}
@@ -1034,9 +1039,9 @@ bool Sock::set_keepalive()
 
 	// Set keepalive interval to 5 seconds.
 #if defined(HAVE_TCP_KEEPINTVL)
-	if (setsockopt(IPPROTO_TCP, TCP_KEEPINTVL, static_cast<void*>(&val), sizeof(val)) < 0) {
+	if (!setsockopt(IPPROTO_TCP, TCP_KEEPINTVL, static_cast<void*>(&val), sizeof(val))) {
 		dprintf(D_FULLDEBUG,
-			"Failed to set TCP keepalive interval to 5 seconds (errno=%d, %s)",
+			"Failed to set TCP keepalive interval to 5 seconds (errno=%d, %s)\n",
 			errno, strerror(errno));
 		result = false;
 	}
@@ -1129,8 +1134,8 @@ int Sock::set_os_buffers(int desired_size, bool set_write_buf)
 		if ( attempt_size > desired_size ) {
 			attempt_size = desired_size;
 		}
-		(void) setsockopt( SOL_SOCKET, command,
-						   (char*)&attempt_size, sizeof(int) );
+		std::ignore = setsockopt( SOL_SOCKET, command,
+								  (char*)&attempt_size, sizeof(int) );
 
 		previous_size = current_size;
 		temp = sizeof(int);

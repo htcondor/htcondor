@@ -63,6 +63,9 @@
 
 #include <optional>
 #include "guidance.h"
+#ifdef WIN32
+#include <codecvt> // for utf8 to wchar
+#endif
 
 
 extern void main_shutdown_fast();
@@ -1071,7 +1074,7 @@ Starter::peek(int /*cmd*/, Stream *sock)
 		bool found = false;
 		if (jobad->EvaluateAttrString(ATTR_TRANSFER_OUTPUT_FILES, job_transfer_list))
 		{
-			for (const auto& job_iter: StringTokenIterator(job_transfer_list))
+			for (const auto& job_iter: StringTokenIterator(job_transfer_list, ","))
 			{
 				if (strcmp(iter->c_str(), job_iter.c_str()) == 0)
 				{
@@ -2022,56 +2025,18 @@ Starter::createTempExecuteDir( void )
 			jic->jobClassAd()->LookupBool(ATTR_ENCRYPT_EXECUTE_DIRECTORY,encrypt_execdir);
 		}
 		if (encrypt_execdir) {
-		
-			// dynamically load our encryption functions to preserve 
-			// compatability with NT4 :(
-			
-			typedef BOOL (WINAPI *FPEncryptionDisable)(LPCWSTR,BOOL);
-			typedef BOOL (WINAPI *FPEncryptFileA)(LPCSTR);
-			bool efs_support = true;
-			
-			HINSTANCE advapi = LoadLibrary("ADVAPI32.dll");
-			if ( !advapi ) {
-				dprintf(D_FULLDEBUG, "Can't load advapi32.dll\n");
-				efs_support = false;
-			} else {
-				FPEncryptionDisable EncryptionDisable = (FPEncryptionDisable) 
-					GetProcAddress(advapi,"EncryptionDisable");
-				if ( !EncryptionDisable ) {
-					dprintf(D_FULLDEBUG, "cannot get address for EncryptionDisable()\n");
-					efs_support = false;
-				}
-				FPEncryptFileA EncryptFile = (FPEncryptFileA) 
-					GetProcAddress(advapi,"EncryptFileA");
-				if ( !EncryptFile ) {
-					dprintf(D_FULLDEBUG, "cannot get address for EncryptFile()\n");
-					efs_support = false;
-				}
-			}
+			std::wstring_convert<std::codecvt_utf8_utf16<wchar_t>> utf8_converter;
+			std::wstring WorkingDir_w = utf8_converter.from_bytes(WorkingDir);
 
-			if ( efs_support ) {
-				size_t cch = WorkingDir.length()+1;
-				wchar_t *WorkingDir_w = new wchar_t[cch];
-				swprintf_s(WorkingDir_w, cch, L"%S", WorkingDir.c_str());
-
-				EncryptionDisable(WorkingDir_w, FALSE);
+			EncryptionDisable(WorkingDir_w.c_str(), FALSE);
 				
-				if ( EncryptFile(WorkingDir.c_str()) == 0 ) {
-					dprintf(D_ALWAYS, "Could not encrypt execute directory (err=%li)\n", GetLastError());
-				} else {
-					has_encrypted_working_dir = true;
-					dprintf(D_ALWAYS, "Encrypting execute directory \"%s\" to user %s\n", WorkingDir.c_str(), nobody_login);
-				}
-
-				delete[] WorkingDir_w;
-				FreeLibrary(advapi); // don't leak the dll library handle
-
+			if ( EncryptFile(WorkingDir.c_str()) == 0 ) {
+				dprintf(D_ALWAYS, "Could not encrypt execute directory (err=%li)\n", GetLastError());
 			} else {
-				// tell the user it didn't work out
-				dprintf(D_ALWAYS, "ENCRYPT_EXECUTE_DIRECTORY set to True, but the Encryption functions are unavailable!");
+				has_encrypted_working_dir = true;
+				dprintf(D_ALWAYS, "Encrypting execute directory \"%s\" to user %s\n", WorkingDir.c_str(), nobody_login);
 			}
-
-		} // ENCRYPT_EXECUTE_DIRECTORY is True
+		}
 	}
 
 	// We might need to load registry hives for encrypted execute dir to work
@@ -2629,8 +2594,8 @@ bool Starter::getJobClaimId(std::string &result) const
  * 
  * 
  **/
-int
-Starter::SpawnJob( void )
+UserProc *
+Starter::AllocateJob(int taskid)
 {
 		// Now that we've got all our files, we can figure out what
 		// kind of job we're starting up, instantiate the appropriate
@@ -2646,7 +2611,29 @@ Starter::SpawnJob( void )
 			 CondorUniverseName(jobUniverse), jic->jobCluster(),
 			 jic->jobProc() );
 
-	UserProc *job;
+	if (taskid > 0) {
+		// this will allocate a task ad if one does not exist
+		auto & taskAd = m_task_ads[taskid];
+
+		std::string taskattr = "task" + std::to_string(taskid);
+		classad::Value taskval, val;
+		ClassAd * ad = nullptr;
+		if (jobAd->EvaluateAttr(taskattr, taskval, classad::Value::ALL_VALUES) &&
+			taskval.IsClassAdValue(ad) && ad) {
+			for (auto & [attr,expr] : *ad) {
+				// TODO: allow lists ??
+				if (ad->EvaluateAttr(attr, val, classad::Value::SCALAR_EX_VALUES)) {
+					auto * lit = classad::Literal::MakeLiteral(val);
+					if ( ! lit) { lit = classad::Literal::MakeError(); }
+					taskAd.InsertLiteral(attr, lit);
+				}
+			}
+		}
+		taskAd.ChainToAd(jobAd);
+		jobAd = &taskAd;
+	}
+
+	UserProc *job = nullptr;
 	switch ( jobUniverse )  
 	{
 		case CONDOR_UNIVERSE_LOCAL:
@@ -2721,10 +2708,6 @@ Starter::SpawnJob( void )
 	    case CONDOR_UNIVERSE_PARALLEL:
 			job = new ParallelProc( jobAd );
 			break;
-		case CONDOR_UNIVERSE_MPI: {
-			EXCEPT("MPI Universe is no longer supported");
-			break;
-		}
 		case CONDOR_UNIVERSE_VM:
 			job = new VMProc( jobAd );
 			ASSERT(job);
@@ -2732,10 +2715,70 @@ Starter::SpawnJob( void )
 		default:
 			dprintf( D_ALWAYS, "Starter doesn't support universe %d (%s)\n",
 					 jobUniverse, CondorUniverseName(jobUniverse) ); 
-			return FALSE;
+			break;
 	} /* switch */
 
+	if (job) { job->set_taskId(taskid); }
+	return job;
+}
+
+
+bool Starter::PrepareNextTask(pid_t reaped_pid, int reaped_status, int abort_code)
+{
+
+	int taskid = -1;
+	for (const auto * job : m_job_list) {
+		if (job->GetJobPid() == reaped_pid) {
+			taskid = job->taskId();
+			break;
+		}
+	}
+
+	ClassAd* jobAd = jic->jobClassAd();
+
+	// If there is a task<N+1> attribute, assume there will be a next task
+	std::string taskattr = "task" + std::to_string(taskid+1);
+	if (jobAd && jobAd->Lookup(taskattr)) {
+		if (abort_code) {
+			dprintf(D_STATUS, "PrepareNextTask(%u,%d) : task %d is done. Future tasks aborted code=%d.\n",
+				reaped_pid, reaped_status, taskid, abort_code);
+		} else {
+			dprintf(D_STATUS, "PrepareNextTask(%u,%d) : task %d is done. Preparing task %d.\n",
+				reaped_pid, reaped_status, taskid, taskid+1);
+			m_next_job.reset(AllocateJob(taskid+1));
+			return true;
+		}
+	}
+
+	dprintf(D_STATUS, "PrepareNextTask(%u,%d) : No next task.\n", reaped_pid, reaped_status);
+	return false;
+}
+
+int
+Starter::SpawnJob(UserProc * job /* = nullptr */)
+{
+	//ClassAd * mad = jic->machClassAd();
+	int taskid = 0;
+	if ( ! job) { 
+		job = AllocateJob(taskid);
+		if ( ! job) {
+			dprintf( D_ALWAYS, "Unsuppored job universe, exiting\n" );
+			main_shutdown_fast();
+			return FALSE;
+		}
+	} else {
+		taskid = job->taskId();
+	}
+
+	// Get the task ad for this job.  This might be the same as jic->jobClassAd()
+	// or it might be a task ad chained to the main job ad.
+	ClassAd* jobAd = job->taskAd();
+
 	if (job->StartJob()) {
+		if ( ! m_reaped_job_list.empty()) {
+			dprintf(D_ZKM, "Setting task %d to not-final\n", m_reaped_job_list.back()->taskId());
+			m_reaped_job_list.back()->set_finalTask(false);
+		}
 		m_job_list.emplace_back(job);
 		
 			//
@@ -3141,6 +3184,7 @@ Starter::Reaper(int pid, int exit_status)
 	copyProcList( m_reaped_job_list, stable_reaped_job_list );
 
 	bool pid_matched = false;
+	bool has_next_task = false;
 	auto listit = stable_job_list.begin();
 	while (listit != stable_job_list.end()) {
 		auto *job = *listit;
@@ -3148,10 +3192,13 @@ Starter::Reaper(int pid, int exit_status)
 		if( job->GetJobPid() == pid ) {
 			auto result = job->JobReaper(pid, exit_status);
 			pid_matched = true;
-			if( result == ReapResult::JobDone ) {
+			if( result == ReapResult::JobDone || result == ReapResult::JobNext ) {
 				handled_jobs++;
 				listit = stable_job_list.erase(listit);
 				stable_reaped_job_list.emplace_back(job);
+				if (result == ReapResult::JobNext && m_next_job.get()) {
+					has_next_task = true;
+				}
 			} else {
 				listit++;
 			}
@@ -3162,6 +3209,11 @@ Starter::Reaper(int pid, int exit_status)
 
 	copyProcList( stable_reaped_job_list, m_reaped_job_list );
 	copyProcList( stable_job_list, m_job_list );
+
+	if (has_next_task && ! ShuttingDown) {
+		all_jobs += 1;
+		SpawnJob(m_next_job.release());
+	}
 
 	dprintf( D_FULLDEBUG, "Reaper: all=%d handled=%d ShuttingDown=%d\n",
 			 all_jobs, handled_jobs, ShuttingDown );
@@ -4098,6 +4150,25 @@ Starter::updateX509Proxy( int cmd, Stream* s )
 	ASSERT(s);
 	ReliSock* rsock = (ReliSock*)s;
 	ASSERT(jic);
+
+		// This replaces the job's X.509 proxy with whatever the peer
+		// sends.  It is registered at WRITE, which the recommended
+		// configuration gives to any authenticated peer, so check that
+		// the peer is the job's shadow (over the claim session), the job
+		// owner, or a daemon, as for the other job-owner commands.
+	char const *fqu = rsock->getFullyQualifiedUser();
+	std::string job_owner;
+	getJobOwnerFQUOrDummy(job_owner);
+	bool authorized = fqu && (
+		strcmp(fqu, SUBMIT_SIDE_MATCHSESSION_FQU) == 0 ||
+		job_owner == fqu ||
+		daemonCore->Verify(getCommandStringSafe(cmd), DAEMON, rsock->peer_addr(), fqu));
+	if ( ! authorized) {
+		dprintf(D_ALWAYS, "Unauthorized attempt to update the job's X.509 proxy by '%s' from %s\n",
+			fqu ? fqu : "", rsock->peer_description());
+		return FALSE;
+	}
+
 	return jic->updateX509Proxy(cmd,rsock) ? TRUE : FALSE;
 }
 

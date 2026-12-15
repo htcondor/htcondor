@@ -33,9 +33,15 @@ class Create(Verb):
             "args": ("request_file",),
             "help": "Submit file",
         },
+        "time_limit": {
+            "args": ("--time-limit",),
+            "type": int,
+            "default": None,
+            "help": "Evict any job that runs longer than this many seconds on the OCU",
+        },
     }
 
-    def __init__(self, logger, request_file, **options):
+    def __init__(self, logger, request_file, time_limit=None, **options):
         # Make sure the specified request file exists and is readable
         request_file = Path(request_file)
         if not request_file.exists():
@@ -51,7 +57,7 @@ class Create(Verb):
             ocu_ad = classad.parseOne(f)
 
         try:
-            result_ad = schedd.create_ocu(ocu_ad)
+            result_ad = schedd.create_ocu(ocu_ad, time_limit=time_limit)
             if result_ad["Result"] != 0:
                 raise RuntimeError(f"Failed to create ocu: {result_ad['ErrorString']}")
             ocu_id = result_ad["OCUId"]

@@ -34,6 +34,28 @@
 #include "which.h"
 #include <string>
 #include <libvirt/libvirt.h>
+
+// Values from the job (disk file names, kernel and ramdisk paths, kernel
+// command line, MAC address, ...) are pasted into the libvirt domain XML,
+// which libvirt acts on as root.  Escape them so a value can't close the
+// attribute or element it belongs in and add devices of its own.
+static std::string
+xmlEscape(const std::string &in)
+{
+	std::string out;
+	out.reserve(in.size());
+	for (char c : in) {
+		switch (c) {
+			case '&':  out += "&amp;";  break;
+			case '<':  out += "&lt;";   break;
+			case '>':  out += "&gt;";   break;
+			case '\'': out += "&apos;"; break;
+			case '"':  out += "&quot;"; break;
+			default:   out += c;        break;
+		}
+	}
+	return out;
+}
 #include <libvirt/virterror.h>
 
 #define XEN_CONFIG_FILE_NAME "xen_vm.config"
@@ -845,7 +867,7 @@ bool KVMType::CreateVirshConfigFile(const char * filename)
 
 		m_xml += "<domain type='kvm'>";
 		m_xml += "<name>";
-		m_xml += m_vm_name;
+		m_xml += xmlEscape(m_vm_name);
 		m_xml += "</name>";
 		m_xml += "<memory>";
 		m_xml += std::to_string( m_vm_mem * 1024 );
@@ -867,13 +889,13 @@ bool KVMType::CreateVirshConfigFile(const char * filename)
 			m_xml += "<interface type='bridge'>";
 			if (!m_vm_bridge_interface.empty()) {
 				m_xml += "<source bridge='";
-				m_xml += m_vm_bridge_interface;
+				m_xml += xmlEscape(m_vm_bridge_interface);
 				m_xml += "'/>";
 			}
 			if(!m_vm_job_mac.empty())
 				{
 				m_xml += "<mac address='";
-				m_xml += m_vm_job_mac;
+				m_xml += xmlEscape(m_vm_job_mac);
 				m_xml += "'/>";
 				}
 			m_xml += "</interface>";
@@ -885,7 +907,7 @@ bool KVMType::CreateVirshConfigFile(const char * filename)
 				m_xml += "<model type='virtio'/>";
 				if ( ! m_vm_job_mac.empty()) {
 					m_xml += "<mac address='";
-					m_xml += m_vm_job_mac;
+					m_xml += xmlEscape(m_vm_job_mac);
 					m_xml += "'/>";
 				}
 				m_xml += "<backend type='passt'/>";
@@ -917,7 +939,7 @@ XenType::CreateVirshConfigFile(const char* filename)
 
 		m_xml += "<domain type='xen'>";
 		m_xml += "<name>";
-		m_xml += m_vm_name;
+		m_xml += xmlEscape(m_vm_name);
 		m_xml += "</name>";
 		m_xml += "<memory>";
 		m_xml += std::to_string( m_vm_mem * 1024 );
@@ -929,22 +951,22 @@ XenType::CreateVirshConfigFile(const char* filename)
 
 		if( m_xen_kernel_file.empty() == false ) {
 			m_xml += "<kernel>";
-			m_xml += m_xen_kernel_file;
+			m_xml += xmlEscape(m_xen_kernel_file);
 			m_xml += "</kernel>";
 			if( m_xen_initrd_file.empty() == false ) {
 				m_xml += "<initrd>";
-				m_xml += m_xen_initrd_file;
+				m_xml += xmlEscape(m_xen_initrd_file);
 				m_xml += "</initrd>";
 			}
 			if( m_xen_root.empty() == false ) {
 				m_xml += "<root>";
-				m_xml += m_xen_root;
+				m_xml += xmlEscape(m_xen_root);
 				m_xml += "</root>";
 			}
 
 			if( m_xen_kernel_params.empty() == false ) {
 				m_xml += "<cmdline>";
-				m_xml += m_xen_kernel_params;
+				m_xml += xmlEscape(m_xen_kernel_params);
 				m_xml += "</cmdline>";
 			}
 		}
@@ -952,7 +974,7 @@ XenType::CreateVirshConfigFile(const char* filename)
 		m_xml += "</os>";
 		if( strcasecmp(m_xen_kernel_submit_param.c_str(), XEN_KERNEL_INCLUDED) == 0) {
 			m_xml += "<bootloader>";
-			m_xml += m_xen_bootloader;
+			m_xml += xmlEscape(m_xen_bootloader);
 			m_xml += "</bootloader>";
 		}
 		m_xml += "<devices>";
@@ -964,14 +986,14 @@ XenType::CreateVirshConfigFile(const char* filename)
 				m_xml += "<interface type='bridge'>";
 				if (!m_vm_bridge_interface.empty()) {
 					m_xml += "<source bridge='";
-					m_xml += m_vm_bridge_interface;
+					m_xml += xmlEscape(m_vm_bridge_interface);
 					m_xml += "'/>";
 				}
 				vmprintf(D_FULLDEBUG, "mac address is %s", m_vm_job_mac.c_str());
 				if(!m_vm_job_mac.empty())
 				{
 					m_xml += "<mac address='";
-					m_xml += m_vm_job_mac;
+					m_xml += xmlEscape(m_vm_job_mac);
 					m_xml += "'/>";
 				}
 				m_xml += "</interface>";
@@ -1151,15 +1173,15 @@ VirshType::makeVirshDiskString(void)
         if (vdisk->format.length())
         {
            xendisk += "<driver name='qemu' type='";
-           xendisk += vdisk->format;
+           xendisk += xmlEscape(vdisk->format);
            xendisk += "'/>";
         }
 
 		xendisk += "<source file='";
-		xendisk += vdisk->filename;
+		xendisk += xmlEscape(vdisk->filename);
 		xendisk += "'/>";
 		xendisk += "<target dev='";
-		xendisk += vdisk->device;
+		xendisk += xmlEscape(vdisk->device);
 		xendisk += "'/>";
 
 		if (vdisk->permission == "r") {

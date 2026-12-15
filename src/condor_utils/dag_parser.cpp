@@ -874,6 +874,16 @@ DagParser::ParseNodeStatus(DagLexer& details) {
 			cmd->SetFmt(DAG::NodeStatusFmt::JSON);
 		} else if (isKeyword(token, "COMPACT")) {
 			cmd->SetCompact();
+		} else if (isKeyword(token, "GROUP-BY")) {
+			// Do this in a way that allows us to easily add other group-by options
+			token = details.next();
+			if (token.empty()) {
+				return "Missing GROUP-BY criteria";
+			} else if ( ! isKeyword(token, "CATEGORY")) {
+				return "Unexpected GROUP-BY criteria '" + token + "'";
+			}
+
+			cmd->SetGroupByCategory();
 		} else {
 			try {
 				int min = std::stoi(token);

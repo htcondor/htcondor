@@ -602,3 +602,8 @@ The configuration variable :macro:`DAGMAN_MAX_JOBS_SUBMITTED` and the
 :tool:`condor_submit_dag` *-maxjobs* command-line option are still enforced
 if these *CATEGORY* and *MAXJOBS* throttles are used.
 
+Jobs belonging to a node assigned to a category have the category name set
+in the job ClassAd attribute :ad-attr:`DAGManNodeCategory`. The node status
+file can also summarize node and job states per category (see
+:ref:`node-status-group-by-category`).
+

@@ -98,8 +98,9 @@ ClassAdLog<K,AD>::filter_iterator::operator++(int)
 		AD tmp_ad;
 		if (m_options & JOB_QUEUE_ITERATOR_OPT_CLUSTER_BEFORE_PROC) {
 			if (m_aux) { // m_aux will be the job ad as we iterate the joblist for a cluster
+				// m_aux is only ever set from FirstJob()/NextJob(), so it is always a JobQueueJob
 				tmp_ad = m_aux;
-				JobQueueJob* job = dynamic_cast<JobQueueJob*>(tmp_ad);
+				JobQueueJob* job = static_cast<JobQueueJob*>(tmp_ad);
 				JobQueueCluster* cad = job->Cluster();
 				ASSERT(cad->jid.cluster == job->jid.cluster);
 				m_aux = cad->NextJob(job);
@@ -108,7 +109,7 @@ ClassAdLog<K,AD>::filter_iterator::operator++(int)
 				if (tmp_ad) {
 					if (tmp_ad->IsCluster()) {
 						// next job is the first proc ad.
-						m_aux = dynamic_cast<JobQueueCluster*>(tmp_ad)->FirstJob();
+						m_aux = static_cast<JobQueueCluster*>(tmp_ad)->FirstJob();
 					} else if (tmp_ad->IsJob()) {
 						// we skip jobs that we iterate out of the hashtable, because
 						// we also see them as we iterate the joblist for each cluster
@@ -419,14 +420,17 @@ JobQueueUserRec::removeOCU(const ClassAd &ocu) {
 		auto match = [ocu_id] (const OCU &ocu) {
 			int id = -1;
 			ocu.ad.LookupInteger(ATTR_OCU_ID, id);
-			if (id == ocu_id) {
-				if (ocu.mrec) {
-					scheduler.DelMrec(ocu.mrec);
-				}
-				return true;
-			}
-			return false;
+			return id == ocu_id;
 		};
+
+		// Release the OCU's claim before forgetting the OCU.  DelMrec
+		// unlinks the claim from the OCU (it looks the OCU up by id),
+		// so do it while the OCU is still in the list, and not from
+		// inside erase_if.
+		auto it = std::ranges::find_if(ocus, match);
+		if (it != ocus.end() && it->mrec) {
+			scheduler.DelMrec(it->mrec);
+		}
 		std::erase_if(ocus, match);
 		//
 		syncOCUs();
@@ -1259,7 +1263,6 @@ ConvertOldJobAdAttrs( ClassAd *job_ad, bool startup )
 	if ( job_ad->LookupString( ATTR_GRID_JOB_ID, orig_value ) ) {
 		const char *orig_str = orig_value.c_str();
 		if ( strncasecmp( "pbs", orig_str, 3 ) == 0 ||
-			 strncasecmp( "sge", orig_str, 3 ) == 0 ||
 			 strncasecmp( "lsf", orig_str, 3 ) == 0 ||
 			 strncasecmp( "nqs", orig_str, 3 ) == 0 ||
 			 strncasecmp( "naregi", orig_str, 6 ) == 0 ) {
@@ -4811,6 +4814,36 @@ int SetUserAttributeValue(JobQueueUserRec & urec, const char * attr_name, const 
 }
 
 
+// Return true if attr_name is JobBatchName or JobBatchId and attr_value
+// evaluates (in the context of the job, if it is already in the queue)
+// to a string containing a newline or carriage return
+static bool
+BatchAttrValueHasNewline(const JOB_ID_KEY &key, const char *attr_name, const char *attr_value)
+{
+	if ( ! attr_value || (strcasecmp(attr_name, ATTR_JOB_BATCH_NAME) != MATCH &&
+	                      strcasecmp(attr_name, ATTR_JOB_BATCH_ID) != MATCH)) {
+		return false;
+	}
+
+	classad::ExprTree *tree = nullptr;
+	if (ParseClassAdRvalExpr(attr_value, tree) != 0 || ! tree) {
+		delete tree;
+		return false; // unparseable values are handled elsewhere
+	}
+
+	JobQueueJob *job = nullptr;
+	ClassAd empty_ad;
+	ClassAd *scope = (JobQueue && JobQueue->Lookup(key, job) && job) ? job : &empty_ad;
+
+	classad::Value val;
+	std::string str;
+	bool has_newline = EvalExprToString(tree, scope, nullptr, val) &&
+	                   val.IsStringValue(str) &&
+	                   str.find_first_of("\r\n") != std::string::npos;
+	delete tree;
+	return has_newline;
+}
+
 // Check whether modification of a job attribute should be allowed.
 // return <0 : reject, return error to client
 // return 0 : ignore, return success to client
@@ -4864,6 +4897,19 @@ ModifyAttrCheck(const JOB_ID_KEY &key, const char *attr_name, const char *attr_v
 			if (err) err->pushf("QMGMT", EINVAL, "Received invalid attribute value '%s' for "
 				"job %d.%d; ignoring",
 				attr_value ? attr_value : "(null)", key.cluster, key.proc);
+			errno = EINVAL;
+			return -1;
+		}
+
+		// JobBatchName and JobBatchId are written into single line history and
+		// epoch banners. IsValidAttrValue() only checks the unparsed text, so an
+		// escaped literal ("a\nb") or an expression can still produce a newline
+		if (BatchAttrValueHasNewline(key, attr_name, attr_value)) {
+			dprintf(D_ALWAYS,
+				"%s received value for %s containing a newline for job %d.%d, ignoring\n",
+				func_name, attr_name, key.cluster, key.proc);
+			if (err) err->pushf("QMGMT", EINVAL, "Value of %s must not contain a newline "
+				"(job %d.%d); ignoring", attr_name, key.cluster, key.proc);
 			errno = EINVAL;
 			return -1;
 		}
@@ -8982,7 +9028,7 @@ rewriteSpooledJobAd(ClassAd *job_ad, int cluster, int proc, bool modify_ad)
 		std::vector<std::string> old_paths;
 		std::string new_paths;
 		if ( AttrIsList[attrIndex] ) {
-			old_paths = split(buf);
+			old_paths = split(buf, ",");
 		} else {
 			old_paths.emplace_back(buf);
 		}
@@ -9567,7 +9613,10 @@ int mark_idle(JobQueueJob *job, const JobQueueKey& /*key*/, void* /*pvArg*/)
 		}
 		dprintf( D_FULLDEBUG, "Job %d.%d was left marked as removed, "
 				 "cleaning up now\n", cluster, proc );
-		scheduler.WriteAbortToUserLog(job);
+		bool write_result = scheduler.WriteAbortToUserLog(job);
+		if (!write_result) {
+			dprintf(D_ALWAYS,"Failed to write abort event to the user log\n" );
+		}
 		DestroyProc( cluster, proc );
 	}
 	else if ( status == SUSPENDED || status == RUNNING || status == TRANSFERRING_OUTPUT || hosts > 0 ) {
@@ -10091,7 +10140,11 @@ void FindRunnableJob(PROC_ID & jobid, ClassAd* my_match_ad, const char * user, c
 
 	// this is true only when we are claiming the local startd
 	// because the negotiator went missing for too long.
-	bool match_any_user = (user == nullptr) ? true : false;
+// This may be true when claiming the local startd
+// (because the negotiator went missing for too long)
+// or when the match is OCU but the OCU's owner
+// had no matching jobs.
+bool match_any_user = user == nullptr;
 	// Stringify the user to make comparison faster
 	std::string user_str = user ? user : "";
 
@@ -10114,10 +10167,15 @@ void FindRunnableJob(PROC_ID & jobid, ClassAd* my_match_ad, const char * user, c
 
 	double current_startd_rank = 0.0;
 	bool consider_startd_rank = my_match_ad->LookupFloat(ATTR_CURRENT_RANK, current_startd_rank);
-	std::string remoteOwner;
-	my_match_ad->LookupString(ATTR_REMOTE_OWNER, remoteOwner);
-	std::string remoteProject;
-	my_match_ad->LookupString(ATTR_REMOTE_PROJECT, remoteProject);
+	// For an OCU claim, whose claim it is -- written by claimedStartd.
+	// Not RemoteOwner/RemoteProject: those say who is running on the slot
+	// now, and an idle OCU claim has nobody running on it.
+	std::string ocuOwner;
+	std::string ocuProject;
+	if (is_ocu) {
+		my_match_ad->LookupString(ATTR_OCU_OWNER, ocuOwner);
+		my_match_ad->LookupString(ATTR_OCU_PROJECT, ocuProject);
+	}
 
 #ifdef USE_VANILLA_START
 	std::string job_attr("JOB");
@@ -10144,8 +10202,12 @@ void FindRunnableJob(PROC_ID & jobid, ClassAd* my_match_ad, const char * user, c
 
 	std::set<int> PrioRecAutoClusterRejected;
 	bool rebuilt_prio_rec_array = BuildPrioRecArray();
+	// Set to scan the same job list again, for an OCU claim whose owner
+	// has nothing to run on it: the second scan is for borrowers.
+	bool rescan_for_borrowers = false;
 
 	do {
+		rescan_for_borrowers = false;
 		auto first = PrioRec.begin();
 		auto end = PrioRec.end();
 
@@ -10197,11 +10259,11 @@ void FindRunnableJob(PROC_ID & jobid, ClassAd* my_match_ad, const char * user, c
 			bool OCUWanted = false;
 			job->LookupBool(ATTR_OCU_WANTED, OCUWanted);
 			if (is_ocu) {
-				// OCU ad should have ATTR_REMOTE_OWNER set to the owner of the OCU claim
-				// ... or, the job should belong to a project that has an OCU claim
+				// The job is the OCU owner's if it has the same owner,
+				// or belongs to the OCU's project.
 
-				if ((remoteOwner == job->ownerinfo->Name()) ||
-					(job->project ? remoteProject == job->project->Name() : false)) {
+				if (( ! ocuOwner.empty() && ocuOwner == job->ownerinfo->Name()) ||
+					( ! ocuProject.empty() && job->project && ocuProject == job->project->Name())) {
 					// Only match our own OCU claim if OCUWanted is true
 					if (!OCUWanted) {
 						continue;
@@ -10372,8 +10434,11 @@ void FindRunnableJob(PROC_ID & jobid, ClassAd* my_match_ad, const char * user, c
 
 		// If we got here and ocu true and match_any_user is false, then
 		// no job from our priority user matched.  Try again for someone else.
+		// (Not a bare continue: that would jump to the loop condition, which
+		// ends the loop whenever the job list was reused rather than rebuilt.)
 		if (is_ocu && !match_any_user) {
 			match_any_user = true;
+			rescan_for_borrowers = true;
 			continue;
 		}
 
@@ -10386,8 +10451,10 @@ void FindRunnableJob(PROC_ID & jobid, ClassAd* my_match_ad, const char * user, c
 			// are about to throw away a match.
 		rebuilt_prio_rec_array = BuildPrioRecArray(true /*no match found*/);
 		PrioRecAutoClusterRejected.clear();
+			// On the new list, an OCU claim again prefers its owner's jobs.
+		match_any_user = (user == nullptr);
 
-	} while( rebuilt_prio_rec_array );
+	} while( rescan_for_borrowers || rebuilt_prio_rec_array );
 
 	// No runnable job found for this match; record ignores only for new matches
 	if (is_new_match && !blocked_limits.empty()) {

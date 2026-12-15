@@ -557,38 +557,6 @@ bool Node::AddPreSkip(int exitCode, std::string& whynot) {
 }
 
 //---------------------------------------------------------------------------
-void Node::SetCategory(const char* categoryName, ThrottleByCategory& catThrottles) {
-	ASSERT(_type != NodeType::FINAL);
-	ASSERT(_type != NodeType::SERVICE);
-
-	std::string tmpName(categoryName);
-
-	if ((_throttleInfo != nullptr) && (tmpName != *(_throttleInfo->_category))) {
-		debug_printf(DEBUG_NORMAL,
-		             "Warning: new category %s for node %s "
-		             "overrides old value %s\n",
-		             categoryName, GetNodeName(), _throttleInfo->_category->c_str());
-		check_warning_strictness(DAG_STRICT_3);
-	}
-
-	// Note: we must assign a ThrottleInfo here even if the name
-	// already matches, for the case of lifting splices.
-	ThrottleByCategory::ThrottleInfo* oldInfo = _throttleInfo;
-
-	ThrottleByCategory::ThrottleInfo* throttleInfo = catThrottles.GetThrottleInfo(&tmpName);
-	if (throttleInfo != nullptr) {
-		_throttleInfo = throttleInfo;
-	} else {
-		_throttleInfo = catThrottles.AddCategory(&tmpName);
-	}
-
-	if (oldInfo != _throttleInfo) {
-		if (oldInfo != nullptr) { oldInfo->_totalJobs--; }
-		_throttleInfo->_totalJobs++;
-	}
-}
-
-//---------------------------------------------------------------------------
 const char* Node::GetJobstateJobTag() {
 	if (_jobTag.empty()) {
 		std::string jobTagName = MultiLogFiles::loadValueFromSubFile(_cmdFile.data(), _directory.data(), JOB_TAG_NAME);

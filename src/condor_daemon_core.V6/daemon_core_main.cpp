@@ -121,6 +121,7 @@ int line_where_service_stopped = 0;
 #endif
 bool	DynamicDirs = false;
 bool disable_default_log = false;
+static int extra_config_options = 0; // CONFIG_OPT_xxx flags added via DC_Add_Config_Options()
 
 // runfor is non-zero if the -r command-line option is specified. 
 // It is specified to tell a daemon to kill itself after runfor minutes.
@@ -677,11 +678,20 @@ DCTokenRequester::daemonUpdateCallback(bool success, Sock *sock, CondorError *er
 void
 check_parent(int /* tid */)
 {
-	if ( daemonCore->Is_Pid_Alive( daemonCore->getppid() ) == FALSE ) {
+	pid_t parent_pid = daemonCore->getppid();
+
+		// Circuit breaker: with no CONDOR_INHERIT, ppid is 0, and probing
+		// it would mean kill(0, 0) -- a signal to our own process group,
+		// which always "succeeds".  Never send a signal to a pid below 1.
+	if ( parent_pid < 1 ) {
+		return;
+	}
+
+	if ( daemonCore->Is_Pid_Alive( parent_pid ) == FALSE ) {
 		// our parent is gone!
 		dprintf(D_ALWAYS,
 			"Our parent process (pid %d) went away; shutting down fast\n",
-			daemonCore->getppid());
+			parent_pid);
 		daemonCore->Signal_Myself(SIGQUIT); // SIGQUIT means shutdown fast
 	}
 }
@@ -3177,6 +3187,16 @@ handle_config(int cmd, Stream *stream )
 		free(admin); free(config);
 		rval = -1;
 		failed = true;
+	} else if ( ! is_valid_param_name(admin + is_meta) || (config && strpbrk(config, "\r\n"))) {
+			// The value is parsed a line at a time, but CheckConfigSecurity()
+			// only sees the name assigned on the first line, so a newline
+			// would let the peer set knobs it is not allowed to set.  The
+			// admin name is written into the persistent config file and
+			// used in its file name, so it must be a plain name too.
+		dprintf( D_ALWAYS, "Rejecting attempt to set param %s with an invalid name or a multi-line value\n", to_check );
+		free(admin); free(config);
+		rval = -1;
+		failed = true;
 	} else if( ! daemonCore->CheckConfigSecurity(to_check, (Sock*)stream) ) {
 			// This request is insecure, so don't try to do anything
 			// with it.  We can't return yet, since we want to send
@@ -3490,6 +3510,9 @@ bool dc_release_background_parent(int status)
 
 // Disable default log setup and ignore -l log. Must be called before dc_main()
 void DC_Disable_Default_Log() { disable_default_log = true; }
+
+// Add CONFIG_OPT_xxx flags to the initial config load. Must be called before dc_main() loads config
+void DC_Add_Config_Options(int options) { extra_config_options |= options; }
 
 // This is the main entry point for daemon core.  On WinNT, however, we
 // have a different, smaller main which checks if "-f" is ommitted from
@@ -3838,6 +3861,7 @@ int dc_main( int argc, char** argv )
 	//config_options |= get_mySubSystem()->isType(SUBSYSTEM_TYPE_MASTER) ? CONFIG_OPT_DEPRECATION_WARNINGS : 0;
 	if (wantsQuiet) { config_options |= CONFIG_OPT_WANT_QUIET; }
 	if (wantsConfigExcept) { config_options |= CONFIG_OPT_WANT_EXCEPT; } // should this really be all daemons?
+	config_options |= extra_config_options;
 	config_ex(config_options);
 
 

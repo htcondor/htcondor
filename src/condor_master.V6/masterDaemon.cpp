@@ -1145,9 +1145,28 @@ daemon::WaitBeforeStartingOtherDaemons(bool first_time)
 				Sleep(100);
 			}
 		}
-		else if( !first_time ) {
-			dprintf(D_ALWAYS,"Found %s.\n",
-					m_after_startup_wait_for_file.c_str() );
+		else {
+				// The file exists, but on Windows it can briefly refuse
+				// to open (access denied) just after its writer renames
+				// it into place.  We and the daemons we are about to
+				// start read it right away, so wait until it opens.
+			FILE *fp = safe_fopen_wrapper_follow(m_after_startup_wait_for_file.c_str(), "r");
+			if( fp == nullptr ) {
+				int open_errno = errno;
+				wait = true;
+				dprintf(D_ALWAYS,"Waiting for %s to be readable: %s\n",
+						m_after_startup_wait_for_file.c_str(), strerror(open_errno) );
+				if( DaemonStartFastPoll ) {
+					Sleep(100);
+				}
+			}
+			else {
+				fclose(fp);
+				if( !first_time ) {
+					dprintf(D_ALWAYS,"Found %s.\n",
+							m_after_startup_wait_for_file.c_str() );
+				}
+			}
 		}
 	}
 	if( m_after_startup_wait_for_ready && ready_state == NULL ) {

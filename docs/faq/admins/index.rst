@@ -10,6 +10,7 @@ Answers for Admins
     slot-attrs
     interactive-containers-x11
     collector-tree
+    block-old-daemons
 
 Which platforms does HTCondor support?
 --------------------------------------

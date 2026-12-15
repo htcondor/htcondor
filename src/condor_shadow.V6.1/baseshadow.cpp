@@ -693,6 +693,8 @@ BaseShadow::holdJob( const char* reason, int hold_reason_code, int hold_reason_s
 	jobAd->Assign( ATTR_HOLD_REASON_CODE, hold_reason_code );
 	jobAd->Assign( ATTR_HOLD_REASON_SUBCODE, hold_reason_subcode );
 
+	recordActivationEndingForWastedMemory();
+
 		// try to send email (if the user wants it)
 	emailHoldEvent( reason );
 
@@ -779,6 +781,8 @@ void BaseShadow::removeJobPre( const char* reason )
 	// Put the reason in our job ad.
 	jobAd->Assign( ATTR_REMOVE_REASON, reason );
 
+	recordActivationEndingForWastedMemory();
+
 	emailRemoveEvent( reason );
 
 	// update the job ad in the queue with some important final
@@ -864,13 +868,13 @@ BaseShadow::terminateJob( update_style_t kind ) // has a default argument of US_
 		int exit_code = 0;
 
 		getJobAdExitedBySignal(jobAd, exited_by_signal);
-		if (exited_by_signal == TRUE) {
+		if (exited_by_signal) {
 			getJobAdExitSignal(jobAd, exit_signal);
 		} else {
 			getJobAdExitCode(jobAd, exit_code);
 		}
 
-		if (exited_by_signal == TRUE) {
+		if (exited_by_signal) {
 			reason = JOB_COREDUMPED;
 			jobAd->Assign( ATTR_JOB_CORE_FILENAME, core_file_name );
 		} else {
@@ -934,6 +938,8 @@ BaseShadow::terminateJob( update_style_t kind ) // has a default argument of US_
     }
 
 	CommitSuspensionTime(jobAd);
+
+	recordActivationEndingForWastedMemory();
 
 	// update the job ad in the queue with some important final
 	// attributes so we know what happened to the job when using
@@ -1079,6 +1085,8 @@ BaseShadow::evictJob( int exit_reason, const char* reason_str, int reason_code, 
 	jobAd->Assign(ATTR_VACATE_REASON_CODE, reason_code);
 	jobAd->Assign(ATTR_VACATE_REASON_SUBCODE, reason_subcode);
 
+	recordActivationEndingForWastedMemory();
+
 	// update the job ad in the queue with some important final
 	// attributes so we know what happened to the job when using
 	// condor_history...
@@ -1125,6 +1133,8 @@ BaseShadow::requeueJob( const char* reason )
 
 		// Put the reason in our job ad.
 	jobAd->Assign( ATTR_REQUEUE_REASON, reason );
+
+	recordActivationEndingForWastedMemory();
 
 		// write stuff to user log:
 	logRequeueEvent( reason );
@@ -1243,14 +1253,12 @@ BaseShadow::logTerminateEvent( int exitReason, update_style_t kind )
 		int exit_code = 0;
 
 		getJobAdExitedBySignal(jobAd, exited_by_signal);
-		if (exited_by_signal == TRUE) {
+		if (exited_by_signal) {
 			getJobAdExitSignal(jobAd, exit_signal);
-			event.normal = false;
-			event.signalNumber = exit_signal;
+			event.set_abnormal_sig(exit_signal);
 		} else {
 			getJobAdExitCode(jobAd, exit_code);
-			event.normal = true;
-			event.returnValue = exit_code;
+			event.set_normal_term(exit_code);
 		}
 
 		/* grab usage information out of job ad */
@@ -1312,11 +1320,9 @@ BaseShadow::logTerminateEvent( int exitReason, update_style_t kind )
 
 
 	if( exitedBySignal() ) {
-		event.normal = false;
-		event.signalNumber = exitSignal();
+		event.set_abnormal_sig(exitSignal());
 	} else {
-		event.normal = true;
-		event.returnValue = exitCode();
+		event.set_normal_term(exitCode());
 	}
 
 		// TODO: fill in local/total rusage
@@ -1413,11 +1419,9 @@ BaseShadow::logRequeueEvent( const char* reason )
 	event.terminate_and_requeued = true;
 
 	if( exitedBySignal() ) {
-		event.normal = false;
-		event.signal_number = exitSignal();
+		event.set_abnormal_sig(exitSignal());
 	} else {
-		event.normal = true;
-		event.return_value = exitCode();
+		event.set_normal_term(exitCode());
 	}
 			
 	if( exit_reason == JOB_COREDUMPED && core_file_name ) {

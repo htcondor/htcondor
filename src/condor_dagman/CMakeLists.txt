@@ -30,7 +30,6 @@ jobstate_log.cpp
 parse.cpp
 script.cpp
 scriptQ.cpp
-throttle_by_category.cpp
 )
 
 # Actual DAGMan executable

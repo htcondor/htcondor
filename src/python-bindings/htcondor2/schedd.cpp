@@ -15,8 +15,11 @@ static int
 _schedd_userrec_query_callback( void * r, ClassAd * ad ) {
     auto * results = static_cast<PyObject*>(r);
 
-    // py_new_classad2_classad takes ownership of the ad
     PyObject * pyClassAd = py_new_classad2_classad(ad);
+    if( pyClassAd == NULL ) {
+        // py_new_classad2_classad() has already set an exception for us.
+        return -1;
+    }
     auto rv = PyList_Append(results, pyClassAd);
     Py_DecRef(pyClassAd);
 
@@ -115,6 +118,21 @@ _schedd_query(PyObject *, PyObject * args) {
 
     for( auto & classAd : results ) {
         PyObject * pyClassAd = py_new_classad2_classad(classAd);
+        if( pyClassAd == NULL ) {
+            // At this point, every ClassAd originally in `results`:
+            //    (a) is owned by `list`; or
+            //    (b) has just been deleted by py_new_classad2_classad(); or
+            //    (c) is owned by `results`.
+            //
+            // FIXME: follow the model in _collector_query so that iterating
+            // through the list unowns the pointers; otherwise the above
+            // analysis and this whole loop appear to be nonsense.
+            //
+            // FIXME: Do we need to Py_DecRef(list) here to make sure it's cleaned up?
+
+            // py_new_classad2_classad() has already set an exception for us.
+            return NULL;
+        }
         auto rv = PyList_Append(list, pyClassAd);
         Py_DecRef(pyClassAd);
 
@@ -1040,13 +1058,23 @@ _schedd_submit( PyObject *, PyObject * args ) {
     bool send_cluster_ad = true;
     bool iter_selected = ! isFactoryJob;
     int numJobs=0, itemIndex=0, step=0;
+#ifdef SUPPORT_FOR_TASK_PACKING
+    int task_packing = 1; // get this from where?
+    sb->hash().want_task_packing(task_packing);
+    ssqa.set_packing(task_packing);
+#endif
 
     JOB_ID_KEY jid(clusterID,0);
     ssqa.begin(jid, ! isFactoryJob);
 
     // loop while we have procs to submit.
     // For late mat we break out of the loop after the cluster ad is sent
+#ifdef SUPPORT_FOR_TASK_PACKING
+    int taskid = 0;
+    while (ssqa.next_impl(iter_selected, jid, itemIndex, step, taskid, ! isFactoryJob) > 0) {
+#else
     while (ssqa.next_impl(iter_selected, jid, itemIndex, step, ! isFactoryJob) > 0) {
+#endif
 
         if ( ! isFactoryJob) {
 
@@ -1149,6 +1177,20 @@ _schedd_submit( PyObject *, PyObject * args ) {
             break;
         }
 
+    #ifdef SUPPORT_FOR_TASK_PACKING
+        if (ssqa.packing() > 1) {
+            int task_packing = ssqa.packing();
+            int taskid, item_indexT, stepT;
+            JOB_ID_KEY jidT = jid;
+            for (int ix = 1; ix < task_packing; ++ix) {
+                if (ssqa.next_selected(jidT, item_indexT, stepT, taskid, true)) {
+                    sb->hash().add_job_task(taskid, item_indexT, stepT);
+                }
+            }
+            sb->hash().finalize_job_tasks(task_packing);
+        }
+    #endif
+
         // send the proc ad
         errmsg = myq->send_JobAttributes(jid, *procAd, SetAttribute_NoAck);
         if ( ! errmsg.empty()) {
@@ -1227,7 +1269,7 @@ _schedd_submit( PyObject *, PyObject * args ) {
     // but our experience with Python memory management is that magical
     // behavior is bad for us.
     //
-    PyObject * pyClusterAd = py_new_classad2_classad(clusterAd->Copy());
+    PyObject * pyClusterAd = py_new_classad2_classad_via_copy(clusterAd);
     sb->cleanup_submit();
     PyObject * rv = py_new_htcondor2_submit_result( clusterID, 0, numJobs, pyClusterAd, pySpooledProcAds );
     Py_DecRef( pyClusterAd );
@@ -1238,7 +1280,12 @@ _schedd_submit( PyObject *, PyObject * args ) {
 
 static PyObject *
 _history_query(PyObject *, PyObject * args) {
-    // _history_query( addr, constraint, projection, match, since, history_record_source, command )
+    // _history_query( addr, constraint, projection, match, since, ad_filter,
+    //                 history_record_source, command,
+    //                 jobspec_filter, dagid_filter, batchid_filter, batchname_filter,
+    //                 use_librarian )
+    // The four trailing filters are each the string form of a ClassAd list
+    // of strings (i.e. {"a", "b"}) or the empty string for no filter.
 
     const char * addr = NULL;
     const char * constraint = NULL;
@@ -1248,7 +1295,13 @@ _history_query(PyObject *, PyObject * args) {
     const char * adFilter = NULL;
     long history_record_source = -1;
     long command = -1;
-    if(! PyArg_ParseTuple( args, "zzzlzzll", & addr, & constraint, & projection, & match, & since, & adFilter, & history_record_source, & command )) {
+    const char * jobspecFilter = NULL;
+    const char * dagIdFilter = NULL;
+    const char * batchIdFilter = NULL;
+    const char * batchNameFilter = NULL;
+    int useLibrarian = 1;
+    if(! PyArg_ParseTuple( args, "zzzlzzllzzzzp", & addr, & constraint, & projection, & match, & since, & adFilter, & history_record_source, & command,
+                           & jobspecFilter, & dagIdFilter, & batchIdFilter, & batchNameFilter, & useLibrarian )) {
         // PyArg_ParseTuple() has already set an exception for us.
         return NULL;
     }
@@ -1266,6 +1319,10 @@ _history_query(PyObject *, PyObject * args) {
 
     commandAd.Assign(ATTR_NUM_MATCHES, match);
 
+    if (! useLibrarian) {
+        commandAd.InsertAttr(ATTR_HISTORY_NO_LIBRARIAN, true);
+    }
+
     std::string prefix = "";
     std::string projectionList = "{";
     for (auto& attr : StringTokenIterator(projection)) {
@@ -1281,6 +1338,28 @@ _history_query(PyObject *, PyObject * args) {
 
     if ( adFilter && adFilter[0] != '\0' ) {
         commandAd.InsertAttr(ATTR_HISTORY_AD_TYPE_FILTER, adFilter);
+    }
+
+    const std::pair<const char *, const char *> filters[] = {
+        { ATTR_HISTORY_JOB_SPEC_FILTER, jobspecFilter },
+        { ATTR_HISTORY_DAG_ID_FILTER, dagIdFilter },
+        { ATTR_HISTORY_BATCH_ID_FILTER, batchIdFilter },
+        { ATTR_HISTORY_BATCH_NAME_FILTER, batchNameFilter },
+    };
+    for (const auto & [attr, list] : filters) {
+        if ( list && list[0] != '\0' ) {
+            // The Python layer quotes each item with classad.quote() (new ClassAd
+            // syntax), so parse with the new syntax parser. AssignExpr() uses the
+            // old syntax, which does not unescape backslashes.
+            classad::ClassAdParser parser;
+            classad::ExprTree * expr = parser.ParseExpression(list, true);
+            if (! expr || ! commandAd.Insert(attr, expr)) {
+                delete expr;
+                // The Python layer builds these lists, so this should never happen
+                PyErr_SetString( PyExc_HTCondorException, "internal error: invalid history filter list" );
+                return NULL;
+            }
+        }
     }
 
     switch( history_record_source ) {
@@ -1403,7 +1482,7 @@ _history_query(PyObject *, PyObject * args) {
         // We could probably dispense with the copy by allocating the
         // result ads on the heap in the first place, but that would
         // require more attention to clean-up in the preceeding loop.
-        PyObject * pyClassAd = py_new_classad2_classad(classAd.Copy());
+        PyObject * pyClassAd = py_new_classad2_classad_via_copy(& classAd);
         auto rv = PyList_Append(list, pyClassAd);
         Py_DecRef(pyClassAd);
 
@@ -1617,10 +1696,10 @@ static PyObject *
 _schedd_get_claims(PyObject *, PyObject * args) {
 
     char *addr = nullptr;
-    const char * constraint = NULL;
-    const char * projection = NULL;
+    const char * constraint = nullptr;
+    const char * projection = nullptr;
 
-    if (!PyArg_ParseTuple( args, "zzs", &addr, &constraint, &projection)) {
+    if (!PyArg_ParseTuple( args, "zzz", &addr, &constraint, &projection)) {
         // PyArg_ParseTuple() has already set an exception for us.
         return nullptr;
     }
@@ -1631,11 +1710,15 @@ _schedd_get_claims(PyObject *, PyObject * args) {
     std::vector<std::unique_ptr<ClassAd>> results;
 
     ClassAd queryAd;
-    if (constraint) {
-        queryAd.AssignExpr(ATTR_REQUIREMENTS, constraint);
+    // A null or empty constraint means "all claims".
+    if (constraint && *constraint) {
+        if (!queryAd.AssignExpr(ATTR_REQUIREMENTS, constraint)) {
+            PyErr_SetString(PyExc_ValueError, "Invalid constraint expression");
+            return nullptr;
+        }
     }
 
-    if (projection) {
+    if (projection && *projection) {
         queryAd.Assign(ATTR_PROJECTION, projection);
     }
 
@@ -1653,8 +1736,13 @@ _schedd_get_claims(PyObject *, PyObject * args) {
     }
 
     for (auto & classAd : results ) {
-        //PyObject * pyClassAd = py_new_classad2_classad(new ClassAd(*classAd));
         PyObject * pyClassAd = py_new_classad2_classad(classAd.release());
+        if( pyClassAd == NULL ) {
+            // FIXME: Do we need to Py_DecRef(list) here to make sure it's cleaned up?
+
+            // py_new_classad2_classad() has already set an exception for us.
+            return NULL;
+        }
         auto rv = PyList_Append(list, pyClassAd);
         Py_DecRef(pyClassAd);
 
@@ -1693,8 +1781,8 @@ _schedd_create_ocu(PyObject *, PyObject * args) {
         return nullptr;
     }
 
-	PyObject * pyClassAd = py_new_classad2_classad(new ClassAd(result));
-    return pyClassAd;
+    // We could probably construct this on the heap initially and skip this copy.
+	return py_new_classad2_classad_via_copy(& result);
 }
 
 static PyObject *
@@ -1721,8 +1809,8 @@ _schedd_remove_ocu(PyObject *, PyObject * args) {
         return nullptr;
     }
 
-	PyObject * pyClassAd = py_new_classad2_classad(new ClassAd(result));
-    return pyClassAd;
+    // We could probably construct this on the heap initially and skip this copy.
+	return py_new_classad2_classad_via_copy(& result);
 }
 
 static PyObject *
@@ -1752,13 +1840,20 @@ _schedd_query_ocu(PyObject *, PyObject * args) {
         return nullptr;
     }
 
-    for (auto & classAd : results ) {
-        PyObject * pyClassAd = py_new_classad2_classad(new ClassAd(classAd));
-        //PyObject * pyClassAd = py_new_classad2_classad(classAd.release());
+    for( auto & classAd : results ) {
+        PyObject * pyClassAd = py_new_classad2_classad_via_copy(& classAd);
+        if( pyClassAd == NULL ) {
+            // FIXME: Do we need to Py_DecRef(list) here to make sure it's cleaned up?
+
+            // py_new_classad2_classad_via_copy() has already set an exception for us.
+            return NULL;
+        }
         auto rv = PyList_Append(list, pyClassAd);
-        //Py_DecRef(pyClassAd);
+        Py_DecRef(pyClassAd);
 
         if( rv != 0 ) {
+            // FIXME: Do we need to Py_DecRef(list) here to make sure it's cleaned up?
+
             // PyList_Append() has already set an exception for us.
             return nullptr;
         }

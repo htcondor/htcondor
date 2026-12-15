@@ -41,6 +41,7 @@
 
 #include "spooled_job_files.h"
 #include "job_ad_instance_recording.h"
+#include "wasted_memory.h"
 #include <utility>
 #include <string>
 #include <optional>
@@ -684,7 +685,11 @@ RemoteResource::closeClaimSock( void )
 void
 RemoteResource::disconnectClaimSock(const char *err_msg)
 {
-	abortFileTransfer();
+		// Abort a transfer that is under way, but keep the transfer server
+		// and its key registered: on reconnect, requestReconnect() hands the
+		// starter the same key, and FileTransfer::Init() does not register
+		// it again, so the starter's output upload would be refused.
+	filetrans.abortActiveTransfer();
 
 	if (!claim_sock) {
 		return;
@@ -1056,7 +1061,7 @@ RemoteResource::setStarterInfo( ClassAd* ad )
 		for( const auto & [cifName, commonInputFiles] : *common_file_catalogs ) {
 			// dprintf( D_ZKM, "%s = %s\n", cifName.c_str(), commonInputFiles.c_str() );
 
-			for( const auto & source : split(commonInputFiles) ) {
+			for( const auto & source : StringTokenIterator(commonInputFiles, ",") ) {
 				// dprintf( D_ZKM, "adding %s ...\n", source.c_str() );
 				filetrans.addInputFile( source.c_str() );
 			}
@@ -1402,6 +1407,9 @@ RemoteResource::updateFromStarter( ClassAd* update_ad )
 			jobAd->Assign(ATTR_PROPORTIONAL_SET_SIZE, long_value);
 		}
 	}
+
+		// MemoryUsage may have changed, and time has passed.
+	updateWastedMemory(ActivationPhase::Running);
 
     CopyAttribute(ATTR_NETWORK_IN, *jobAd, *update_ad);
     CopyAttribute(ATTR_NETWORK_OUT, *jobAd, *update_ad);
@@ -2059,6 +2067,8 @@ RemoteResource::resourceExit( int reason_for_exit, int exit_status )
 		jobAd->InsertAttr( ATTR_JOB_ACTIVATION_TEARDOWN_DURATION, ActivationTeardownDuration );
 		shadow->updateJobInQueue( U_STATUS );
 	}
+
+	updateWastedMemory(ActivationPhase::Ended);
 
 	// record the start time of transfer output into the job ad.
 	time_t tStart = -1, tEnd = -1;
@@ -3068,4 +3078,34 @@ RemoteResource::recordActivationExitExecutionTime(time_t when) {
     // Where would this attribute get rotated?  Here?
     jobAd->InsertAttr( ATTR_JOB_ACTIVATION_EXECUTION_DURATION, ActivationExecutionDuration );
     shadow->updateJobInQueue( U_STATUS );
+}
+
+void
+RemoteResource::updateWastedMemory( ActivationPhase phase )
+{
+		// Nothing to do if the activation never started, or if we
+		// already recorded its end.
+	if ( ! tracksWastedMemory() || activation.StartTime <= 0 ||
+		m_wasted_memory_activation_ended) {
+		return;
+	}
+
+		// The activation spans from when the startd accepted it until
+		// the starter reported that it's done (after output transfer),
+		// the same span as ActivationDuration.  Until the starter
+		// reports, measure until now.
+	time_t now = time(nullptr);
+	if (phase == ActivationPhase::Ending) {
+		m_wasted_memory_activation_ending = true;
+	} else if (phase == ActivationPhase::Ended) {
+		if (activation.TerminationTime > 0) {
+			now = activation.TerminationTime;
+		}
+		m_wasted_memory_activation_ended = true;
+	}
+
+		// Once the activation is ending, keep Last up to date too, since
+		// the shadow may exit before the activation has ended.
+	bool set_last = m_wasted_memory_activation_ending || m_wasted_memory_activation_ended;
+	UpdateWastedMemoryAttrs(*jobAd, activation.StartTime, now, set_last);
 }

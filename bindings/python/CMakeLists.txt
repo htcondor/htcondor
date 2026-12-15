@@ -16,7 +16,7 @@ htcondor2/_placementd.py
 htcondor2/_subsystem_type.py
 htcondor2/_daemon_type.py
 htcondor2/_ad_type.py
-htcondor2/_history_src.py
+htcondor2/_history_helper.py
 htcondor2/_daemon_command.py
 htcondor2/_dagman.py
 htcondor2/_drain_type.py
@@ -48,6 +48,8 @@ htcondor2/__init__.py
 htcondor2/personal.py
 htcondor2/_utils/__init__.py
 htcondor2/_utils/ansi.py
+htcondor2/_utils/bytes.py
+htcondor2/_utils/safe_file.py
 htcondor2/_utils/keyboard.py
 
 # sigh. sigh.

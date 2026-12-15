@@ -1,3 +1,98 @@
+*** 26.3.0 features
+
+- Remote history queries from :tool:`condor_history` **-name** and the new
+  ``users``, ``jobs``, ``batchnames``, ``batchids``, and ``dagids`` filters of
+  :meth:`htcondor2.Schedd.history` can now use the :ref:`archive-librarian`
+  database.
+  :jira:`4006`
+
+- Added the *GROUP-BY CATEGORY* option to the DAGMan :dag-cmd:`NODE_STATUS_FILE`
+  command, which replaces the per node status ads with one summary ad per node
+  category. Also, DAGMan now sets the job ClassAd attribute :ad-attr:`DAGManNodeCategory`
+  for jobs belonging to nodes assigned a category.
+  :jira:`4141`
+
+- :tool:`condor_watch_q` now shows its progress while reading a large backlog
+  of job events, and has new **-alt-screen**/**-no-alt-screen** options.
+  :jira:`4148`
+
+*** 26.3.0 bugs
+
+- Remote history queries are now answered as the condor user instead of root.
+  :jira:`4006`
+
+- Fixed a bug where :tool:`condor_watch_q` could take hours to read a job
+  event log containing a cluster with a very large number of jobs, because
+  every job that left the queue caused it to recheck the state of every job
+  in that cluster.
+  :jira:`4148`
+
+- Removed support for the SGE (Sun/Oracle Grid Engine) batch system from
+  the **batch** grid :subcom:`universe` and :tool:`condor_remote_cluster`.
+  The ``sge`` grid type and ``batch sge`` grid resource are no longer
+  accepted.
+  :jira:`4100`
+
+- Improved displayed information for :tool:`htcondor cluster` verbs.
+  :jira:`4005`
+
+- When :tool:`condor_ssh_to_job` cannot enter a Singularity or Apptainer
+  container job, it now prints an error saying which step failed and the
+  likely cause, rather than always blaming a setuid container runtime,
+  and exits with a non-zero status.  Also, when running a command in a
+  Singularity or Apptainer job, :tool:`condor_ssh_to_job` now exits with
+  the exit status of that command, rather than always exiting with zero.
+  :jira:`4060`
+
+- When :macro:`DAGMAN_MAX_JOBS_IDLE` is changed, *condor_dagman* no longer adjusts
+  :macro:`DAGMAN_MAX_SUBMITS_PER_INTERVAL` or :macro:`DAGMAN_USER_LOG_SCAN_INTERVAL`
+  when that option is explicitly set, even to its default value.
+  :jira:`4146`
+
+- An OCU may now be created with a time limit, ``OCUTimeLimit``, in
+  seconds: ``htcondor ocu create --time-limit``, or the ``time_limit``
+  argument to :meth:`htcondor2.Schedd.create_ocu`.  The *condor_schedd*
+  evicts any job that runs on the OCU's claim for longer than that.  The
+  OCU keeps its claim, and the evicted job may be matched to it again.
+  :jira:`4127`
+
+- The Access Point daemons no longer automatically add an authorization
+  rule for matched Execution Points when
+  :macro:`SEC_ENABLE_MATCH_PASSWORD_AUTHENTICATION` is ``False``.
+  We recommend that you leave
+  :macro:`SEC_ENABLE_MATCH_PASSWORD_AUTHENTICATION` set to its default
+  value of ``True``.
+  :jira:`4104`
+
+*** 26.3.0 bugs
+
+- Fixed a bug where if the *condor_schedd* crashed hard, any *condor_dagman*
+  processes running would not notice their parent had gone away, and would
+  keep running.  If the *condor_schedd* then restarted, it would try to
+  start a new instance of *condor_dagman*, which would fail to start.
+  :jira:`4139`
+
+*** 26.0.3 bugs
+
+- Fixed a rare bug that would cause the *condor_procd*, and then
+  all other daemons to hang. This would only happen on systems
+  that do not use cgroups.  That is, glideins, personal condors,
+  and other non-root Linux systems.
+  :jira:`4105`
+
+- Fixed an unlikely bug where if a local universe starter crashes,
+  the *condor_schedd* now cleans up the job's scratch directory
+  immediately at job exit time, instead of waiting for the *condor_schedd*
+  to restart.
+  :jira:`4096`
+
+*** 26.3.0 bugs
+
+- HTCondor now uses CCB streaming mode whenever the target's contact is
+  tunneled through more than one Connection Broker. This allows a public AP
+  to correctly connect to an EP behind a nested tunnel.
+  :jira:`4102`
+
 *** 26.2.0 features
 
 - Administrators can now cap the DAGMan throttles that users may set via
@@ -60,11 +155,41 @@
   *condor_starter*.
   :jira:`4013`
 
+- :tool:`condor_history` and :tool:`condor_q` now include :ad-attr:`JobBatchName`,
+  :ad-attr:`DAGNodeName`, :ad-attr:`JobStartDate`, :ad-attr:`JobCurrentStartExecutingDate`,
+  :ad-attr:`NumJobCompletions` in the resulting ClassAds generated from a
+  user log provided by the ``-userlog`` option.
+  :jira:`4081`
+
 - The *condor_starter* now advertises :ad-attr:`HasCgroup` as ``True``
   when jobs on that execution point will be placed in a per-job cgroup.
   The ``CgroupEnforced`` attribute, which the *condor_startd*
   advertised in the slot ad of a running job, has been removed.
   :jira:`3995`
+
+- The job ad now includes :ad-attr:`ActivationRequestMemory`, the value
+  :ad-attr:`RequestMemory` evaluated to when the job's most recent
+  activation started, so the memory each activation actually requested
+  is recorded in the job epoch history and the job history even when
+  :ad-attr:`RequestMemory` is an expression.
+  :jira:`4062`
+
+- The job ad now includes :ad-attr:`CurrentWastedMemoryGBHours`, the
+  gigabyte-hours of requested but unused memory so far in the job's
+  current activation, updated as the job runs, and
+  :ad-attr:`LastWastedMemoryGBHours`, its final value for the most
+  recent activation to have ended.
+  :jira:`4062`
+  
+- Added new submit commands :subcom:`organized_output`, :subcom:`organized_output_directory`
+  and :subcom:`organized_output_pattern` which is a simplified way to put the output
+  of the jobs in a joblist into a separate subdirectory for each job.
+  :jira:`3618`
+
+- :tool:`condor_history` now accepts ``-dagid``, ``-batchid``, and ``-batchname``
+  to query all jobs belonging to a DAGMan workflow or job batch. These queries
+  use the :ref:`archive-librarian` database when available.
+  :jira:`4041`
 
 *** 26.2.0 bugs
 
@@ -77,10 +202,39 @@
   config knob from *condor_dagman* and :tool:`condor_submit_dag`.
   :jira:`3971`
 
+- Fixed a bug that caused file transfer to fail when the AP and EP had
+  different preferences for whether to use IPv4 or IPv6.
+  :jira:`4101`
+
 - Fixed a bug where HTCondor would use IPv4 to initiate a network
   connection despite configuration parameter :macro:`ENABLE_IPV4`
   being set to ``False``, and likewise for IPv6.
   :jira:`3970`
+
+- Fixed several bugs in :py:meth:`htcondor2.Credd.check_user_service_creds`
+  that caused it to always raise an exception.  Also fixed the
+  :py:class:`htcondor2.CredCheck` it returns, whose ``present`` attribute
+  and truth value were inverted, so that they are now ``True`` when the
+  credentials are present.
+  :jira:`4112`
+
+- Fixed a bug with the python method :py:meth:`htcondor2.Schedd.get_claims` 
+  that returned no claims when given no constraint.  Now it correctly returns
+  all claims when given no constraint.
+  :jira:`4144`
+
+- Fixed a rare bug where a program reading a job event log, including
+  *condor_dagman*, :tool:`condor_wait`, and :py:class:`htcondor2.JobEventLog`,
+  could lose an event if it read the log while that event was being
+  written.  When *condor_dagman* lost a job's terminate or abort event,
+  the DAG could stop making progress until DAGMan's periodic queue check
+  aborted it with a rescue DAG, and resubmitting the rescue DAG would run
+  that node's job again.  This bug was introduced in HTCondor 23.5.2.
+  :jira:`4134`
+
+- Fixed a bug where :tool:`condor_wait` would omit the ``ReturnValue`` when
+  echoing the terminate event for a job that terminated normally with a negative exit code.
+  :jira:`4130`
 
 *** 26.0.2 bugs
 
@@ -91,6 +245,30 @@
   not replace the matched text. 
   :jira:`4052`
 
+- Fixed several bugs that prevented OCU claims from being made.
+  :jira:`4073`
+
+- The kernel tuning script run by the :tool:`condor_master` (see
+  :macro:`ENABLE_KERNEL_TUNING`) now sets ``/proc/sys/vm/dirty_bytes``
+  to 100 MB only on cgroup v1 machines that run a *condor_startd*.
+  This limit was a workaround for jobs being OOM killed for writing
+  files under cgroup v1, which cgroup v2 does not need, and it could
+  greatly slow down file writes, especially to FUSE filesystems such as
+  those used by Apptainer.  Machines where the limit was already set
+  keep it until reboot.  The new configuration knob
+  :macro:`KERNEL_TUNING_LIMIT_DIRTY_BYTES` sets the limit on any
+  machine, for rare cgroup v2 cases that still need it.
+  :jira:`4065`
+
+- The Python bindings often construct :py:class:`classad2.ClassAd` objects
+  using Python's C API.  Previously, the bindings always assumed that the
+  constructor would be successful, but it turns out that even an otherwise-successful
+  construction can raise an exception if interrupted by a signal, like the
+  one generated by hitting ``CTRL+C`` to exit :tool:`condor_watch_q`.
+  The bindings no longer always assume success, and you should see crashes
+  when doing so much less frequently.  We're working on a complete fix.
+  :jira:`4076`
+
 *** 26.1.0 features
 
 - Added :tool:`htcondor cluster`, which caches a cluster's job data
@@ -99,7 +277,7 @@
   specific follow-up commands to investigate them.
   :jira:`3892`
 
-- :tool:`condor_gpu_discovery` now advertises an :ad-attr:`Integrated`
+- :tool:`condor_gpu_discovery` now advertises an :ad-attr:`<name>Integrated`
   attribute that is true for NVIDIA GPUs that share their memory with the
   host, such as unified-memory devices like the NVIDIA DGX Spark.
   :jira:`3899`

@@ -664,9 +664,14 @@ class CondorDAGManLexer(lexer.RegexLexer):
             ),
         ] + DAGMAN_COMMON,
         "node_status_file": [
+            # Note: Trailing delimiter is a lookahead so adjacent keywords both match
             (
-                r"([\s\[])(always-update|classad|json|compact)([\s\]])",
-                lexer.bygroups(token.Text, token.Keyword, token.Text),
+                r"([\s\[])(group[-_]by)(\s+)(category)(?=[\s\]])",
+                lexer.bygroups(token.Text, token.Keyword, token.Text, token.Keyword),
+            ),
+            (
+                r"([\s\[])(always[-_]update|classad|json|compact)(?=[\s\]])",
+                lexer.bygroups(token.Text, token.Keyword),
             ),
         ] + DAGMAN_COMMON,
         "save_point_file": DAGMAN_COMMON,

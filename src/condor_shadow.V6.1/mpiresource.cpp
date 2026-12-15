@@ -65,11 +65,9 @@ MpiResource::resourceExit( int reason, int status )
 			NodeTerminatedEvent event;
 			event.node = node_num;
 			if( exited_by_signal ) {
-				event.normal = false;
-				event.signalNumber = exit_value;
+				event.set_abnormal_sig(exit_value);
 			} else {
-				event.normal = true;
-				event.returnValue = exit_value;
+				event.set_normal_term(exit_value);
 			}
 			
 			bool had_core = false;

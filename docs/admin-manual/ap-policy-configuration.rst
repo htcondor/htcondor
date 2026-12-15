@@ -893,9 +893,9 @@ The types are:
         the job ran on.
 
 The transfer records describe a transfer, not a job, so only a few job
-attributes are copied into them: the job's user, project name, global job id
-and the machine it ran on are always included, and
-:macro:`TRANSFER_JOB_ATTRS` names any others to copy.  A single record type can
+attributes are copied into them: the job's user, project name, global job id,
+DAGMan job id, batch id, batch name, and the machine it ran on are always
+included, and :macro:`TRANSFER_JOB_ATTRS` names any others to copy.  A single record type can
 override that list with a knob of its own named after the type --
 ``INPUT_JOB_ATTRS``, ``OUTPUT_JOB_ATTRS``, ``CHECKPOINT_JOB_ATTRS`` or
 ``COMMON_JOB_ATTRS``.  Attributes that a job does not have are skipped.
@@ -920,7 +920,7 @@ records have no default display format, so one must be given:
 
 Epoch records can also be shipped to Elasticsearch by :tool:`condor_adstash`
 with its ``--schedd_job_epoch_history`` and ``--schedd_transfer_epoch_history``
-options; see :ref:`admin-manual/monitoring:elasticsearch`.
+options; see :ref:`admin-manual/monitoring:Searching Job History in Elasticsearch and OpenSearch`.
 
 Per-job epoch files
 '''''''''''''''''''
@@ -978,8 +978,14 @@ when the Access Point is configured with :config:`USING_LIBRARIAN = True`
       - Conditions
     * - :tool:`condor_history`
       - ``-no-librarian``
-      - When asked to query final job records for a specific user or cluster
-        and for a set of specific job ids.
+      - When asked to query final job records for a specific user or cluster,
+        a set of specific job ids, or the jobs of a DAGMan workflow or batch
+        (``-dagid``, ``-batchid``, ``-batchname``). This includes remote
+        queries of a *condor_schedd* (``-name``) version 26.3.0 or newer.
+    * - :meth:`htcondor2.Schedd.history`
+      - ``use_librarian=False``
+      - When given the ``users``, ``jobs``, ``batchnames``, ``batchids``,
+        or ``dagids`` filters.
 
 .. note::
 

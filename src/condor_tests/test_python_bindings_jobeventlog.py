@@ -69,7 +69,7 @@ expectedEvents = [
 	( 4, {
 		"RunRemoteUsage": standardUsage, "RunLocalUsage": standardUsage, "SentBytes": 1,
 		"TerminatedAndRequeued": True,
-		"TerminatedNormally": True, "ReceivedBytes": 2,
+		"TerminatedNormally": False, "CoreFile": "corefile", "ReceivedBytes": 2,
 		"Checkpointed": False, "Reason": "It misbehaved!",
 	} ),
 	( 5, {
@@ -90,7 +90,7 @@ expectedEvents = [
 	(13, { "Reason": "MessinWithYou" } ),
 	(14, { "ExecuteHost": standardHost, "Node": 49 } ),
 	(15, { "SentBytes": 400000, "RequestMemory": 44, "RequestPets": 1,
-		"Memory": 55, "TerminatedNormally": False, "ReturnValue": -1,
+		"Memory": 55, "TerminatedNormally": False,
 		      "PetsUsage": 0.5, "ReceivedBytes": 200000,
 		      "TotalRemoteUsage": standardUsage, "Node": 44, "Pets": 1,
 		      "CoreFile": "badfilecore", "TotalSentBytes": 900000,
@@ -263,7 +263,26 @@ class TestJobEventLog:
 
 		assert(e["ExecuteHost"] == "<128.105.165.12:32779>")
 
+
 	def test_non_job_event_handling(self, negative_cluster_log):
 		with htcondor.JobEventLog(negative_cluster_log) as jel:
 			for event in jel.events(stop_after=0):
 				assert event.cluster == -1
+
+
+	def test_exception_in_classad_construction_propagates(self, logfile, monkeypatch):
+		class Interrupted(BaseException):
+			pass
+
+		def raising_init(self, *args, **kwargs):
+			raise Interrupted()
+
+		with htcondor.JobEventLog(logfile) as jel:
+			events = jel.events(stop_after=0)
+			monkeypatch.setattr(htcondor.classad.ClassAd, "__init__", raising_init)
+			with pytest.raises(Interrupted):
+				next(events)
+			monkeypatch.undo()
+
+			# The log should still be usable afterwards.
+			assert next(events) is not None

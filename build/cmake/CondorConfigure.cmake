@@ -23,14 +23,14 @@ if("${OS_NAME}" MATCHES "^WIN")
 	set(WINDOWS ON)
 
 	# The following is necessary for sdk/ddk version to compile against.
-	# lowest common denominator is Windows 7.
-	add_definitions(-D_WIN32_WINNT=_WIN32_WINNT_WIN7)
-	add_definitions(-DWINVER=_WIN32_WINNT_WIN7)
+	# lowest common denominator is Windows 10 1607.
+	add_definitions(-D_WIN32_WINNT=_WIN32_WINNT_WIN10)
+	add_definitions(-DWINVER=_WIN32_WINNT_WIN10)
+	add_definitions(-DNTDDI_VERSION=NTDDI_WIN10_RS1)
 
 	# Turn on coroutine support
 	add_compile_options($<$<COMPILE_LANGUAGE:CXX>:/await:strict>)
 
-	add_definitions(-DNTDDI_VERSION=NTDDI_WIN7)
 	add_definitions(-D_CRT_SECURE_NO_WARNINGS)
 
 	set(CMD_TERM \r\n)
@@ -659,6 +659,17 @@ if (NOT EXTERNALS_SOURCE_URL)
    set (EXTERNALS_SOURCE_URL "https://htcss-downloads.chtc.wisc.edu/externals")
 endif()
 
+# cmake 3.24+ warns (CMP0135) about any URL download that does not
+# say whether extracted files keep the archive's timestamps.  Add
+# ${CONDOR_DOWNLOAD_EXTRACT_TIMESTAMP} to every ExternalProject_Add and
+# FetchContent_Declare that uses URL.  Older cmake does not know the
+# keyword, so it expands to nothing there.  FALSE (extraction time)
+# is safe even for the autoconf externals (munge, voms), because they
+# use AM_MAINTAINER_MODE, which disables the autotools rebuild rules.
+if (CMAKE_VERSION VERSION_GREATER_EQUAL 3.24)
+	set (CONDOR_DOWNLOAD_EXTRACT_TIMESTAMP DOWNLOAD_EXTRACT_TIMESTAMP FALSE)
+endif()
+
 option(CACHED_EXTERNALS "enable/disable cached externals" OFF)
 set (EXTERNAL_STAGE $ENV{CONDOR_BLD_EXTERNAL_STAGE})
 if (NOT EXTERNAL_STAGE)
@@ -704,7 +715,7 @@ else ()
 endif()
 
 # Common externals
-add_subdirectory(${CONDOR_EXTERNAL_DIR}/bundles/pcre2/10.46)
+add_subdirectory(${CONDOR_EXTERNAL_DIR}/bundles/pcre2/10.49)
 add_subdirectory(${CONDOR_EXTERNAL_DIR}/bundles/krb5/1.22.2)
 add_subdirectory(${CONDOR_EXTERNAL_DIR}/bundles/curl/8.4.0)
 
@@ -735,9 +746,6 @@ else ()
 endif()
 
 add_subdirectory(${CONDOR_SOURCE_DIR}/src/safefile)
-
-# Remove when we have C++23 everywhere
-include_directories(${CONDOR_SOURCE_DIR}/src/vendor/zip-views-1.0)
 
 # External fmt lib not used anywhere currently and is causing build
 # errors with newer MacOS clang v21.0.0 so comment out (will be in C++23)

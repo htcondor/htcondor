@@ -175,6 +175,7 @@
 #define ATTR_DAG_IN_RECOVERY "DAG_InRecovery"
 #define ATTR_DAG_NODE_NAME  "DAGNodeName"
 #define ATTR_DAG_NODE_NAME_ALT  "dag_node_name"
+#define ATTR_DAG_NODE_CATEGORY "DAGManNodeCategory"
 #define ATTR_DAG_ADDRESS "DAG_Address"
 #define ATTR_DAG_NODES_DONE "DAG_NodesDone"
 #define ATTR_DAG_NODES_FAILED "DAG_NodesFailed"
@@ -344,6 +345,13 @@
 #define ATTR_HISTORY_RECORD_SOURCE  "HistoryRecordSource"
 #define ATTR_DAEMON_HISTORY_SUBSYS  "DaemonHistorySubsys"
 #define ATTR_HISTORY_AD_TYPE_FILTER  "HistoryAdTypeFilter"
+// Remote history query filters: each is a ClassAd list of strings
+#define ATTR_HISTORY_JOB_SPEC_FILTER  "HistoryJobSpecFilter"
+#define ATTR_HISTORY_DAG_ID_FILTER  "HistoryDagIdFilter"
+#define ATTR_HISTORY_BATCH_ID_FILTER  "HistoryBatchIdFilter"
+#define ATTR_HISTORY_BATCH_NAME_FILTER  "HistoryBatchNameFilter"
+// Remote history query: when true, the history helper does not use the librarian
+#define ATTR_HISTORY_NO_LIBRARIAN  "HistoryNoLibrarian"
 #define ATTR_IDLE_JOBS  "IdleJobs"
 #define ATTR_IMAGE_SIZE  "ImageSize"
 #define ATTR_IO_WAIT  "IOWait"
@@ -371,6 +379,9 @@
 #define ATTR_JOB_ACTIVATION_EXECUTION_DURATION  "ActivationExecutionDuration"
 #define ATTR_JOB_ACTIVATION_SETUP_DURATION  "ActivationSetupDuration"
 #define ATTR_JOB_ACTIVATION_TEARDOWN_DURATION  "ActivationTeardownDuration"
+#define ATTR_JOB_ACTIVATION_REQUEST_MEMORY  "ActivationRequestMemory"
+#define ATTR_CURRENT_WASTED_MEMORY_GB_HOURS  "CurrentWastedMemoryGBHours"
+#define ATTR_LAST_WASTED_MEMORY_GB_HOURS  "LastWastedMemoryGBHours"
 #define ATTR_JOB_ALLOWED_JOB_DURATION  "AllowedJobDuration"
 #define ATTR_JOB_ALLOWED_EXECUTE_DURATION "AllowedExecuteDuration"
 #define ATTR_JOB_EPOCH_WRITE_DATE "EpochWriteDate"
@@ -408,8 +419,12 @@
 #define ATTR_OCU_HOLDER  "IsOCUHolder"
 #define ATTR_OCU_ID  "OCUId"
 #define ATTR_OCU_NAME  "OCUName"
+#define ATTR_OCU_OWNER  "OCUOwner"
+#define ATTR_OCU_PROJECT  "OCUProject"
 #define ATTR_OCU_WANTED  "OCUWanted"
 #define ATTR_OCU_STATE  "OCUState"
+#define ATTR_OCU_TIME_LIMIT  "OCUTimeLimit"
+#define ATTR_OCU_TIME_LIMIT_EVICTIONS  "OCUTimeLimitEvictions"
 #define ATTR_IS_BUNDLE_REQUEST  "IsBundleRequest" // marks a resource request as a slot-bundle request
 // Job attr ("+IsBundle = true"): this job's cluster is a slot bundle.  Also the
 // startd slot attr saying the claim on that slot is held for a slot bundle.
@@ -793,7 +808,7 @@
 #define ATTR_START_LOCAL_UNIVERSE  "StartLocalUniverse"
 #define ATTR_START_SCHEDULER_UNIVERSE  "StartSchedulerUniverse"
 #define ATTR_STARTD_IP_ADDR  "StartdIpAddr"
-#define ATTR_STARTD_PRINCIPAL  "StartdPrincipal"
+//#define ATTR_STARTD_PRINCIPAL  "StartdPrincipal" // Removed in 26.3.0
 #define ATTR_STARTD_SENDS_ALIVES  "StartdSendsAlives"
 #define ATTR_STARTD_DISK_QUANTUM  "DiskQuantum"
 #define ATTR_STARTER_EXIT_STATUS "StarterExitStatus"
@@ -1304,6 +1319,8 @@ extern const char ATTR_SEC_AUTHENTICATED_USER [];
 #define ATTR_LAST_NEGOTIATION_CYCLE_BUNDLE_SLOTS_WANTED  "LastNegotiationCycleBundleSlotsWanted"
 #define ATTR_LAST_NEGOTIATION_CYCLE_BUNDLE_MATCHES  "LastNegotiationCycleBundleMatches"
 #define ATTR_LAST_NEGOTIATION_CYCLE_BUNDLE_DURATION  "LastNegotiationCycleBundleDuration"
+#define ATTR_LAST_NEGOTIATION_CYCLE_PRIORITY_SUBMITTERS  "LastNegotiationCyclePrioritySubmitters"
+#define ATTR_LAST_NEGOTIATION_CYCLE_PRIORITY_DURATION  "LastNegotiationCyclePriorityDuration"
 
 #define ATTR_JOB_MACHINE_ATTRS  "JobMachineAttrs"
 #define ATTR_MACHINE_ATTR_PREFIX  "MachineAttr"
