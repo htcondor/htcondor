@@ -370,7 +370,6 @@ int PlacementDaemon::command_user_login(int cmd, Stream* stream)
 	ClassAd result_ad;
 	ReliSock* rsock = (ReliSock*)stream;
 	std::string user_name;
-	std::string requester;
 	std::string project; // project requested for this token
 	std::string authz_list; // authz requested for this token
 	std::vector<std::string> full_authz_list; // all authz from the mapfile
@@ -405,10 +404,6 @@ int PlacementDaemon::command_user_login(int cmd, Stream* stream)
 	}
 	cmd_ad.LookupString("Project", project);
 	cmd_ad.LookupString("Authorizations", authz_list);
-	cmd_ad.LookupString("Requester", requester);
-	if (requester.empty()) {
-		requester = user_name;
-	}
 
 	user_it = m_users.find(user_name);
 	if (user_it == m_users.end()) {
@@ -416,29 +411,6 @@ int PlacementDaemon::command_user_login(int cmd, Stream* stream)
 		result_ad.Assign(ATTR_ERROR_STRING, "User not authorized");
 		result_ad.Assign(ATTR_ERROR_CODE, 3);
 		goto send_reply;
-	}
-
-	if (requester != user_name) {
-		auto requester_it = m_users.find(requester);
-		if (requester_it == m_users.end()) {
-			dprintf(D_FULLDEBUG, "Requester %s is unknown\n", requester.c_str());
-			result_ad.Assign(ATTR_ERROR_STRING, "Requester not known");
-			result_ad.Assign(ATTR_ERROR_CODE, 7);
-			goto send_reply;
-		}
-		auto req_authz = split(requester_it->second.authz);
-		if (!contains_anycase(req_authz, "INSTRUCTOR")) {
-			dprintf(D_FULLDEBUG, "Requester %s doesn't have INSTRUCTOR\n", requester.c_str());
-			result_ad.Assign(ATTR_ERROR_STRING, "Requester not authorized as INSTRUCTOR");
-			result_ad.Assign(ATTR_ERROR_CODE, 8);
-			goto send_reply;
-		}
-		if (requester_it->second.exp > 0 && requester_it->second.exp < time(nullptr)) {
-			dprintf(D_FULLDEBUG, "Requester %s mapping is expired\n", requester.c_str());
-			result_ad.Assign(ATTR_ERROR_STRING, "Requester mapping is expired");
-			result_ad.Assign(ATTR_ERROR_CODE, 9);
-			goto send_reply;
-		}
 	}
 
 	token_identity = user_it->second.ap_id;
@@ -614,7 +586,7 @@ int PlacementDaemon::command_user_login(int cmd, Stream* stream)
 	}
 
 	if (sqlite3_prepare_v2(m_db, "INSERT INTO placementd_tokens (requester_id, foreign_id, ap_id, authz, token_jti, token_exp, token_project) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7);", -1, &stmt, nullptr) != SQLITE_OK ||
-		sqlite3_bind_text(stmt, 1, requester.c_str(), -1, SQLITE_STATIC) != SQLITE_OK ||
+		sqlite3_bind_text(stmt, 1, user_name.c_str(), -1, SQLITE_STATIC) != SQLITE_OK ||
 		sqlite3_bind_text(stmt, 2, user_name.c_str(), -1, SQLITE_STATIC) != SQLITE_OK ||
 		sqlite3_bind_text(stmt, 3, token_identity.c_str(), -1, SQLITE_STATIC) != SQLITE_OK ||
 		sqlite3_bind_text(stmt, 4, authz_list.c_str(), -1, SQLITE_STATIC) != SQLITE_OK ||
@@ -816,7 +788,7 @@ int PlacementDaemon::command_query_tokens(int cmd, Stream* stream)
 			formatstr_cat(where_str, "token_exp >= %lld", (long long)time(nullptr));
 		}
 	}
-	formatstr(stmt_str, "SELECT requester_id, foreign_id, ap_id, authz, token_jti, token_exp, token_project FROM placementd_tokens %s;", where_str.c_str());
+	formatstr(stmt_str, "SELECT foreign_id, ap_id, authz, token_jti, token_exp, token_project FROM placementd_tokens %s;", where_str.c_str());
 
 	sqlite3_stmt* stmt = nullptr;
 	int rc = sqlite3_prepare_v2(m_db, stmt_str.c_str(), -1, &stmt, nullptr);
@@ -836,13 +808,12 @@ int PlacementDaemon::command_query_tokens(int cmd, Stream* stream)
 	while ( (rc = sqlite3_step(stmt)) == SQLITE_ROW ) {
 		const char* str;
 		token_ad.Clear();
-		token_ad.Assign("Requester", (const char*)sqlite3_column_text(stmt, 0));
-		token_ad.Assign("UserName", (const char*)sqlite3_column_text(stmt, 1));
-		token_ad.Assign("ApUserId", (const char*)sqlite3_column_text(stmt, 2));
-		token_ad.Assign("Authorizations", (const char*)sqlite3_column_text(stmt, 3));
-		token_ad.Assign("TokenId", (const char*)sqlite3_column_text(stmt, 4));
-		token_ad.Assign("TokenExpiration", sqlite3_column_int(stmt, 5));
-		str = (const char*)sqlite3_column_text(stmt, 6);
+		token_ad.Assign("UserName", (const char*)sqlite3_column_text(stmt, 0));
+		token_ad.Assign("ApUserId", (const char*)sqlite3_column_text(stmt, 1));
+		token_ad.Assign("Authorizations", (const char*)sqlite3_column_text(stmt, 2));
+		token_ad.Assign("TokenId", (const char*)sqlite3_column_text(stmt, 3));
+		token_ad.Assign("TokenExpiration", sqlite3_column_int(stmt, 4));
+		str = (const char*)sqlite3_column_text(stmt, 5);
 		if (str && str[0]) {
 			token_ad.Assign("Project", str);
 		}

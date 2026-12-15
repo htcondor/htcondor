@@ -6,8 +6,7 @@ _placement_user_login(PyObject *, PyObject * args) {
 	const char * username = nullptr;
 	const char * authz = nullptr;
 	const char * project = nullptr;
-	const char * requester = nullptr;
-	if (! PyArg_ParseTuple(args, "ssszz", & addr, & username, & authz, & project, & requester)) {
+	if (! PyArg_ParseTuple(args, "sssz", & addr, & username, & authz, & project)) {
 		// PyArg_ParseTuple() has already set an exception for us.
 		return nullptr;
 	}
@@ -26,9 +25,6 @@ _placement_user_login(PyObject *, PyObject * args) {
 	cmd_ad.Assign("Authorizations", authz);
 	if (project) {
 		cmd_ad.Assign("Project", project);
-	}
-	if (requester) {
-		cmd_ad.Assign("Requester", requester);
 	}
 
 	if ( !putClassAd(sock, cmd_ad) || !sock->end_of_message()) {
