@@ -2494,9 +2494,7 @@ static bool read_classad_file(const char *filename, ClassAdFileParseType::ParseT
 			if (limit <= 0) limit = INT_MAX;
 			success = true;
 			ClassAd * classad;
-			// For now, process_ads_callback() ignores empty ads, so don't
-			// bother to accept them from the parser.
-			while ((classad = adIter.next(constraint.Expr()/*, false*/))) {
+			while ((classad = adIter.next(constraint.Expr(), false))) {
 				if (callback(pv, classad)) {
 					delete classad; // delete unless the callback took ownership.
 				}

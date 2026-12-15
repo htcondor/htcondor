@@ -587,7 +587,7 @@ _classad_parse_next( PyObject *, PyObject * args ) {
     // disagree.  The 'auto' from version 1 only distinguished between
     // new and old ClassAd serializations, but supported a stream of new-form
     // ad serializations without requiring that they be a new ClassAd list,
-    // must less one which had a newline after its opening left brace.
+    // much less one which had a newline after its opening left brace.
     //
     // Instead, we add a Python-only parse type, the default, which acts
     // like version 1, and otherwise passes the other C++ types through.

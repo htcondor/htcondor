@@ -1748,6 +1748,9 @@ CondorClassAdFileParseHelper::NewParser(classad::ClassAd & ad, classad::LexerSou
 			}
 		} break;
 
+		// If we ever want to support non pretty-printed formats, we can't
+		// depend on reading an entire line at a time unless we also support
+		// stuffing (almost all) of that line back into the lexer.
 		case Parse_auto: { // parse line oriented until we figure out the parse type
 			// get a line from the file
 			for (;;) {
@@ -1799,7 +1802,7 @@ CondorClassAdFileParseHelper::NewParser(classad::ClassAd & ad, classad::LexerSou
 							value = ad.size();
 							break;
 						}
-					} else if (buffer.size() > 2 && buffer.front()=='[' && buffer.back()==']') {
+					} else if (buffer.size() >= 2 && buffer.front()=='[' && buffer.back()==']') {
 						// try to parse the line we just read as a -new ad
 						// if it parses we are in new_l format
 						classad::ClassAdParser * parser = (classad::ClassAdParser *)new_parser;
@@ -1808,7 +1811,9 @@ CondorClassAdFileParseHelper::NewParser(classad::ClassAd & ad, classad::LexerSou
 							new_parser = (void*)parser;
 						}
 						ASSERT(parser);
-						bool fok = parser->ParseClassAd(buffer, ad, false);
+						// If we don't use the whole line, it isn't the
+						// line-oriented format.
+						bool fok = parser->ParseClassAd(buffer, ad, true);
 						if (fok) {
 							parse_type = Parse_new_l;
 							value = ad.size();
@@ -1826,7 +1831,9 @@ CondorClassAdFileParseHelper::NewParser(classad::ClassAd & ad, classad::LexerSou
 
 		} break;
 
-		default: code = ParseResult::LONG_FORM; break;
+		default:
+		    code = ParseResult::LONG_FORM;
+		    break;
 	}
 
 	return {code, value};
@@ -2031,8 +2038,8 @@ ClassAd * CondorClassAdFileIterator::next(classad::ExprTree * constraint, bool i
 		ClassAd * ad = new ClassAd();
 		int cAttrs = this->next(*ad, ignore_empty_ads);
 		bool include_classad = cAttrs > 0 && error >= 0;
-		if( ignore_empty_ads ) {
-		    include_classad = cAttrs >= 0 && error >= 0;
+		if(! ignore_empty_ads) {
+			include_classad = cAttrs >= 0 && error >= 0 && (! at_eof);
 		}
 		if (include_classad && constraint) {
 			classad::Value val;
