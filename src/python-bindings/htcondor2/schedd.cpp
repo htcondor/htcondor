@@ -1749,18 +1749,7 @@ _schedd_query_ocu(PyObject *, PyObject * args) {
     // the heap.
     std::vector<std::unique_ptr<ClassAd>> r;
     for( const auto & result : results ) {
-        ClassAd * c = new ClassAd(result);
-        if( c == NULL ) {
-            PyErr_SetString( PyExc_MemoryError, "_schedd_query_ocu: classad" );
-            return nullptr;
-        }
-        auto u = std::unique_ptr<ClassAd>(c);
-        if(! u) {
-            PyErr_SetString( PyExc_MemoryError, "_schedd_query_ocu: unique_ptr" );
-            return nullptr;
-        }
-
-        r.push_back(std::move(u));
+        r.push_back(std::make_unique<ClassAd>(result));
     }
 
 
