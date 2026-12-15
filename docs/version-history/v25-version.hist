@@ -5,6 +5,10 @@
   starve a lower priority auto cluster, even when matching slots were idle.
   :jira:`3855`
 
+- Fixed a bug in the :macro:`HOLD_IF_DISK_EXCEEDED` policy that prevented
+  it from ever evicting jobs.
+  :jira:`4090`
+
 - Fixed a bug in :tool:`condor_userprio` where using both ``-allusers`` and ``-name`` 
   options would result in no output.
   :jira:`3965`
@@ -12,10 +16,6 @@
 - Fixed a bug in the *condor_shadow* that caused a segfault and coredump when
   the shadow had difficulty communicating with a starter.
   :jira:`3967`
-
-- Fixed a bug in the :macro:`HOLD_IF_DISK_EXCEEDED` policy that prevented
-  it from ever evicting jobs.
-  :jira:`4090`
 
 *** 25.0.17 bugs
 
