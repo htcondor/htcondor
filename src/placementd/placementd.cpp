@@ -709,9 +709,11 @@ int PlacementDaemon::command_query_users(int cmd, Stream* stream)
 	for (const auto& [username, rec]: reply_users) {
 		user_ad.Clear();
 		user_ad.Assign("UserName", username);
-		user_ad.Assign("ApUserId", rec.sub);
+		user_ad.Assign("CondorId", rec.sub);
+		user_ad.Assign("ApUserId", rec.sub); // Deprecated in 26.3
 		user_ad.Assign("TokenExpiration", rec.token_exp);
-		user_ad.Assign("MappingExpration", rec.mapping_exp);
+		user_ad.Assign("MappingExpiration", rec.mapping_exp);
+		user_ad.Assign("MappingExpration", rec.mapping_exp); // old typo replaced in 26.3
 		if (!rec.projects.empty()) {
 			user_ad.Assign("Projects", rec.projects);
 		}
@@ -809,7 +811,8 @@ int PlacementDaemon::command_query_tokens(int cmd, Stream* stream)
 		const char* str;
 		token_ad.Clear();
 		token_ad.Assign("UserName", (const char*)sqlite3_column_text(stmt, 0));
-		token_ad.Assign("ApUserId", (const char*)sqlite3_column_text(stmt, 1));
+		token_ad.Assign("CondorId", (const char*)sqlite3_column_text(stmt, 1));
+		token_ad.Assign("ApUserId", (const char*)sqlite3_column_text(stmt, 1)); // Deprecated in 26.3
 		token_ad.Assign("Authorizations", (const char*)sqlite3_column_text(stmt, 2));
 		token_ad.Assign("TokenId", (const char*)sqlite3_column_text(stmt, 3));
 		token_ad.Assign("TokenExpiration", sqlite3_column_int(stmt, 4));
