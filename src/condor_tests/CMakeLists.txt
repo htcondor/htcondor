@@ -486,6 +486,9 @@ endif()
 			condor_pl_test(test_cif "Test common input files" "quick;ctest" CTEST DEPENDS "src/condor_tests/ornithology;src/condor_tests/conftest.py")
 			condor_pl_test(test_cif_preen "Test preening CIF leftovers" "quick;ctest" CTEST DEPENDS "src/condor_tests/ornithology;src/condor_tests/conftest.py")
 
+			# The job lists its sandbox with a /bin/sh script.
+			condor_pl_test(test_preserve_relative_paths_overlap "Test overlapping transfer_input_files with preserve_relative_paths" "quick;ctest" CTEST DEPENDS "src/condor_tests/ornithology;src/condor_tests/conftest.py")
+
 		endif()
 	endif()
 
