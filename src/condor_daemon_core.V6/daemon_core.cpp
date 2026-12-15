@@ -2875,11 +2875,11 @@ std::string DaemonCore::GetCommandsInAuthLevel(DCpermission perm,bool is_authent
 
 int
 DaemonCore::numRegisteredReapers() {
-		// Count only live registrations (num != 0: a reaper cancelled
-		// from within itself keeps its std_handler until it returns)
-		// that have a handler; null-handler reapers just use the default.
+	// Count only live registrations (num != 0: a reaper cancelled
+	// from within itself keeps its std_handler until it returns)
+	// that have a handler; null-handler reapers just use the default.
 	return std::count_if(reapTable.begin(), reapTable.end(),
-			[](const auto &entry) { return bool(entry.std_handler); });
+			[](const auto &entry) { return entry.num != 0; });
 }
 
 void DaemonCore::DumpReapTable(int flag, const char* indent)
