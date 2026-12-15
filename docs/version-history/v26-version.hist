@@ -16,6 +16,14 @@
   of job events, and has new **-alt-screen**/**-no-alt-screen** options.
   :jira:`4148`
 
+- Container universe jobs can now run without file transfer, by setting
+  :subcom:`should_transfer_files` to ``NO``, when the Access Point and
+  Execution Point share a filesystem.  The :subcom:`container_image` is
+  used in place, whether given as a relative or an absolute path.  This
+  also applies when :subcom:`should_transfer_files` is ``IF_NEEDED`` and
+  the job runs without file transfer.
+  :jira:`4153`
+
 *** 26.3.0 bugs
 
 - Remote history queries are now answered as the condor user instead of root.
