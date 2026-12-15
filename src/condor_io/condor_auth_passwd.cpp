@@ -1070,6 +1070,10 @@ Condor_Auth_Passwd::setup_shared_keys(struct sk_buf *sk, const std::string &init
 			}
 		} catch (...) {
 			dprintf(D_SECURITY, "Failed to deserialize JWT.\n");
+			free(ka);
+			free(kb);
+			free(seed_ka);
+			free(seed_kb);
 			return false;
 		}
 

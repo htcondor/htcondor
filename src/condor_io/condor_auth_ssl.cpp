@@ -54,9 +54,7 @@
 #include <sstream>
 #include <iomanip>
 #include <string.h>
-
-// remove when we have C++ 23 everywhere
-#include "zip_view.hpp"
+#include <ranges>
 
 #include "condor_daemon_core.h"
 
@@ -2176,7 +2174,7 @@ Condor_Auth_SSL::should_try_auth()
 	StringTokenIterator keyfile_list(keyfile, ",");
 
 	std::string last_error;
-	for (const auto &[cert, key]: c9::zip(certfile_list, keyfile_list)) {
+	for (const auto &[cert, key]: std::views::zip(certfile_list, keyfile_list)) {
 		TemporaryPrivSentry sentry(PRIV_ROOT);
 		int fd = open(cert.c_str(), O_RDONLY);
 		if (fd < 0) {

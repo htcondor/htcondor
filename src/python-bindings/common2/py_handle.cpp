@@ -68,7 +68,6 @@ static void
 _handle_dealloc(PyObject * self) {
     auto * handle = (PyObject_Handle *)self;
     dprintf( D_PERF_TRACE, "_handle_dealloc(%p)\n", handle->t );
-    PyTypeObject * tp = Py_TYPE(self);
 
     if(handle->f == NULL) {
         if(handle->t != NULL) {
@@ -88,7 +87,4 @@ _handle_dealloc(PyObject * self) {
     //
     // https://docs.python.org/3/c-api/typeobj.html?highlight=py_tpflags_basetype#c.PyTypeObject.tp_dealloc
     PyObject_Del(self);
-
-    // Required because DynamicPyType<> sets Py_TPFLAGS_HEAPTYPE.
-    Py_DECREF(tp);
 }

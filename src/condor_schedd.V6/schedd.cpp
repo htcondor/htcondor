@@ -489,12 +489,17 @@ match_rec::match_rec( char const* the_claim_id, char const* p, const JOB_ID_KEY 
 
 	makeDescription();
 
-	// use_sec_session defaults to false. This means we won't try to do
-	// anything with the claimid security session unless we successfully
-	// add it to our cache below. Most importantly, we will not try to
-	// delete it when this match rec is destroyed. (If we fail to
-	// create the session, that may because it already exists, and this
-	// is a duplicate match record that will soon be thrown out.)
+	// use_sec_session indicates whether we should be trying to use the
+	// claim-id security session (i.e. the claim-id has a security session
+	// and we have SEC_ENABLE_MATCH_PASSWORD_AUTHENTICATION=True.
+	// made_sec_session indicates whether we successfully imported the
+	// claim-id's security session (and thus need to remove it when this
+	// match_rec is destroyed.
+	// If use_sec_session=true and made_sec_session=false, we want to try
+	// to use the non-existent security session instead of falling back to
+	// negotiating a session from first principles. This is a constructor,
+	// so we can't easily indicate to our caller that we failed to import
+	// the security session.
 	if( param_boolean("SEC_ENABLE_MATCH_PASSWORD_AUTHENTICATION", true) ) {
 
 		std::string publicId; // in case we need to print the public id (could we use the public part instead?)
@@ -521,12 +526,13 @@ match_rec::match_rec( char const* the_claim_id, char const* p, const JOB_ID_KEY 
 
 			if( rc ) {
 					// we're good to go; use the claimid security session
-				use_sec_session = true;
+				made_sec_session = true;
 			}
 			if( !rc ) {
-				dprintf(D_ALWAYS,"SEC_ENABLE_MATCH_PASSWORD_AUTHENTICATION: failed to create security session for %s, so will try to obtain a new security session\n",
+				dprintf(D_ERROR, "SEC_ENABLE_MATCH_PASSWORD_AUTHENTICATION: failed to create security session for %s, attempting to claim will fail\n",
 					this->publicClaimId(publicId));
 			}
+			use_sec_session = true;
 		}
 	}
 }
@@ -589,7 +595,7 @@ match_rec::~match_rec()
 		claim_requester = NULL;
 	}
 
-	if(use_sec_session) {
+	if(made_sec_session) {
 		// TODO: change SecMan so accept a string_view for session id
 		std::string strSessionId(claim_id_parser.secSessionId());
 		const char * session_id = strSessionId.c_str();
@@ -4375,11 +4381,19 @@ Scheduler::calcSlotWeight(match_rec *mrec) const {
 				job_weight = 1.0; // or fall back to one if CPUS isn't in the startds
 			}
 		} else if (scheduler.m_use_slot_weights) {
-			// machine == NULL, this happens on schedd restart and reconnect
-			// calculate using request_* attributes, as we do with idle
+			// machine == NULL, this happens on schedd restart and reconnect.
+			// Prefer the SlotWeight of the slot we matched, which the schedd
+			// copied into the job ad when the shadow started (via
+			// SYSTEM_JOB_MACHINE_ATTRS).  Otherwise calculate using request_*
+			// attributes, as we do with idle.  That guess undercounts when the
+			// startd's SLOT_WEIGHT depends on GPUs or other custom resources,
+			// so WeightedRunningJobs would drop below the accountant's usage.
 			JobQueueJob *job = GetJobAd(mrec->jid);
 			if (job) {
-				if (scheduler.slotWeightOfJob) {
+				double matched_weight = 0;
+				if (job->LookupFloat(ATTR_JOB_MACHINE_ATTR_SLOT_WEIGHT0, matched_weight) && matched_weight > 0) {
+					job_weight = matched_weight;
+				} else if (scheduler.slotWeightOfJob) {
 					classad::Value result;
 					int rval = EvalExprToNumber( scheduler.slotWeightOfJob, job, NULL, result );
 

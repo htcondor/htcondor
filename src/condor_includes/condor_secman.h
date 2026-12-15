@@ -40,8 +40,6 @@ using StartCommandCallback = std::function<void(bool success, Sock *sock, Condor
                                                 const std::string &trust_domain,
                                                 bool should_try_token_request)>;
 
-extern char const *USE_TMP_SEC_SESSION;
-
 typedef enum {
 	StartCommandFailed = 0,
 	StartCommandSucceeded = 1,
@@ -208,13 +206,11 @@ public:
 	bool	FillInSecurityPolicyAd( DCpermission auth_level,
 									ClassAd* ad,
 									bool raw_protocol=false,
-									bool use_tmp_sec_session=false,
 									sec_req request_authentication=SEC_REQ_UNDEFINED);
 
 	bool	FillInSecurityPolicyAdFromCache( DCpermission auth_level,
 									ClassAd* &ad,
 									bool raw_protocol=false,
-									bool use_tmp_sec_session=false,
 									sec_req request_authentication=SEC_REQ_UNDEFINED);
 
 	ClassAd * 				ReconcileSecurityPolicyAds(const ClassAd &cli_ad, const ClassAd &srv_ad);
@@ -357,7 +353,6 @@ public:
 	// Attributes for cached Security Policy Ad
 	DCpermission m_cached_auth_level;
 	bool m_cached_raw_protocol;
-	bool m_cached_use_tmp_sec_session;
 	sec_req m_cached_request_authentication;
 	ClassAd m_cached_policy_ad;
 	bool m_cached_return_value;

@@ -715,7 +715,7 @@ else ()
 endif()
 
 # Common externals
-add_subdirectory(${CONDOR_EXTERNAL_DIR}/bundles/pcre2/10.46)
+add_subdirectory(${CONDOR_EXTERNAL_DIR}/bundles/pcre2/10.49)
 add_subdirectory(${CONDOR_EXTERNAL_DIR}/bundles/krb5/1.22.2)
 add_subdirectory(${CONDOR_EXTERNAL_DIR}/bundles/curl/8.4.0)
 
@@ -746,9 +746,6 @@ else ()
 endif()
 
 add_subdirectory(${CONDOR_SOURCE_DIR}/src/safefile)
-
-# Remove when we have C++23 everywhere
-include_directories(${CONDOR_SOURCE_DIR}/src/vendor/zip-views-1.0)
 
 # External fmt lib not used anywhere currently and is causing build
 # errors with newer MacOS clang v21.0.0 so comment out (will be in C++23)

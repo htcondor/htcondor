@@ -33,7 +33,9 @@
 #include <vector>
 #include <string>
 #include <map>
+#include <set>
 #include <algorithm>
+#include <memory>
 
 typedef struct MapEntry {
 	char *remoteHost;
@@ -175,8 +177,72 @@ class Matchmaker : public Service
 		typedef std::map<ClassAd *, JobRanks> RanksMapType;
 		RanksMapType ranksMap;
 
+		// A negotiation cycle runs a fixed sequence of rounds, each over its
+		// own set of submitters, and each seeing only the slots the rounds
+		// before it left unmatched:
+		//
+		//   Bundle     slot-bundle submitters (negotiateBundleRound).  Whole
+		//              remaining pie, no ceiling, ordered by bundle age, and
+		//              never charged to the accountant.
+		//   Priority   submitters matching NEGOTIATOR_PRIORITY_SUBMITTER_CONSTRAINT
+		//              (negotiatePriorityRound).  Fair share among just those
+		//              submitters, over unclaimed slots only (and only those
+		//              matching NEGOTIATOR_PRIORITY_SLOT_CONSTRAINT).  They
+		//              take part in the rounds after this one as well.
+		//   Floor      submitters below their floor.  Capped at the floor,
+		//              one pass of the pie.
+		//   FairShare  every submitter: the fair-share pie, spun until no
+		//              one can get any more.
+		//
+		// Floor and FairShare run once without group quotas, and once per
+		// group with them (negotiateFloor, then negotiateFairShare).
+		enum class RoundKind { Bundle, Priority, Floor, FairShare };
+
+		// Weighted usage by submitter name, compared the way the accountant
+		// compares names.
+		using SubmitterUsage = std::map<std::string, double, Accountant::ci_less>;
+
+		// What every round in one cycle shares.  Built once in
+		// negotiationTime(), after the slot ads are trimmed.  The slot list is
+		// a pointer so a round can be handed a filtered view of it.
+		struct NegotiationCycle {
+			std::vector<ClassAd *> *startdAds = nullptr;
+			ClaimIdHash *claimIds = nullptr;
+			int poolSize = 0;               // slots in the pool; only logged
+			double weightedPoolSize = 0.0;  // size of the pie
+			double minSlotWeight = 0.0;     // smallest slot worth matching
+			// The priority round's pool and pie: the slots matching
+			// NEGOTIATOR_PRIORITY_SLOT_CONSTRAINT, claimed or not, or the
+			// whole pool when it is unset.
+			int priorityPoolSize = 0;
+			double priorityWeightedPoolSize = 0.0;
+			// What each submitter holds on those slots, by weight.  Null
+			// when the constraint is unset: the accountant's figures are then
+			// the round's own.
+			const SubmitterUsage *priorityUsage = nullptr;
+		};
+
+		// What differs between rounds.
+		struct NegotiationRound {
+			RoundKind kind = RoundKind::FairShare;
+			double quota = INT_MAX;            // group quota; caps the pie
+			const char *groupName = nullptr;   // accounting group, if any
+			// Priority round only: added to each submitter's usage, so that
+			// its usage counts only what it holds on the round's slots.
+			const SubmitterUsage *usageOffset = nullptr;
+
+			bool isFloor() const { return kind == RoundKind::Floor; }
+			bool isBundle() const { return kind == RoundKind::Bundle; }
+			bool isPriority() const { return kind == RoundKind::Priority; }
+			// The priority round never preempts: not claimed slots, not by
+			// ignoring submitter limits for startd rank, and not dynamic
+			// slots to make room in their partitionable slot.
+			bool mayPreempt() const { return kind != RoundKind::Priority; }
+		};
+
 		/** Negotiate w/ one schedd for one user, for one 'pie spin'.
             @param groupName name of group negotiating under (or NULL)
+			@param round The round being negotiated
 			@param submitterName Name attribute from the submitter ad.
 			@param scheddAddr Sinful string of schedd for this submitter.
 			@param priority Priority of this user from the accountant.
@@ -194,49 +260,13 @@ class Matchmaker : public Service
 					MM_DONE if schedd got all the resources it wanted,
 					MM_ERROR if problem negotiating w/ this schedd.
 		**/
-		int negotiate(char const* groupName, char const *submitterName, const ClassAd *submitterAd,
+		int negotiate(char const* groupName, const NegotiationRound &round,
+		   char const *submitterName, const ClassAd *submitterAd,
 		   double priority,
            double submitterLimit, double submitterLimitUnclaimed, int submitterCeiling,
 		   std::vector<ClassAd *> &startdAds, ClaimIdHash &claimIds, 
 		   bool ignore_schedd_limit, time_t deadline,
            int& numMatched, double &pieLeft);
-
-		// A negotiation cycle runs a fixed sequence of rounds, each over its
-		// own set of submitters, and each seeing only the slots the rounds
-		// before it left unmatched:
-		//
-		//   Bundle     slot-bundle submitters (negotiateBundleRound).  Whole
-		//              remaining pie, no ceiling, ordered by bundle age, and
-		//              never charged to the accountant.
-		//   Floor      submitters below their floor.  Capped at the floor,
-		//              one pass of the pie.
-		//   FairShare  every submitter: the fair-share pie, spun until no
-		//              one can get any more.
-		//
-		// Floor and FairShare run once without group quotas, and once per
-		// group with them (negotiateFloor, then negotiateFairShare).
-		enum class RoundKind { Bundle, Floor, FairShare };
-
-		// What every round in one cycle shares.  Built once in
-		// negotiationTime(), after the slot ads are trimmed.  The slot list is
-		// a pointer so a round can be handed a filtered view of it.
-		struct NegotiationCycle {
-			std::vector<ClassAd *> *startdAds = nullptr;
-			ClaimIdHash *claimIds = nullptr;
-			int poolSize = 0;               // slots in the pool; only logged
-			double weightedPoolSize = 0.0;  // size of the pie
-			double minSlotWeight = 0.0;     // smallest slot worth matching
-		};
-
-		// What differs between rounds.
-		struct NegotiationRound {
-			RoundKind kind = RoundKind::FairShare;
-			double quota = INT_MAX;            // group quota; caps the pie
-			const char *groupName = nullptr;   // accounting group, if any
-
-			bool isFloor() const { return kind == RoundKind::Floor; }
-			bool isBundle() const { return kind == RoundKind::Bundle; }
-		};
 
 		int negotiateWithGroup(const NegotiationCycle &cycle,
 		                       const NegotiationRound &round,
@@ -246,6 +276,12 @@ class Matchmaker : public Service
 		// submitterAds.  Does nothing if there are none.
 		void negotiateBundleRound(const NegotiationCycle &cycle,
 		                          std::vector<ClassAd *> &submitterAds);
+
+		// A priority round for the submitters in submitterAds that match
+		// NEGOTIATOR_PRIORITY_SUBMITTER_CONSTRAINT.  submitterAds is left
+		// unchanged.  Does nothing if the knob is unset or nothing matches.
+		void negotiatePriorityRound(const NegotiationCycle &cycle,
+		                            const std::vector<ClassAd *> &submitterAds);
 
 		// A floor round for the submitters in submitterAds that are below
 		// their floor.  Does nothing if there are none.
@@ -261,7 +297,8 @@ class Matchmaker : public Service
 		                        const char *groupName = nullptr);
 
 		
-		ClassAd *matchmakingAlgorithm(const char* submitterName, const char* scheddAddr, const char* scheddName, ClassAd& request, std::vector<ClassAd *>& startdAds,
+		ClassAd *matchmakingAlgorithm(const NegotiationRound &round,
+		                              const char* submitterName, const char* scheddAddr, const char* scheddName, ClassAd& request, std::vector<ClassAd *>& startdAds,
 									  double preemptPrio, 
                                       double limitUsed, double limitUsedUnclaimed,
                                       double submitterLimit, double submitterLimitUnclaimed, 
@@ -442,6 +479,13 @@ class Matchmaker : public Service
                                          // formerly DynQuotaMachConstraint Added for CDF.
 
 		std::string m_SubmitterConstraintStr;
+
+		// The priority round (see negotiatePriorityRound).  No constraint
+		// means no round.
+		std::unique_ptr<classad::ExprTree> m_priority_submitter_constraint;
+		// Narrows the priority round to the slots it matches; none means
+		// every slot.
+		std::unique_ptr<classad::ExprTree> m_priority_slot_constraint;
 		std::string m_JobConstraintStr;
 
 		bool m_staticRanks;

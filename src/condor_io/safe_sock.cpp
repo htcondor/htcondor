@@ -142,6 +142,14 @@ int SafeSock::end_of_message()
 		case stream_encode:
                     if (mdChecker_) {
 	    		md = mdChecker_->computeMD();
+				if (!md) {
+					// Never fall back to sending the message without its MAC.
+					dprintf(D_ALWAYS, "SafeSock: failed to compute message MAC; dropping message.\n");
+					_outMsg.clearMsg();
+					_outMsgID.msgNo++;
+					resetCrypto();
+					return FALSE;
+				}
 		    }
                     sent = _outMsg.sendMsg(_sock, _who, 
 				           _outMsgID, md);

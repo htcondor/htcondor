@@ -49,10 +49,6 @@
 
 extern bool global_dc_get_cookie(int &len, unsigned char* &data);
 
-// special security session "hint" used to specify that a new
-// security session should be used
-char const *USE_TMP_SEC_SESSION = "USE_TMP_SEC_SESSION";
-
 void SecMan::key_printf(int debug_levels, KeyInfo *k) {
 	if (param_boolean("SEC_DEBUG_PRINT_KEYS", false)) {
 		if (k) {
@@ -444,7 +440,6 @@ SecMan::UpdateAuthenticationMetadata(ClassAd &ad)
 bool
 SecMan::FillInSecurityPolicyAd( DCpermission auth_level, ClassAd* ad, 
 								bool raw_protocol,
-								bool use_tmp_sec_session,
 								sec_req request_authentication )
 {
 	if( ! ad ) {
@@ -637,11 +632,6 @@ SecMan::FillInSecurityPolicyAd( DCpermission auth_level, ClassAd* ad,
 		SecMan::getIntSecSetting(session_duration, "SEC_%s_SESSION_DURATION", auth_level);
 	}
 
-	if( use_tmp_sec_session ) {
-		// expire this session soon
-		session_duration = 60;
-	}
-
 		// For historical reasons, session duration is inserted as a string
 		// in the ClassAd
 	ad->Assign ( ATTR_SEC_SESSION_DURATION, std::to_string(session_duration) );
@@ -660,12 +650,10 @@ SecMan::FillInSecurityPolicyAd( DCpermission auth_level, ClassAd* ad,
 bool
 SecMan::FillInSecurityPolicyAdFromCache(DCpermission auth_level, ClassAd* &ad, 
 								bool raw_protocol,
-								bool use_tmp_sec_session,
 								sec_req request_authentication )
 {
 	if ((m_cached_auth_level == auth_level) &&
 		(m_cached_raw_protocol == raw_protocol) &&
-		(m_cached_use_tmp_sec_session == use_tmp_sec_session) &&
 		(m_cached_request_authentication == request_authentication)) {
 
 			// A Hit!
@@ -679,11 +667,10 @@ SecMan::FillInSecurityPolicyAdFromCache(DCpermission auth_level, ClassAd* &ad,
 		// Miss...
 	m_cached_auth_level = auth_level;
 	m_cached_raw_protocol = raw_protocol;
-	m_cached_use_tmp_sec_session = use_tmp_sec_session;
 	m_cached_request_authentication = request_authentication;
 	
 	m_cached_policy_ad.Clear(); 
-	m_cached_return_value = FillInSecurityPolicyAd(auth_level, &m_cached_policy_ad, raw_protocol, use_tmp_sec_session, request_authentication);
+	m_cached_return_value = FillInSecurityPolicyAd(auth_level, &m_cached_policy_ad, raw_protocol, request_authentication);
 	ad = & m_cached_policy_ad;
 	return m_cached_return_value;
 }
@@ -991,7 +978,6 @@ class SecManStartCommand: public ClassyCountedPtr {
 		m_nonblocking(nonblocking),
 		m_pending_socket_registered(false),
 		m_sec_man(*sec_man),
-		m_use_tmp_sec_session(false),
 		m_want_resume_response(resume_response),
 		m_sec_context_tag(context_tag),
 		m_preferred_token(preferred_token),
@@ -999,9 +985,6 @@ class SecManStartCommand: public ClassyCountedPtr {
 		m_methods(methods)
 	{
 		m_sec_session_id_hint = sec_session_id_hint ? sec_session_id_hint : "";
-		if( m_sec_session_id_hint == USE_TMP_SEC_SESSION ) {
-			m_use_tmp_sec_session = true;
-		}
 		m_already_tried_TCP_auth = false;
 		if( !m_errstack ) {
 			m_errstack = &m_internal_errstack;
@@ -1093,7 +1076,6 @@ class SecManStartCommand: public ClassyCountedPtr {
 	bool m_is_tcp;
 	bool m_have_session;
 	bool m_new_session;
-	bool m_use_tmp_sec_session;
 	bool m_already_logged_startcommand;
 	bool m_sock_had_no_deadline;
 	bool m_want_resume_response;
@@ -1446,13 +1428,16 @@ SecManStartCommand::sendAuthInfo_inner()
 	std::string sid;
 
 	sid = m_sec_session_id_hint;
-	if( sid.c_str()[0] && !m_raw_protocol && !m_use_tmp_sec_session ) {
+	if (sid.c_str()[0] && !m_raw_protocol) {
 		m_have_session = m_sec_man.LookupNonExpiredSession(sid.c_str(), session_entry);
 		if( m_have_session ) {
 			dprintf(D_SECURITY,"Using requested session %s.\n",sid.c_str());
 		}
 		else {
-			dprintf(D_SECURITY,"Ignoring requested session, because it does not exist: %s\n",sid.c_str());
+			dprintf(D_SECURITY, "Requested session does not exist: %s\n",sid.c_str());
+			m_errstack->push("SECMAN", SECMAN_ERR_NO_SESSION,
+				"The requested security session doesn't exist." );
+			return StartCommandFailed;
 		}
 	}
 
@@ -1463,7 +1448,7 @@ SecManStartCommand::sendAuthInfo_inner()
 		formatstr(m_session_key, "{%s,<%i>}", m_sock->get_connect_addr(), m_cmd);
 	}
 	bool found_map_ent = false;
-	if( !m_have_session && !m_raw_protocol && !m_use_tmp_sec_session ) {
+	if (!m_have_session && !m_raw_protocol) {
 
 		auto command_pair = m_sec_man.command_map.find(m_session_key);
 		if (command_pair != m_sec_man.command_map.end()) {
@@ -1487,12 +1472,8 @@ SecManStartCommand::sendAuthInfo_inner()
 			}
 		}
 	}
-	// The family session is only available in the primary session cache.
-	// It is tried even when a temporary session was asked for (CCBListener
-	// does, so it never resumes a stale cached session its CCB cannot
-	// invalidate): the family session does not go stale, and a peer outside
-	// the family refuses it and lands in m_not_my_family.
-	if( !m_have_session && !m_raw_protocol && daemonCore && !daemonCore->m_family_session_id.empty() && m_sec_man.m_tag.empty() ) {
+	// The family session is only available in the primary session cache
+	if (!m_have_session && !m_raw_protocol && daemonCore && !daemonCore->m_family_session_id.empty() && m_sec_man.m_tag.empty()) {
 		// We have a process family security session.
 		// Try using it if the following are all true:
 		// 1) Peer is on a local network interface
@@ -1624,7 +1605,7 @@ SecManStartCommand::sendAuthInfo_inner()
 	} else {
 		if( !m_sec_man.FillInSecurityPolicyAd(
 				CLIENT_PERM, &m_auth_info,
-				m_raw_protocol,	m_use_tmp_sec_session, m_request_auth ? SecMan::SEC_REQ_PREFERRED : SecMan::SEC_REQ_UNDEFINED) )
+				m_raw_protocol,	m_request_auth ? SecMan::SEC_REQ_PREFERRED : SecMan::SEC_REQ_UNDEFINED) )
 		{
 				// security policy was invalid.  bummer.
 			dprintf( D_ALWAYS, 
@@ -1639,12 +1620,7 @@ SecManStartCommand::sendAuthInfo_inner()
 		}
 
 		if (IsDebugVerbose(D_SECURITY)) {
-			if( m_use_tmp_sec_session ) {
-				dprintf (D_SECURITY, "SECMAN: using temporary security session for %s.\n", m_session_key.c_str() );
-			}
-			else {
-				dprintf (D_SECURITY, "SECMAN: no cached key for %s.\n", m_session_key.c_str());
-			}
+			dprintf (D_SECURITY, "SECMAN: no cached key for %s.\n", m_session_key.c_str());
 		}
 
 		// no sessions in udp
@@ -3313,7 +3289,6 @@ SecMan::ReconcileMethodLists( const char * cli_methods, const char * srv_methods
 SecMan::SecMan() :
 	m_cached_auth_level(UNSET_PERM),
 	m_cached_raw_protocol(false),
-	m_cached_use_tmp_sec_session(false),
 	m_cached_request_authentication(SEC_REQ_UNDEFINED),
 	m_cached_return_value(false) {
 
@@ -3342,7 +3317,6 @@ SecMan::SecMan() :
 SecMan::SecMan(const SecMan & rhs/* copy */) : 
 	m_cached_auth_level(rhs.m_cached_auth_level), 
 	m_cached_raw_protocol(rhs.m_cached_raw_protocol), 
-	m_cached_use_tmp_sec_session(rhs.m_cached_use_tmp_sec_session), 
 	m_cached_request_authentication(rhs.m_cached_request_authentication),
 	m_cached_return_value(rhs.m_cached_return_value) {
 
@@ -3357,7 +3331,6 @@ SecMan &
 SecMan::operator=(SecMan && rhs)  noexcept {
 	this->m_cached_auth_level   = rhs.m_cached_auth_level;
 	this->m_cached_raw_protocol = rhs.m_cached_raw_protocol;
-	this->m_cached_use_tmp_sec_session = rhs.m_cached_use_tmp_sec_session;
 	this->m_cached_request_authentication = rhs.m_cached_request_authentication;
 	this->m_cached_policy_ad = std::move(rhs.m_cached_policy_ad);
 	this->m_cached_return_value = rhs.m_cached_return_value;
@@ -3766,6 +3739,12 @@ SecMan::getPreferredOldCryptProtocol(const std::string &name)
 bool
 SecMan::CreateNonNegotiatedSecuritySession(DCpermission auth_level, char const *sesid,char const *private_key,char const *exported_session_info,const char *auth_method,char const *peer_fqu, char const *peer_sinful, time_t duration, classad::ClassAd *policy_input, bool new_session)
 {
+	if (!private_key || !*private_key) {
+		dprintf(D_ALWAYS, "SECMAN: refusing to create non-negotiated security session %s with an empty key.\n",
+			sesid ? sesid : "(null)");
+		return false;
+	}
+
 	if (policy_input) {
 		dprintf(D_SECURITY|D_VERBOSE, "NONNEGOTIATEDSESSION: policy_input ad is:\n");
 		dPrintAd(D_SECURITY|D_VERBOSE, *policy_input);

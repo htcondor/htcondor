@@ -77,15 +77,12 @@ Behavior Options
 
  **-exit-on-key-press/-no-exit-on-key-press**
     Enable/disable tool exit via key press from keyboard.
-    Enabled by default if connected to a ``tty``.
+    Enabled by default if connected to a ``tty``. Key presses can only be
+    detected when standard input is a ``tty``.
 
  **-interval** *N*
-    Refresh interval in seconds. Defaults to 0.5 (half a second).
-
-    .. warning::
-
-        This affects key press detection for exiting. To exit immediately
-        with long intervals, press CONTROL-C.
+    Refresh interval in seconds. Defaults to 1 second.
+    Key presses are detected independently of this interval.
 
 Display Options
 '''''''''''''''
@@ -152,6 +149,12 @@ The following options control the output.
     Enable/disable refreshing output.
     If refreshing is disabled, output will be appended instead.
     Enabled by default if connected to a tty.
+
+ **-alt-screen/-no-alt-screen**
+    Enable/disable drawing refreshed output in the terminal's alternate
+    screen, which restores the previous terminal contents when the tool
+    exits. Disabling leaves the final output in the terminal. Has no effect
+    if output is not refreshed. Enabled by default.
 
 General Remarks
 ---------------

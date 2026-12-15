@@ -278,7 +278,12 @@ PWD_STORE_CRED(const char *username, const unsigned char * rawbuf, const int raw
 
 bool
 okay_for_oauth_filename(const std::string & s) {
-	for (char c: s) {
+	if (s.empty() || s == "." || s == "..") {
+		dprintf(D_SECURITY | D_VERBOSE, "ERROR: \"%s\" is not a usable file name\n", s.c_str());
+		return false;
+	}
+	for (char ch: s) {
+		unsigned char c = static_cast<unsigned char>(ch);
 		if (
 			!isalpha(c) &&
 			!isdigit(c) &&
@@ -362,8 +367,8 @@ OAUTH_STORE_CRED(const char *username, const unsigned char *cred, const int cred
 	// lookup and validate handle name
 	std::string handle;
 	if (ad && ad->LookupString("Handle", handle)) {
-		// this is user input so validate
-		if (!okay_for_oauth_filename(handle)) {
+		// this is user input so validate.  an empty handle means "no handle".
+		if (!handle.empty() && !okay_for_oauth_filename(handle)) {
 			dprintf(D_ALWAYS, "OAUTH store cred ERROR - Illegal char in Handle name.\n");
 			return FAILURE_BAD_ARGS;
 		}

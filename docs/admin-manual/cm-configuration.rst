@@ -107,8 +107,10 @@ the negotiation cycle is to match slots to submitters and their jobs.
 
 #. Iterate until the negotiator runs out of slots or jobs.
 
-       For each submitter below their floor, if any; after those, for all 
-       submitters, both in EUP order:
+       For each submitter matching
+       :macro:`NEGOTIATOR_PRIORITY_SUBMITTER_CONSTRAINT`, if any; then for
+       each submitter below their floor, if any; after those, for all
+       submitters, each in EUP order:
 
            Fetch an idle job from a *condor_schedd* holding jobs from
            that submitter.  The *condor_schedd* will present the jobs
@@ -525,6 +527,12 @@ using the ratios of the user priorities, it calculates the number of
 cores each user could get. This is their pie slice.
 (See: SLOT_WEIGHT in :ref:`startd_config_options`)
 
+If :macro:`NEGOTIATOR_PRIORITY_SUBMITTER_CONSTRAINT` is set, the
+submitters it matches (for example, every submitter from one access point)
+go first, in a priority round of their own, sharing the unclaimed slots
+among themselves without preempting anyone. See
+:ref:`Negotiator Priority Round`.
+
 If any users have a floor defined via :tool:`condor_userprio` -set-floor
 , and their current allocation of cores is below the floor, a 
 special round of the below-floor users goes first, attempting to 
@@ -556,6 +564,165 @@ slots. After contacting all users, the cycle is repeated with any
 still available slots and recomputed pie slices. The matchmaker
 continues spinning the pie until it runs out of slots or all the
 *condor_schedd* daemons say they have no more jobs.
+
+.. _Negotiator Priority Round:
+
+Priority Rounds for Favored Submitters
+''''''''''''''''''''''''''''''''''''''
+
+:index:`priority round<single: priority round; negotiation>`
+:index:`favored submitters<single: favored submitters; priority round>`
+
+Sometimes one set of submitters should get the first claim on free slots,
+ahead of fair share, without taking slots away from jobs that are
+already running. A common case is a shared pool that includes machines a
+research group paid for: the group's jobs should get those machines as
+soon as they become free, but other users' jobs already running there
+should be left to finish. A priority round gives such favored submitters
+first pick of the unclaimed slots in every negotiation cycle.
+
+Enabling a Priority Round
+"""""""""""""""""""""""""
+
+Set :macro:`NEGOTIATOR_PRIORITY_SUBMITTER_CONSTRAINT` on the central
+manager to an expression that picks the favored submitters. It is
+evaluated against each submitter ClassAd, which has the submitter's
+``Name`` (such as ``alice@example.com``) and the ``ScheddName`` of the
+access point holding its jobs. To favor every submitter on one access
+point:
+
+.. code-block:: condor-config
+
+    NEGOTIATOR_PRIORITY_SUBMITTER_CONSTRAINT = ScheddName == "ap1.example.com"
+
+There is no priority round unless this is set. A change takes effect at
+the next :tool:`condor_reconfig`. If the expression does not parse, the
+*condor_negotiator* writes an error to its log and runs no priority
+round.
+
+How the Priority Round Works
+""""""""""""""""""""""""""""
+
+Each negotiation cycle, the priority round runs after any slot bundles
+are matched and before the floor round and the fair-share round (see
+:ref:`admin-manual/cm-configuration:the negotiation cycle`).
+
+- **Who takes part.** Only the submitters that match
+  :macro:`NEGOTIATOR_PRIORITY_SUBMITTER_CONSTRAINT`. They also take part
+  in the floor and fair-share rounds that follow, like everyone else:
+  the priority round is an extra first turn, not a replacement for those
+  rounds.
+- **Which slots.** Only slots that are not claimed. The priority round
+  never preempts a job: not on a claimed slot, not for the slot's
+  ``RANK``, and not on dynamic slots to make room in a partitionable
+  slot, even when :macro:`ALLOW_PSLOT_PREEMPTION` is ``True``. The slots
+  it matches are not offered again in the later rounds of that cycle.
+- **How the slots are shared.** By fair share, as in the fair-share
+  round, but among the favored submitters only: each one's share
+  depends on its effective user priority compared to the other favored
+  submitters', not to every submitter in the pool. A share that one
+  favored submitter has no jobs for is offered to the others on the
+  next spin of the pie.
+- **Accounting.** Matches made in the priority round are charged to the
+  accountant as usual, so the favored submitters' usage and user
+  priority grow like anyone else's.
+- **Group quotas** are not enforced in the priority round.
+
+Limiting the Priority Round to Some Slots
+"""""""""""""""""""""""""""""""""""""""""
+
+Without more configuration, every slot in the pool that becomes free
+goes to the favored submitters, as long as they have idle jobs that
+match it. In a shared pool, that is often more than intended.
+:macro:`NEGOTIATOR_PRIORITY_SLOT_CONSTRAINT`, an expression evaluated
+against each slot ClassAd, limits the priority round to the slots it
+matches. The other slots are left for the floor and fair-share rounds,
+where the favored submitters compete like everyone else.
+
+For example, to give the submitters on the physics group's access point
+first claim on the machines the group bought, advertise an attribute
+on those execution points:
+
+.. code-block:: condor-config
+
+    # On the execution points the physics group bought
+    Partition = "physics"
+    STARTD_ATTRS = $(STARTD_ATTRS) Partition
+
+and match it on the central manager:
+
+.. code-block:: condor-config
+
+    NEGOTIATOR_PRIORITY_SUBMITTER_CONSTRAINT = ScheddName == "physics-ap.example.com"
+    NEGOTIATOR_PRIORITY_SLOT_CONSTRAINT = Partition == "physics"
+
+With a slot constraint, the priority round's fair share is figured over
+just the slots the constraint matches. The size of the pie is the total
+:macro:`SLOT_WEIGHT` of those slots, claimed or not, and a submitter's
+usage counts only what it holds on them. What a favored submitter holds
+elsewhere in the pool does not count against it in the priority round,
+though it still counts in the floor and fair-share rounds.
+
+For example, say the physics partition has 100 cores, and the favored
+submitters are alice and bob, with equal user priorities. Each one's
+share in the priority round is 50 cores. Alice already runs jobs on 40
+of the partition's cores, and on 200 more cores elsewhere in the pool;
+bob runs nothing. As cores in the partition become free, the priority
+round gives alice up to 10 more and bob up to 50. If bob has no idle
+jobs, his share is offered to alice on the next spin of the pie.
+
+:macro:`NEGOTIATOR_PRIORITY_SLOT_CONSTRAINT` has no effect unless
+:macro:`NEGOTIATOR_PRIORITY_SUBMITTER_CONSTRAINT` is set. If it does
+not parse, there is no priority round at all, rather than one over the
+whole pool.
+
+Interactions with Other Policies
+""""""""""""""""""""""""""""""""
+
+- **Claims held by others.** The priority round only gets slots as they
+  become free. Other submitters keep reusing the claims they hold until
+  :macro:`CLAIM_WORKLIFE` ends them, so the favored submitters' share
+  grows as those claims end.
+- **Floors.** The priority round runs before the floor round, so it can
+  take slots that a floor set with :tool:`condor_userprio` ``-setfloor``
+  would otherwise have guaranteed.
+- **Group quotas.** The priority round does not enforce group quotas, so
+  a favored submitter's accounting group can go over its quota.
+- **Preemption in later cycles.** The priority round itself never
+  preempts. But when :macro:`NEGOTIATOR_CONSIDER_PREEMPTION` is
+  ``True``, the fair-share round of a later cycle can preempt the jobs
+  the priority round started, if their submitters are over their
+  pool-wide fair share. To protect the favored access point's jobs, add
+  a clause on the slot's ``RemoteScheddName`` to
+  :macro:`PREEMPTION_REQUIREMENTS`:
+
+  .. code-block:: condor-config
+
+      PREEMPTION_REQUIREMENTS = ($(PREEMPTION_REQUIREMENTS)) && \
+          (MY.RemoteScheddName =!= "physics-ap.example.com")
+
+Monitoring the Priority Round
+"""""""""""""""""""""""""""""
+
+In each cycle that has a priority round, the *condor_negotiator* logs
+how many submitters and unclaimed slots the round was given, and how
+many slots it matched:
+
+.. code-block:: text
+
+    Phase 3.6:  Negotiating for 2 priority submitter(s) over 37 unclaimed slot(s) ...
+    Priority round finished: 12 slot(s) removed from consideration
+
+With :macro:`NEGOTIATOR_PRIORITY_SLOT_CONSTRAINT` set, it also logs how
+many of the pool's slots the constraint matches. For recent cycles, the
+negotiator ClassAd publishes the number of submitters in the priority
+round as :ad-attr:`LastNegotiationCyclePrioritySubmitters<X>`, and the
+seconds spent in it as :ad-attr:`LastNegotiationCyclePriorityDuration<X>`:
+
+.. code-block:: console
+
+    $ condor_status -negotiator -af LastNegotiationCyclePrioritySubmitters0 \
+        LastNegotiationCyclePriorityDuration0
 
 .. _Group Accounting:
 

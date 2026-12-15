@@ -120,7 +120,7 @@ bool Dagman::Config() {
 		{Throttle::MAX_PRE, {"DAGMAN_MAX_PRE_SCRIPTS", 20, 0, INT_MAX}},
 		{Throttle::MAX_HOLD, {"DAGMAN_MAX_HOLD_SCRIPTS", 20, 0, INT_MAX}},
 		{Throttle::MAX_POST, {"DAGMAN_MAX_POST_SCRIPTS", 20, 0, INT_MAX}},
-		{Throttle::MAX_INT_SUBMITS, {"DAGMAN_MAX_SUBMITS_PER_INTERVAL", MAX_SUBMITS_PER_INT_DEFAULT, 1, INT_MAX}},
+		{Throttle::MAX_INT_SUBMITS, {"DAGMAN_MAX_SUBMITS_PER_INTERVAL", 100, 1, INT_MAX}},
 	};
 
 	int admin_min_scan_int = -1;
@@ -226,7 +226,7 @@ bool Dagman::Config() {
 
 	config[conf::b::SubmitSendReschedule] = param_boolean("SUBMIT_SEND_RESCHEDULE", false);
 
-	config[conf::i::LogScanInterval] = param_integer("DAGMAN_USER_LOG_SCAN_INTERVAL", LOG_SCAN_INT_DEFAULT, 1, INT_MAX);
+	config[conf::i::LogScanInterval] = param_integer("DAGMAN_USER_LOG_SCAN_INTERVAL", 5, 1, INT_MAX);
 	if (admin_min_scan_int > 0 && config[conf::i::LogScanInterval] < admin_min_scan_int) {
 		debug_printf(DEBUG_NORMAL, "Warning: Specified scan interval %d is less than administrator limit\n",
 		             config[conf::i::LogScanInterval]);
@@ -906,7 +906,7 @@ void main_init(int argc, char** const argv) {
 
 		int submitsLimit = MAX(1, maxIdle / 10);
 		if (dagman.config[conf::i::SubmitsPerInterval] > submitsLimit) {
-			if (dagman.config[conf::i::SubmitsPerInterval] == MAX_SUBMITS_PER_INT_DEFAULT) {
+			if ( ! param_defined_by_config("DAGMAN_MAX_SUBMITS_PER_INTERVAL")) {
 				// The user hasn't changed DAGMAN_MAX_SUBMITS_PER_INTERVAL,
 				// so change it to our best guess at something that will
 				// work with DAGMAN_MAX_JOBS_IDLE.
@@ -927,7 +927,7 @@ void main_init(int argc, char** const argv) {
 		}
 
 		if (dagman.config[conf::i::LogScanInterval] > dagman.config[conf::i::SubmitsPerInterval]) {
-			if (dagman.config[conf::i::LogScanInterval] == LOG_SCAN_INT_DEFAULT) {
+			if ( ! param_defined_by_config("DAGMAN_USER_LOG_SCAN_INTERVAL")) {
 				// The user hasn't changed DAGMAN_USER_LOG_SCAN_INTERVAL,
 				// so change it to our best guess at something that will
 				// work with DAGMAN_MAX_SUBMITS_PER_INTERVAL.
@@ -1671,6 +1671,9 @@ void condor_event_timer(int /* tid */) {
 
 void main_pre_dc_init(int, char*[]) {
 	DC_Skip_Core_Init();
+	// Keep config values that match param table defaults so param_defined_by_config()
+	// can detect knobs explicitly set to their default value (i.e. throttle adjustments)
+	DC_Add_Config_Options(CONFIG_OPT_KEEP_DEFAULTS);
 #ifdef WIN32
 	_setmaxstdio(2048);
 #endif
