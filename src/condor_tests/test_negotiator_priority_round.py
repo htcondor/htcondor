@@ -190,20 +190,49 @@ def _wait_for_running(pool, schedds, total, timeout=180):
     )
 
 
+def _slot_states(slot_ads):
+    """slot name -> (State, EnteredCurrentState)"""
+    return {
+        ad.get("Name"): (ad.get("State"), ad.get("EnteredCurrentState"))
+        for ad in slot_ads
+    }
+
+
 def _wait_for_idle_pool(pool, schedds, timeout=180):
-    """Wait until both queues are empty and every slot is unclaimed."""
+    """Wait until both queues are empty, the startd says every slot is
+    unclaimed, and the collector's slot ads say the same.
+
+    The collector alone is not enough: it can lag the startd by a second or
+    more.  A scenario's claims can be made and released inside that window,
+    so the collector may still hold the slot ads from before the claims --
+    Unclaimed, but stale -- and then, after the check passes, get the Claimed
+    or Preempting ads, which is what the next scenario's negotiator would see.
+    So ask the startd directly, and wait until each collector ad has the same
+    State and EnteredCurrentState as the startd's ad.  A stale ad entered its
+    state earlier."""
+    projection = ["Name", "State", "EnteredCurrentState"]
     deadline = time.time() + timeout
-    jobs, states = [], []
+    jobs, direct, collected = [], {}, {}
     while time.time() < deadline:
         with pool.use_config():
             jobs = [ad for s in schedds for ad in s.query(projection=["ClusterId"])]
-        slots = pool.status(ad_type=htcondor.AdTypes.Startd, projection=["State"])
-        states = [s.get("State") for s in slots]
-        if not jobs and len(states) == NUM_SLOTS and all(s == "Unclaimed" for s in states):
+        direct = _slot_states(pool.direct_status(
+            htcondor.DaemonTypes.Startd, htcondor.AdTypes.Startd, projection=projection,
+        ))
+        collected = _slot_states(pool.status(
+            ad_type=htcondor.AdTypes.Startd, projection=projection,
+        ))
+        if (
+            not jobs
+            and len(direct) == NUM_SLOTS
+            and all(state == "Unclaimed" for state, _ in direct.values())
+            and collected == direct
+        ):
             return
         time.sleep(1)
     raise AssertionError(
-        f"pool did not go idle: {len(jobs)} jobs queued, slot states {states}"
+        f"pool did not go idle: {len(jobs)} jobs queued, "
+        f"startd slot states {direct}, collector slot states {collected}"
     )
 
 
