@@ -1835,6 +1835,17 @@ JICShadow::initNoFileTransfer( void )
 		return false;
 	}
 
+		// When submit planned to transfer the container image (e.g.
+		// should_transfer_files = IF_NEEDED), it rewrote ContainerImage
+		// to the basename of the transferred copy.  We are not
+		// transferring, so use the image in place, from its original path.
+	std::string container_full_path;
+	if( job_ad->LookupString( ATTR_CONTAINER_IMAGE "FullPath", container_full_path ) ) {
+		dprintf( D_FULLDEBUG, "Not transferring files, so using container image "
+				 "%s in place\n", container_full_path.c_str() );
+		job_ad->Assign( ATTR_CONTAINER_IMAGE, container_full_path );
+	}
+
 		// now that we've got the iwd we're using and all our
 		// transfer-related flags set, we can finally initialize the
 		// job's standard files.  this is shared code if we're

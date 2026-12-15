@@ -1005,7 +1005,7 @@ private:
 	  const char * sp, const char * jp,
 	  const YourStringNoCase & gt );      /* used by SetGridParams */
 
-	int process_container_input_files(std::vector<std::string> & input_files, long long * accumulate_size_kb); // call after building the input files list to find .vmx and .vmdk files in that list
+	int process_container_input_files(std::vector<std::string> & input_files, long long * accumulate_size_kb, ShouldTransferFiles_t should_transfer); // add the container image to the input files list, unless it should not be transferred
 
 	ContainerImageType image_type_from_string(std::string image) const;
 };
