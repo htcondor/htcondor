@@ -115,6 +115,11 @@
   :tool:`condor_restart` with ``-daemon librarian``.
   :jira:`3943`
 
+- The default batch mode output of :tool:`condor_q` will now show late
+  materialization factories that have no materialized jobs. The reason that
+  there are no jobs will be reported under the ``ALERTS`` heading.
+  :jira:`4043`
+
 *** 26.2.2 bugs
 
 - Fix several bugs that causes :ad-attr:`CPUsUsage` to be incorrect
