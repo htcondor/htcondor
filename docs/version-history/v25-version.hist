@@ -11,6 +11,11 @@
   clients that are version 25.14.1 or later.
   :jira:`4098`
 
+- Fixed a bug where a job that wrote its output to an ``s3://`` URL
+  signed by the access point always went on hold with "Attempt to write
+  to illegal sandbox path", even though the upload had succeeded.
+  :jira:`4154`
+
 *** 25.15.16 bugs
 
 - Fixed a bug where a large backlog of higher job priority jobs could
