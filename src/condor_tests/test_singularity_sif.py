@@ -21,7 +21,7 @@
 # assume success.
 
 import logging
-import os,sys
+import os,sys,shutil
 import pytest
 from pathlib import Path
 
@@ -168,6 +168,92 @@ def ssh_false_to_container_job(condor, running_ssh_job):
     cp = condor.run_command(['condor_ssh_to_job', '-auto-retry', f'{running_ssh_job.clusterid}.0', '/bin/false'])
     return cp
 
+#
+# Jobs that do not use file transfer, where the container image must be
+# used in place (not transferred), whether it is named by a relative or an
+# absolute path.  The personal condor's AP and EP share a FileSystemDomain,
+# so should_transfer_files = IF_NEEDED also results in no transfer.
+#
+NO_XFER_CASES = {
+    # absolute path to an image outside the job's iwd
+    "stf_no_absolute": {"stf": "NO", "image": "abs", "initialdir": None},
+    # relative path, iwd is the submit directory
+    "stf_no_relative": {"stf": "NO", "image": "rel", "initialdir": None},
+    # relative path, resolved against initialdir
+    "stf_no_relative_initialdir": {"stf": "NO", "image": "rel", "initialdir": "idir"},
+    # IF_NEEDED, but no transfer happens because the FileSystemDomains match
+    "if_needed_absolute": {"stf": "IF_NEEDED", "image": "abs", "initialdir": None},
+}
+
+
+@standup
+def no_xfer_images(test_dir):
+    # An image outside of any job's iwd, for the absolute path cases
+    abs_sif = make_empty_sif(test_dir / "images" / "abs.sif")
+    if abs_sif is None:
+        return None
+    # The same image in the submit dir and in the initialdir, for the
+    # relative cases
+    shutil.copyfile(abs_sif, test_dir / "rel.sif")
+    (test_dir / "idir").mkdir(exist_ok=True)
+    shutil.copyfile(abs_sif, test_dir / "idir" / "rel.sif")
+    return {"abs": abs_sif, "rel": "rel.sif"}
+
+
+@action(params={name: name for name in NO_XFER_CASES})
+def no_xfer_case(request):
+    return request.param, NO_XFER_CASES[request.param]
+
+
+@action
+def no_xfer_job(condor, test_dir, no_xfer_images, no_xfer_case):
+    assert no_xfer_images is not None, "could not build a sif image"
+    name, case = no_xfer_case
+    iwd = test_dir if case["initialdir"] is None else test_dir / case["initialdir"]
+    image = no_xfer_images[case["image"]]
+    expected_image = image if os.path.isabs(image) else iwd / image
+
+    job = {
+        "universe": "container",
+        "container_image": str(image),
+        # apptainer sets APPTAINER_CONTAINER (older singularity sets
+        # SINGULARITY_CONTAINER) to the absolute path of the image it ran
+        "executable": "/bin/sh",
+        "transfer_executable": "false",
+        "arguments": "\"-c 'echo IMAGE=$APPTAINER_CONTAINER; echo IMAGE=$SINGULARITY_CONTAINER'\"",
+        "should_transfer_files": case["stf"],
+        "output": f"{name}.out",
+        "error": f"{name}.err",
+        "log": f"{name}.log",
+        "leave_in_queue": "True",
+    }
+    if case["initialdir"] is not None:
+        job["initialdir"] = str(iwd)
+
+    try:
+        handle = condor.submit(job, count=1)
+    except Exception as e:
+        return {"submit_error": str(e)}
+
+    # These jobs take seconds.  A job whose image cannot be found never
+    # terminates (it is rematched forever), so don't wait long for it.
+    handle.wait(
+        condition=ClusterState.all_terminal,
+        timeout=60,
+        verbose=True,
+        fail_condition=ClusterState.any_held,
+    )
+    out = iwd / f"{name}.out"
+    err = iwd / f"{name}.err"
+    return {
+        "submit_error": None,
+        "ad": handle.query()[0],
+        "stdout": out.read_text() if out.exists() else "",
+        "stderr": err.read_text() if err.exists() else "",
+        "expected_image": str(expected_image),
+    }
+
+
 @pytest.mark.skipif(not SingularityIsWorthy(), reason="No worthy Singularity/Apptainer found")
 @pytest.mark.skipif(not UserNamespacesFunctional(), reason="User namespaces not working -- some limit hit?")
 @pytest.mark.skipif(not SingularityIsWorking(), reason="Singularity doesn't seem to be working")
@@ -181,3 +267,22 @@ class TestSingularitySIF:
             assert "hello_from_container" in ssh_to_container_job.stdout
     def test_ssh_to_container_job_exit_code(self, sif_file_fixture, ssh_false_to_container_job):
             assert ssh_false_to_container_job.returncode == 1
+
+
+@pytest.mark.skipif(not SingularityIsWorthy(), reason="No worthy Singularity/Apptainer found")
+@pytest.mark.skipif(not UserNamespacesFunctional(), reason="User namespaces not working -- some limit hit?")
+@pytest.mark.skipif(not SingularityIsWorking(), reason="Singularity doesn't seem to be working")
+class TestSingularitySIFNoFileTransfer:
+    def test_submit_succeeds(self, no_xfer_job):
+        assert no_xfer_job["submit_error"] is None, no_xfer_job["submit_error"]
+
+    def test_job_exits_zero(self, no_xfer_job):
+        assert no_xfer_job["submit_error"] is None
+        assert no_xfer_job["ad"]["ExitCode"] == 0, no_xfer_job["stderr"]
+
+    def test_image_used_in_place(self, no_xfer_job):
+        # The container must be run from its original location, not from
+        # a transferred copy in the scratch directory.
+        assert no_xfer_job["submit_error"] is None
+        assert f"IMAGE={no_xfer_job['expected_image']}\n" in no_xfer_job["stdout"], \
+            no_xfer_job["stdout"] + no_xfer_job["stderr"]
