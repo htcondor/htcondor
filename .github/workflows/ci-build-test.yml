@@ -196,6 +196,20 @@ jobs:
           }
       - name: ctests
         run: |
+          # Take MSYS/Cygwin directories (Git for Windows' usr\bin, which has
+          # perl.exe, dir.exe, sh.exe and so on) off PATH, so that test jobs, which
+          # inherit it, run native Windows programs as they would on a real pool.
+          # Only for this step: the build may still use those tools.
+          $keep = @(); $dropped = @()
+          foreach ($d in $env:PATH -split ';') {
+            if ($d -and ((Test-Path (Join-Path $d 'msys-2.0.dll')) -or (Test-Path (Join-Path $d 'cygwin1.dll')))) {
+              $dropped += $d
+            } else {
+              $keep += $d
+            }
+          }
+          $env:PATH = $keep -join ';'
+          Write-Host "Removed from PATH: $($dropped -join '; ')"
           $env:ASAN_OPTIONS = "log_path='$pwd/__build/asan.log':exit_code=0"
           cd __build && ctest -C Debug -j 20 --repeat-until-fail 1 -R "unit_test_macro_expand|job_foreach"
 
