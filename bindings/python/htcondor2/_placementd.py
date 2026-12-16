@@ -45,35 +45,41 @@ class Placementd():
         username : str,
         authorizations : str,
         project : Optional[str] = None,
+        condor_id : Optional[str] = None,
     ) -> classad.ClassAd:
         """
         Request a user placement token.
 
         :param username:  Foreign identifier of the user who'll use the token.
         :param authorizations:  What authorizations token should grant.
-        :param project:  What AP porject should jobs be tied to
+        :param project:  What AP project should jobs be tied to.
+        :param condor_id:  Which Condor Id to use, if user has more than one.
 
         :return:  A ClassAd with the token and additional information.
         """
-        return _placement_user_login(self._addr, username, authorizations, project)
+        return _placement_user_login(self._addr, username, authorizations, project, condor_id)
 
     def queryUsers(self,
         username : Optional[str] = None,
+        condor_id : Optional[str] = None,
     ) -> List[classad.ClassAd]:
         """
         Query information about users who are currently authorized.
 
         :param username:  Foreign dentifier of a specific user.
             :py:obj:`None` will return information about all users.
+        :param condor_id:  Specific Condor identity to query for.
+            :py:obj:`None` will return information about all relevant identities.
 
         :return:  A list ClassAds with information about each user.
         """
-        return _placement_query_users(self._addr, username)
+        return _placement_query_users(self._addr, username, condor_id)
 
     def queryTokens(self,
         username : Optional[str] = None,
         valid_only : bool = False,
         token_id : Optional[str] = None,
+        condor_id : Optional[str] = None,
     ) -> List[classad.ClassAd]:
         """
         Query information about issued tokens.
@@ -85,13 +91,17 @@ class Placementd():
         :param token_id:  Token unique id (i.e. jti claim).
             If not :py:obj:`None`, return information only about the token
             with the given id.
+        :param condor_id:  Condor identity.
+            If not :py:obj:`None`, return information only about tokens for
+            the given identity.
 
         :return:  A list ClassAds with information about each token.
         """
-        return _placement_query_tokens(self._addr, username, valid_only, token_id)
+        return _placement_query_tokens(self._addr, username, valid_only, token_id, condor_id)
 
     def queryAuthorizations(self,
         username : Optional[str] = None,
+        condor_id : Optional[str] = None,
     ) -> List[classad.ClassAd]:
         """
         Query information about defined authorizations.
@@ -99,8 +109,9 @@ class Placementd():
         :param username:  Foreign dentifier of a specific user.
             If not :py:obj:`None`, return information only about
             authorizations granted to the specified user.
+        :param condor_id:  Condor identity.
 
         :return:  A list ClassAds with information about each user.
         """
-        return _placement_query_authorizations(self._addr, username)
+        return _placement_query_authorizations(self._addr, username, condor_id)
 

@@ -35,7 +35,7 @@ GCC_DIAG_ON(cast-qual)
 
 struct UserMapEntry
 {
-	std::string ap_id;
+	std::string condor_id;
 	std::string authz;
 	std::string projects;
 	time_t exp{0};
@@ -77,7 +77,7 @@ public:
 	int m_update_collector_interval{300};
 	int m_read_mapfiles_tid{-1};
 
-	std::map<std::string, UserMapEntry> m_users;
+	std::multimap<std::string, UserMapEntry> m_users;
 	std::map<std::string, AuthzMapEntry> m_authz;
 	std::string m_databaseFile;
 	sqlite3* m_db{nullptr};
@@ -295,7 +295,7 @@ bool PlacementDaemon::ReadUserMapFile()
 		}
 
 		// foreign-id => ap-id, authz, projects, expiration
-		m_users[items[0]] = UserMapEntry{items[1], items[2], items[4], exp};
+		m_users.emplace(items[0], UserMapEntry{items[1], items[2], items[4], exp});
 	}
 
 	fclose(map_fp);
@@ -370,6 +370,7 @@ int PlacementDaemon::command_user_login(int cmd, Stream* stream)
 	ClassAd result_ad;
 	ReliSock* rsock = (ReliSock*)stream;
 	std::string user_name;
+	std::string req_condor_id;
 	std::string project; // project requested for this token
 	std::string authz_list; // authz requested for this token
 	std::vector<std::string> full_authz_list; // all authz from the mapfile
@@ -402,18 +403,32 @@ int PlacementDaemon::command_user_login(int cmd, Stream* stream)
 		result_ad.Assign(ATTR_ERROR_CODE, 2);
 		goto send_reply;
 	}
+	cmd_ad.LookupString("CondorId", req_condor_id);
 	cmd_ad.LookupString("Project", project);
 	cmd_ad.LookupString("Authorizations", authz_list);
 
-	user_it = m_users.find(user_name);
-	if (user_it == m_users.end()) {
-		dprintf(D_FULLDEBUG, "User %s is not authorized\n", user_name.c_str());
-		result_ad.Assign(ATTR_ERROR_STRING, "User not authorized");
-		result_ad.Assign(ATTR_ERROR_CODE, 3);
-		goto send_reply;
+	{
+		auto [user_begin, user_end] = m_users.equal_range(user_name);
+		for (auto it = user_begin; it != user_end; it++) {
+			if (req_condor_id.empty() && it != user_begin) {
+				dprintf(D_FULLDEBUG, "User %s has multiple mappings and one wasn't provided\n", user_name.c_str());
+				result_ad.Assign(ATTR_ERROR_STRING, "User has multiple mappings");
+				result_ad.Assign(ATTR_ERROR_CODE, 13);
+				goto send_reply;
+			}
+			if (req_condor_id.empty() || it->second.condor_id == req_condor_id) {
+				user_it = it;
+			}
+		}
+		if (user_it == m_users.end()) {
+			dprintf(D_FULLDEBUG, "User %s is not authorized\n", user_name.c_str());
+			result_ad.Assign(ATTR_ERROR_STRING, "User not authorized");
+			result_ad.Assign(ATTR_ERROR_CODE, 3);
+			goto send_reply;
+		}
 	}
 
-	token_identity = user_it->second.ap_id;
+	token_identity = user_it->second.condor_id;
 
 	if (!project.empty()) {
 		bool found = false;
@@ -621,7 +636,7 @@ int PlacementDaemon::command_query_users(int cmd, Stream* stream)
 	const char * cmd_name = getCommandStringSafe(cmd);
 	ClassAd cmd_ad;
 	std::string username;
-	int rc;
+	std::string condor_id;
 
 	dprintf( D_FULLDEBUG, "In command_query_users\n" );
 
@@ -640,87 +655,33 @@ int PlacementDaemon::command_query_users(int cmd, Stream* stream)
 	// done reading input command stream
 	stream->encode();
 
-	cmd_ad.LookupString("Username", username);
+	cmd_ad.LookupString("UserName", username);
+	cmd_ad.LookupString("CondorId", condor_id);
 
 	ClassAd summary_ad;
 	summary_ad.Assign("MyType", "Summary");
 
-	struct reply_rec {
-		std::string sub;
-		std::string authz;
-		std::string projects;
-		time_t token_exp;
-		time_t mapping_exp;
-	};
-
-	std::map<std::string, reply_rec> reply_users;
-	if (username.empty()) {
-		for (const auto& [name, entry]: m_users) {
-			reply_users[name] = {entry.ap_id, entry.authz, entry.projects, 0, entry.exp};
-		}
-	} else if (m_users.find(username) != m_users.end()) {
-		reply_users[username] = {m_users[username].ap_id, m_users[username].authz, m_users[username].projects, 0, m_users[username].exp};
-	}
-
-	sqlite3_stmt* stmt = nullptr;
-	if (username.empty()) {
-		if (sqlite3_prepare_v2(m_db, "SELECT foreign_id, token_exp, ap_id FROM placementd_tokens WHERE token_exp >= ?1 ;", -1, &stmt, nullptr) != SQLITE_OK ||
-			sqlite3_bind_int64(stmt, 1, (sqlite3_int64)time(nullptr)) != SQLITE_OK)
-		{
-			dprintf(D_ERROR, "sqlite3_prepare failed: %s\n", sqlite3_errmsg(m_db));
-			sqlite3_finalize(stmt);
-			return FALSE;
-		}
-	} else {
-		if (sqlite3_prepare_v2(m_db, "SELECT foreign_id, token_exp, ap_id FROM placementd_tokens WHERE token_exp >= ?1 AND foreign_id=?2 ;", -1, &stmt, nullptr) != SQLITE_OK ||
-			sqlite3_bind_int64(stmt, 1, (sqlite3_int64)time(nullptr)) != SQLITE_OK ||
-			sqlite3_bind_text(stmt, 2, username.c_str(), -1, SQLITE_STATIC) != SQLITE_OK)
-		{
-			dprintf(D_ERROR, "sqlite3_prepare failed: %s\n", sqlite3_errmsg(m_db));
-			sqlite3_finalize(stmt);
-			return FALSE;
-		}
-	}
-
-	while ( (rc = sqlite3_step(stmt)) == SQLITE_ROW ) {
-		const char* rec_user = (const char*)sqlite3_column_text(stmt, 0);
-		time_t rec_exp = sqlite3_column_int(stmt, 1);
-		const char* rec_sub = (const char*)sqlite3_column_text(stmt, 2);
-			// TODO add project?
-		auto reply_it = reply_users.find(rec_user);
-		if (reply_it == reply_users.end()) {
-			reply_users[rec_user].token_exp = rec_exp;
-			reply_users[rec_user].sub = rec_sub;
-		} else if (rec_exp > reply_it->second.token_exp) {
-			reply_it->second.token_exp = rec_exp;
-			reply_it->second.sub = rec_sub;
-		}
-	}
-	if (rc != SQLITE_DONE) {
-		dprintf(D_ERROR, "sqlite3_step returned %d\n", rc);
-		sqlite3_finalize(stmt);
-		return FALSE;
-	}
-
-	sqlite3_finalize(stmt);
-
 	ClassAd user_ad;
 
-	for (const auto& [username, rec]: reply_users) {
+	for (const auto& [name, entry]: m_users) {
+		if (!username.empty() && username != name) {
+			continue;
+		}
+		if (!condor_id.empty() && condor_id != entry.condor_id) {
+			continue;
+		}
 		user_ad.Clear();
-		user_ad.Assign("UserName", username);
-		user_ad.Assign("CondorId", rec.sub);
-		user_ad.Assign("ApUserId", rec.sub); // Deprecated in 26.3
-		user_ad.Assign("TokenExpiration", rec.token_exp);
-		user_ad.Assign("MappingExpiration", rec.mapping_exp);
-		user_ad.Assign("MappingExpration", rec.mapping_exp); // old typo replaced in 26.3
-		if (!rec.projects.empty()) {
-			user_ad.Assign("Projects", rec.projects);
+		user_ad.Assign("UserName", name);
+		user_ad.Assign("CondorId", entry.condor_id);
+		user_ad.Assign("ApUserId", entry.condor_id); // Deprecated in 26.3
+		user_ad.Assign("MappingExpiration", entry.exp);
+		user_ad.Assign("MappingExpration", entry.exp); // old typo replaced in 26.3
+		if (!entry.projects.empty()) {
+			user_ad.Assign("Projects", entry.projects);
 		}
-		if (!rec.authz.empty()) {
-			user_ad.Assign("Authorizations", rec.authz);
+		if (!entry.authz.empty()) {
+			user_ad.Assign("Authorizations", entry.authz);
 		}
-		user_ad.Assign("Authorized", m_users.find(username) != m_users.end());
 		if (!putClassAd(stream, user_ad)) {
 			dprintf(D_ALWAYS, "Error sending user ad for %s command\n", cmd_name);
 			return FALSE;
@@ -742,6 +703,7 @@ int PlacementDaemon::command_query_tokens(int cmd, Stream* stream)
 	ClassAd cmd_ad;
 	std::string jti;
 	std::string username;
+	std::string condor_id;
 	bool valid_only = false;
 
 	dprintf( D_FULLDEBUG, "In command_query_tokens\n" );
@@ -762,7 +724,8 @@ int PlacementDaemon::command_query_tokens(int cmd, Stream* stream)
 	stream->encode();
 
 	cmd_ad.LookupString("TokenId", jti);
-	cmd_ad.LookupString("Username", username);
+	cmd_ad.LookupString("UserName", username);
+	cmd_ad.LookupString("CondorId", condor_id);
 	cmd_ad.LookupBool("ValidOnly", valid_only);
 
 	ClassAd summary_ad;
@@ -774,21 +737,25 @@ int PlacementDaemon::command_query_tokens(int cmd, Stream* stream)
 	std::string where_str;
 	bool bind_jti = false;
 	bool bind_username = false;
+	bool bind_condor_id = false;
 	if (!jti.empty()) {
 		bind_jti = true;
 		formatstr(where_str, "WHERE token_jti=?1 ");
-	} else if (!username.empty() || valid_only) {
+	} else if (!username.empty() || !condor_id.empty() || valid_only) {
 		where_str = "WHERE ";
 		if (!username.empty()) {
 			bind_username = true;
-			formatstr_cat(where_str, "foreign_id=?2 ");
+			formatstr_cat(where_str, "foreign_id=?2 AND ");
 		}
-		if (!username.empty() && valid_only) {
-			where_str += "AND ";
+		if (!condor_id.empty()) {
+			bind_condor_id = true;
+			formatstr_cat(where_str, "ap_id=?3 AND ");
 		}
 		if (valid_only) {
-			formatstr_cat(where_str, "token_exp >= %lld", (long long)time(nullptr));
+			formatstr_cat(where_str, "token_exp >= %lld AND ", (long long)time(nullptr));
 		}
+		// Remove the trailing ' AND '
+		where_str.erase(where_str.length() - 5);
 	}
 	formatstr(stmt_str, "SELECT foreign_id, ap_id, authz, token_jti, token_exp, token_project FROM placementd_tokens %s;", where_str.c_str());
 
@@ -800,7 +767,8 @@ int PlacementDaemon::command_query_tokens(int cmd, Stream* stream)
 		return false;
 	}
 	if ((bind_jti && sqlite3_bind_text(stmt, 1, jti.c_str(), -1, SQLITE_STATIC) != SQLITE_OK) ||
-		(bind_username && sqlite3_bind_text(stmt, 2, username.c_str(), -1, SQLITE_STATIC) != SQLITE_OK))
+		(bind_username && sqlite3_bind_text(stmt, 2, username.c_str(), -1, SQLITE_STATIC) != SQLITE_OK) ||
+		(bind_condor_id && sqlite3_bind_text(stmt, 3, condor_id.c_str(), -1, SQLITE_STATIC) != SQLITE_OK))
 	{
 		dprintf(D_ERROR, "sqlite3_bind failed: %s\n", sqlite3_errmsg(m_db));
 		sqlite3_finalize(stmt);
@@ -848,6 +816,7 @@ int PlacementDaemon::command_query_authorizations(int cmd, Stream* stream)
 	const char * cmd_name = getCommandStringSafe(cmd);
 	ClassAd cmd_ad;
 	std::string username;
+	std::string condor_id;
 
 	dprintf( D_FULLDEBUG, "In command_query_authorizations\n" );
 
@@ -866,7 +835,8 @@ int PlacementDaemon::command_query_authorizations(int cmd, Stream* stream)
 	// done reading input command stream
 	stream->encode();
 
-	cmd_ad.LookupString("Username", username);
+	cmd_ad.LookupString("UserName", username);
+	cmd_ad.LookupString("CondorId", condor_id);
 
 	ClassAd summary_ad;
 	summary_ad.Assign("MyType", "Summary");
@@ -874,10 +844,21 @@ int PlacementDaemon::command_query_authorizations(int cmd, Stream* stream)
 	ClassAd reply_ad;
 
 	std::vector<std::string> user_authz;
-	auto user_it = m_users.find(username);
-	if (user_it != m_users.end()) {
-		user_authz = split(user_it->second.authz);
-	} else if (!username.empty()) {
+	auto user_it = m_users.end();
+	auto [user_begin, user_end] = m_users.equal_range(username);
+	for (auto it = user_begin; it != user_end; it++) {
+		if (condor_id.empty() && it != user_begin) {
+			dprintf(D_FULLDEBUG, "User %s has multiple mappings and one wasn't provided\n", username.c_str());
+			summary_ad.Assign(ATTR_ERROR_STRING, "User has multiple mappings");
+			summary_ad.Assign(ATTR_ERROR_CODE, 13);
+			goto send_summary;
+		}
+		if (condor_id.empty() || it->second.condor_id == condor_id) {
+			user_it = it;
+			user_authz = split(user_it->second.authz);
+		}
+	}
+	if (!username.empty() && user_it == m_users.end()) {
 		dprintf(D_FULLDEBUG, "User %s is not authorized\n", username.c_str());
 		summary_ad.Assign(ATTR_ERROR_STRING, "User not authorized");
 		summary_ad.Assign(ATTR_ERROR_CODE, 3);

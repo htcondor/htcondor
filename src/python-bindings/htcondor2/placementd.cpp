@@ -1,12 +1,13 @@
 static PyObject *
 _placement_user_login(PyObject *, PyObject * args) {
-	// _placement_user_login(addr, username, authorizations, project, requester)
+	// _placement_user_login(addr, username, authorizations, project, condor_id)
 
 	const char * addr = nullptr;
 	const char * username = nullptr;
 	const char * authz = nullptr;
 	const char * project = nullptr;
-	if (! PyArg_ParseTuple(args, "sssz", & addr, & username, & authz, & project)) {
+	const char * condor_id = nullptr;
+	if (! PyArg_ParseTuple(args, "ssszz", & addr, & username, & authz, & project, & condor_id)) {
 		// PyArg_ParseTuple() has already set an exception for us.
 		return nullptr;
 	}
@@ -25,6 +26,9 @@ _placement_user_login(PyObject *, PyObject * args) {
 	cmd_ad.Assign("Authorizations", authz);
 	if (project) {
 		cmd_ad.Assign("Project", project);
+	}
+	if (condor_id) {
+		cmd_ad.Assign("CondorId", condor_id);
 	}
 
 	if ( !putClassAd(sock, cmd_ad) || !sock->end_of_message()) {
@@ -60,11 +64,12 @@ _placement_user_login(PyObject *, PyObject * args) {
 
 static PyObject *
 _placement_query_users(PyObject *, PyObject * args) {
-	// _placement_query_users(addr, username)
+	// _placement_query_users(addr, username, condor_id)
 
 	const char * addr = nullptr;
 	const char * username = nullptr;
-	if (! PyArg_ParseTuple(args, "sz", & addr, & username)) {
+	const char * condor_id = nullptr;
+	if (! PyArg_ParseTuple(args, "szz", & addr, & username, & condor_id)) {
 		// PyArg_ParseTuple() has already set an exception for us.
 		return nullptr;
 	}
@@ -80,6 +85,9 @@ _placement_query_users(PyObject *, PyObject * args) {
 	ClassAd cmd_ad;
 	if (username) {
 		cmd_ad.Assign("UserName", username);
+	}
+	if (condor_id) {
+		cmd_ad.Assign("CondorId", condor_id);
 	}
 
 	if ( !putClassAd(sock, cmd_ad) || !sock->end_of_message()) {
@@ -127,13 +135,14 @@ _placement_query_users(PyObject *, PyObject * args) {
 
 static PyObject *
 _placement_query_tokens(PyObject *, PyObject * args) {
-	// _placement_query_tokens(addr, username, valid_only)
+	// _placement_query_tokens(addr, username, valid_only, condor_id)
 
 	const char * addr = nullptr;
 	const char * username = nullptr;
 	int valid_only = false;
 	const char * token_id = nullptr;
-	if (! PyArg_ParseTuple(args, "szpz", & addr, & username, & valid_only, & token_id)) {
+	const char * condor_id = nullptr;
+	if (! PyArg_ParseTuple(args, "szpzz", & addr, & username, & valid_only, & token_id, & condor_id)) {
 		// PyArg_ParseTuple() has already set an exception for us.
 		return nullptr;
 	}
@@ -152,6 +161,9 @@ _placement_query_tokens(PyObject *, PyObject * args) {
 	}
 	if (username) {
 		cmd_ad.Assign("UserName", username);
+	}
+	if (condor_id ) {
+		cmd_ad.Assign("CondorId", condor_id);
 	}
 	cmd_ad.Assign("ValidOnly", (bool)valid_only);
 
@@ -202,11 +214,12 @@ _placement_query_tokens(PyObject *, PyObject * args) {
 
 static PyObject *
 _placement_query_authorizations(PyObject *, PyObject * args) {
-	// _placement_query_authorizations(addr, username)
+	// _placement_query_authorizations(addr, username, condor_id)
 
 	const char * addr = nullptr;
 	const char * username = nullptr;
-	if (! PyArg_ParseTuple(args, "sz", & addr, & username)) {
+	const char * condor_id = nullptr;
+	if (! PyArg_ParseTuple(args, "szz", & addr, & username, & condor_id)) {
 		// PyArg_ParseTuple() has already set an exception for us.
 		return nullptr;
 	}
@@ -222,6 +235,9 @@ _placement_query_authorizations(PyObject *, PyObject * args) {
 	ClassAd cmd_ad;
 	if (username) {
 		cmd_ad.Assign("UserName", username);
+	}
+	if (condor_id) {
+		cmd_ad.Assign("CondorId", condor_id);
 	}
 
 	if ( !putClassAd(sock, cmd_ad) || !sock->end_of_message()) {
