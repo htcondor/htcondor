@@ -188,7 +188,7 @@ UserProc::getTasksExitStatus(std::vector<UserProc *> *proc_list, int & status, c
 
 	// return the consensus
 	for (auto *job: *proc_list) {
-		if ( ! job->isTask()) continue;
+		if ( ! job->isTask() || job->ThisProcRunsAlongsideMainProc()) continue;
 		if (WIFSIGNALED(job->exit_status)) {
 			if ( ! signal) signal = job->exit_status;
 		} else {

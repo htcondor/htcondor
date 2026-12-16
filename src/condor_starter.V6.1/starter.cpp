@@ -3345,12 +3345,20 @@ Starter::cleanupJobs( void )
 		// Now that we're done with HOOK_JOB_EXIT and transfering
 		// files, we can finally go through the m_reaped_job_list and
 		// call JobExit() on all the procs in there.
-	auto listit = m_reaped_job_list.begin();
-	while (listit != m_reaped_job_list.end()) {
-		auto *job = *listit;
-		if( job->JobExit() ) {
-			listit = m_reaped_job_list.erase(listit);
-			delete job;
+	for (auto * job : m_reaped_job_list) {
+		// Where there are multiple tasks only the final
+		// OSProc task will actually call jic->notifyJobExit
+		// We call this for every task only because the derived classes
+		// may want to do some cleanup. We have to call JobExit() before
+		// we delete any of the tasks because the final task needs to see
+		// the earlier tasks in order to do final aggregation.
+		dprintf(D_ZKM, "calling JobExit() for %s %s%d pid=%d\n",
+			job->prefix_c_str(),
+			job->ThisProcRunsAlongsideMainProc() ? "" : (job->isTask() ? "task" : "nontask"),
+			job->taskId(),
+			job->GetJobPid());
+		if (job->JobExit()) {
+			// everything is good.
 		} else {
 				// This could fail because either we're talking to a
 				// shadow and got disconnected, or we're talking to
@@ -3361,6 +3369,14 @@ Starter::cleanupJobs( void )
 					 "lease to expire or for a reconnect attempt\n" );
 			return false;
 		}
+	}
+
+	// now that we have finally notified the jic of job exit we can delete the tasks.
+	// deleting the job tasks is what closes the SSH listener.
+	for (auto listit = m_reaped_job_list.begin(); listit !=  m_reaped_job_list.end(); /*no incr*/) {
+		auto *job = *listit;
+		listit = m_reaped_job_list.erase(listit);
+		delete job;
 	}
 
 	// If setup failed and we should hold the job, notify the startd

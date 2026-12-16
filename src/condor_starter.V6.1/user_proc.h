@@ -134,6 +134,7 @@ public:
 	bool isTask() const { return ! name; }
 	void skipFutureTasks(int code) { m_skipFutureTasks = code; }
 	int shouldSkipFutureTasks() { return m_skipFutureTasks; }
+	const char * prefix_c_str() { return name ? name : ""; }
 
 		/** Check if user's job process has actually been started yet.
 			For instance, it may not have been forked yet because we're

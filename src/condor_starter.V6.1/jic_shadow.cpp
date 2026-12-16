@@ -1162,7 +1162,7 @@ JICShadow::notifyJobExit( int exit_status, int reason,
 }
 
 int
-JICShadow::notifyJobTermination( UserProc *user_proc )
+JICShadow::notifyJobTermination( [[maybe_unused]] UserProc *user_proc )
 {
 	int rval = 0;
 	ClassAd ad;
@@ -1173,7 +1173,7 @@ JICShadow::notifyJobTermination( UserProc *user_proc )
 		dprintf(D_ALWAYS, "JICShadow::notifyJobTermination(): "
 			"Sending mock terminate event.\n");
 
-		user_proc->PublishUpdateAd( &ad );
+		starter->publishJobExitAd(&ad);
 
 		rval = REMOTE_CONDOR_job_termination(ad);
 	}
