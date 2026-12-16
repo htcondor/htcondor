@@ -12,9 +12,7 @@ Version 25.0.17
 
 Release Notes:
 
-.. HTCondor version 25.0.17 released on December 17, 2026.
-
-- HTCondor version 25.0.17 planned release date is December 17, 2026.
+- HTCondor version 25.0.17 released on December 17, 2026.
 
 New Features:
 
@@ -22,7 +20,7 @@ New Features:
 
 Bugs Fixed:
 
-.. include-history:: bugs 25.0.17
+.. include-history:: bugs 24.0.26 25.0.17
 
 Version 25.0.15
 ---------------
