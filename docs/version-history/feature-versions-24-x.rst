@@ -6,6 +6,21 @@ These are Long Term Support (LTS) versions of HTCondor. As usual, only bug fixes
 (and potentially, ports to new platforms) will be provided in future
 24.12.y versions. New features will be added in the 25.x.y feature versions.
 
+Version 24.12.26
+----------------
+
+Release Notes:
+
+- HTCondor version 24.12.26 released on December 17, 2026.
+
+New Features:
+
+.. include-history:: features 24.12.26 24.0.26
+
+Bugs Fixed:
+
+.. include-history:: bugs 24.12.26 24.0.26
+
 Version 24.12.24
 ----------------
 

@@ -1289,6 +1289,22 @@ fi
 # configuration
 
 %changelog
+* Wed Dec 16 2026 Tim Theisen <tim@cs.wisc.edu> - 24.12.26-1
+- Fixes for security issues
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0003.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0004.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0005.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0006.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0007.html
+
+* Wed Dec 16 2026 Tim Theisen <tim@cs.wisc.edu> - 24.0.26-1
+- Fixes for security issues
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0003.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0004.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0005.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0006.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0007.html
+
 * Fri Nov 27 2026 Tim Theisen <tim@cs.wisc.edu> - 24.12.25-1
 - HTCONDOR-4110
 

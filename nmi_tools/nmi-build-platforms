@@ -16,7 +16,7 @@ docker://htcondor/nmi-build:x86_64_Debian13-24122300
 docker://htcondor/nmi-build:x86_64_openSUSE15-24122300
 docker://htcondor/nmi-build:x86_64_Ubuntu22-24122300
 docker://htcondor/nmi-build:x86_64_Ubuntu24-24122300
-x86_64_macOS13
+#x86_64_macOS13
 # Windows 9 is really Windows 10 in disquise
 x86_64_Windows9
 
