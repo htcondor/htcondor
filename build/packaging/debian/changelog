@@ -1,4 +1,15 @@
-condor (24.0.25-1) stable; urgency=medium
+condor (24.0.26-1) stable; urgency=high
+
+  * Fixes for security issues
+  * https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0003.html
+  * https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0004.html
+  * https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0005.html
+  * https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0006.html
+  * https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0007.html
+
+ -- Tim Theisen <tim@cs.wisc.edu>  Wed, 16 Dec 2026 11:14:00 -0600
+
+condor (24.0.25-1) stable; urgency=high
 
   * HTCONDOR-4110
 
