@@ -1,11 +1,5 @@
 *** 25.15.17 bugs
 
-- *Security Item*: This release of HTCondor fixes a security-related bug described at
-
-  - `http://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0008 <http://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0008>`_.
-
-  :jira:`4124`
-
 - Fixed a bug where a large backlog of higher job priority jobs could
   exhaust the *condor_schedd*'s offer budget for a negotiation cycle and
   starve a lower priority auto cluster, even when matching slots were idle.
