@@ -1,16 +1,68 @@
-condor (24.0.25-1) stable; urgency=medium
+condor (25.15.17-1) stable; urgency=high
+
+  * Fixes for security issues
+  * https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0003.html
+  * https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0004.html
+  * https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0005.html
+  * https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0006.html
+  * https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0007.html
+  * https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0008.html
+  * Fix bug where lower priority jobs were not scheduled with slots available
+  * Fix recent bug where the HOLD_IF_DISK_EXCEEDED policy never evicted jobs
+
+ -- Tim Theisen <tim@cs.wisc.edu>  Wed, 16 Dec 2026 14:33:00 -0600
+
+condor (25.0.17-1) stable; urgency=high
+
+  * Fixes for security issues
+  * https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0003.html
+  * https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0004.html
+  * https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0005.html
+  * https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0006.html
+  * https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0007.html
+  * Fix condor_watch_q bug to show the correct job state after a checkpoint
+  * Fix condor_shadow job history rotation to not lose epoch records
+  * Fix condor_userprio bug to not show bogus resource usage when none exists
+  * Fix a bug that could cause the schedd to exit when $$() expansion fails
+  * HTCondor now closes files as the job owner to work better with Lustre
+
+ -- Tim Theisen <tim@cs.wisc.edu>  Wed, 16 Dec 2026 13:20:00 -0600
+
+condor (24.12.26-1) stable; urgency=high
+
+  * Fixes for security issues
+  * https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0003.html
+  * https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0004.html
+  * https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0005.html
+  * https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0006.html
+  * https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0007.html
+
+ -- Tim Theisen <tim@cs.wisc.edu>  Wed, 16 Dec 2026 12:33:00 -0600
+
+condor (24.0.26-1) stable; urgency=high
+
+  * Fixes for security issues
+  * https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0003.html
+  * https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0004.html
+  * https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0005.html
+  * https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0006.html
+  * https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0007.html
+
+ -- Tim Theisen <tim@cs.wisc.edu>  Wed, 16 Dec 2026 11:14:00 -0600
+
+condor (24.0.25-1) stable; urgency=high
 
   * HTCONDOR-4110
 
  -- Tim Theisen <tim@cs.wisc.edu>  Fri, 27 Nov 2026 10:41:00 -0600
 
-condor (24.12.25-1) stable; urgency=medium
+condor (24.12.25-1) stable; urgency=high
 
   * HTCONDOR-4110
 
  -- Tim Theisen <tim@cs.wisc.edu>  Fri, 27 Nov 2026 10:32:00 -0600
 
-condor (25.0.16-1) stable; urgency=medium
+condor (25.0.16-1) stable; urgency=high
 
   * HTCONDOR-4110
 

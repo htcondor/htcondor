@@ -1,3 +1,21 @@
+*** 24.12.26 bugs
+
+*** 24.0.26 bugs
+
+- *Security Items*: This release of HTCondor fixes security-related bugs described at
+
+  - `http://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0003 <http://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0003>`_.
+
+  - `http://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0004 <http://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0004>`_.
+
+  - `http://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0005 <http://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0005>`_.
+
+  - `http://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0006 <http://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0006>`_.
+
+  - `http://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0007 <http://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0007>`_.
+
+  :jira:`4124`
+
 *** 24.12.24 bugs
 
 *** 24.0.24 bugs
