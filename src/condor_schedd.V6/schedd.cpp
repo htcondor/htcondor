@@ -10766,20 +10766,18 @@ Scheduler::spawnJobHandlerRaw( shadow_rec* srec, const char* path,
 	// server.
 	//
 	// Pass only the entries this shadow will look up: the job's OS
-	// user (chosen the same way as init_user_ids_from_ad()) and the
-	// condor user.  A recycled shadow only gets jobs of the same user.
-	// The schedd's cache holds every user it has ever seen, with
-	// their supplementary groups.  Passing all of it once put one
-	// environment string over the kernel's MAX_ARG_STRLEN (128 KiB),
-	// and every shadow spawn then failed with E2BIG.
+	// user (stripped of any domain, as init_user_ids_from_ad() does)
+	// and the condor user.  A recycled shadow only gets jobs of the
+	// same user.  The schedd's cache holds every user it has ever
+	// seen, with their supplementary groups.  Passing all of it once
+	// put one environment string over the kernel's MAX_ARG_STRLEN
+	// (128 KiB), and every shadow spawn then failed with E2BIG.
 	if (passwd_cache *p = pcache()) {
 		std::vector<std::string> users;
-		std::string os_user;
-		if (job_ad->EvaluateAttrString(ATTR_OS_USER, os_user) && !os_user.empty()) {
-			users.emplace_back(os_user);
-		} else if (job_ad->EvaluateAttrString(ATTR_USER, os_user)) {
+		JobQueueJob *jq_job = GetJobAd(*job_id);
+		if (jq_job && jq_job->ownerinfo && jq_job->ownerinfo->OsUser()) {
 			std::string buf;
-			const char *owner = name_of_user(os_user.c_str(), buf);
+			const char *owner = name_of_user(jq_job->ownerinfo->OsUser(), buf);
 			if (owner && *owner) {
 				users.emplace_back(owner);
 			}
