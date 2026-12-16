@@ -8299,10 +8299,23 @@ FileTransfer::ExpandFileTransferList( char const *src_path, char const *dest_dir
 			if(! fullpath(src_path)) {
 				// dprintf( D_ZKM, ">>> preserving relative path of relative path %s\n", src_path );
 
-				if( destination.length() > 0 ) { destination += DIR_DELIM_CHAR; }
-				destination += src_path;
+				// src_path is relative to the iwd, and when preserving
+				// relative paths, so is the destination.  When we're
+				// recursing, dest_dir is our parent's destination, which
+				// is already a prefix of src_path; don't add it twice.
+				// (Otherwise, dest_dir is empty.)
+				if( starts_with( src_path, destination ) ) {
+					destination = src_path;
+				} else {
+					destination += src_path;
+				}
 
-				if( pathsAlreadyPreserved.find( src_path ) == pathsAlreadyPreserved.end() ) {
+				if( pathsAlreadyPreserved.find( src_path ) != pathsAlreadyPreserved.end() ) {
+					// An earlier entry already created this directory
+					// in the correct place; don't send a duplicate (which
+					// would otherwise have the wrong destination).
+					expanded_list.pop_back();
+				} else {
 					// dprintf( D_ZKM, "Creating '%s' for '%s'\n", src_path, src_path );
 
 					// ExpandParentDirectories() adds this back in the correct place.
