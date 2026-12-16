@@ -3527,7 +3527,7 @@ int SubmitHash::ReportCommonMistakes()
 		} else {
 			RunAsOwnerCredD.set(param("CREDD_HOST"));
 		}
-		if (! RunAsOwnerCredD) {
+		if (! RunAsOwnerCredD && ! clusterAd) {
 			push_error(stderr, "run_as_owner requires a valid CREDD_HOST configuration macro\n");
 			ABORT_AND_RETURN(1);
 		}

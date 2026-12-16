@@ -44,6 +44,10 @@
   echoing the terminate event for a job that terminated normally with a negative exit code.
   :jira:`4130`
 
+- Fixed a bug where use of :subcom:`run_as_owner` would cause jobs to fail to materialize
+  when the submit was using late materialization in the *condor_schedd*.
+  :jira:`4156`
+
 *** 26.0.2 bugs
 
 - :tool:`condor_tail` should now work on files larger than 2 Gb in size.
