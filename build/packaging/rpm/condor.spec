@@ -1361,6 +1361,23 @@ fi
 # configuration
 
 %changelog
+* Wed Dec 16 2026 Tim Theisen <tim@cs.wisc.edu> - 26.2.2-1
+- Fixes for security issues
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0003.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0004.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0005.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0006.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0007.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0008.html
+- Add organized output submit commands to put job results in directories
+- Better detection and isolation of GPUs
+- Improved handling of mixed mode networking (IPv4 and IPv6)
+- The job ad now contains attributes to monitor memory request and usage
+- The job ad now accurately reports CPUsUsage while the job is running
+- Improved batch grid universe to specify the number of CPUs and machines
+- Incremental improvements to HTCondor annexes
+- Removed the deprecated legacy DAGMan file parser
+
 * Wed Dec 16 2026 Tim Theisen <tim@cs.wisc.edu> - 26.1.2-1
 - Fixes for security issues
 - https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0003.html
@@ -1373,6 +1390,11 @@ fi
 * Wed Dec 16 2026 Tim Theisen <tim@cs.wisc.edu> - 26.0.3-1
 - Fixes for security issues
 - https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0003.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0004.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0005.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0006.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0007.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0008.html
 - Improved kernel tuning for cgroup v2 systems
 - Improved GPU utilization reporting
 - Fix bug calculating TransferOutQueued
