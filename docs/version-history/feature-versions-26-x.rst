@@ -9,9 +9,7 @@ Version 26.1.2
 
 Release Notes:
 
-.. HTCondor version 26.1.2 released on December 17, 2026.
-
-- HTCondor version 26.1.2 planned release date is December 17, 2026.
+- HTCondor version 26.1.2 released on December 17, 2026.
 
 New Features:
 
