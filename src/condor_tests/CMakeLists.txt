@@ -721,6 +721,10 @@ endif()
 			condor_pl_test(test_hung_plugin "Test hung plug-in handling." "quick;ctest" CTEST DEPENDS "src/condor_tests/ornithology;src/condor_tests/conftest.py")
 
 			condor_pl_test(test_dag_resources "Test htcondor dag resources verb" "dagman;quick;ctest" CTEST DEPENDS "src/condor_tests/ornithology;src/condor_tests/conftest.py")
+
+			# The job lists its sandbox with a /bin/sh script.
+			condor_pl_test(test_preserve_relative_paths_overlap "Test overlapping transfer_input_files with preserve_relative_paths" "quick;ctest" CTEST DEPENDS "src/condor_tests/ornithology;src/condor_tests/conftest.py")
+
 		endif()
 	endif()
 

@@ -144,7 +144,11 @@ jobs:
       - name: Set up Perl file association on Windows
         shell: cmd
         run: |
-          for /f "delims=" %%i in ('where perl') do set "PERL_PATH=%%i"
+          rem Use the perl first on PATH (setup-perl's), not the last 'where perl' match,
+          rem which is Git for Windows' MSYS perl. Jobs must run a native Windows perl.
+          for /f "delims=" %%i in ('perl -MEnglish -e "print $EXECUTABLE_NAME"') do set "PERL_PATH=%%i"
+          echo Associating .pl with %PERL_PATH%
+          "%PERL_PATH%" -MEnglish -e "exit($OSNAME eq 'MSWin32' ? 0 : 1)" || (echo The perl above is not a native Windows perl & exit /b 1)
           assoc .pl=PerlScript
           ftype PerlScript="%PERL_PATH%" "%%1" %%*
           setx PATHEXT "%PATHEXT%;.PL"
@@ -192,6 +196,20 @@ jobs:
           }
       - name: ctests
         run: |
+          # Take MSYS/Cygwin directories (Git for Windows' usr\bin, which has
+          # perl.exe, dir.exe, sh.exe and so on) off PATH, so that test jobs, which
+          # inherit it, run native Windows programs as they would on a real pool.
+          # Only for this step: the build may still use those tools.
+          $keep = @(); $dropped = @()
+          foreach ($d in $env:PATH -split ';') {
+            if ($d -and ((Test-Path (Join-Path $d 'msys-2.0.dll')) -or (Test-Path (Join-Path $d 'cygwin1.dll')))) {
+              $dropped += $d
+            } else {
+              $keep += $d
+            }
+          }
+          $env:PATH = $keep -join ';'
+          Write-Host "Removed from PATH: $($dropped -join '; ')"
           $env:ASAN_OPTIONS = "log_path='$pwd/__build/asan.log':exit_code=0"
           cd __build && ctest -C Debug -j 20 --repeat-until-fail 1 -R "unit_test_macro_expand|job_foreach"
 

@@ -173,6 +173,8 @@ inline int USERRECID_to_qkey2(unsigned int userrec_id) {
 	return (int)(userrec_id);
 }
 
+JobQueueUserRec* GetUserRecAd(int userrec_id);
+
 const int JOBSETID_qkey2 = -100;
 const int CLUSTERID_qkey2 = -1;
 const int CLUSTERPRIVATE_qkey2 = -2;
