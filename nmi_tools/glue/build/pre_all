@@ -173,6 +173,8 @@ if(!(defined $opt_skip_doc)){
 	print "Building man page nroff source\n";
 	chdir( "$DocDir" ) || die "Can't chdir($DocDir): $!\n";
 	my $doc_log = "$CommonDir/nroff.log";
+	# Leave the '.. hidden::' sections out of the man pages that we ship
+	$ENV{SPHINX_HIDE_HIDDEN_SECTIONS} = "True";
 	open( DOC, "make SPHINXBUILD='sphinx-build' man 2>&1|" ) ||
         die "Can't open 'make SPHINXBUILD='sphinx-build' man': $!\n";
 	open( DOC_LOG, ">$doc_log" ) || die "Can't open $doc_log: $!\n";

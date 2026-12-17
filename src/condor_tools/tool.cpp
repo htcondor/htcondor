@@ -1830,7 +1830,7 @@ doSquawkReconnect( char *addr ) {
 	}
 	if( ! d.locate(Daemon::LOCATE_FOR_LOOKUP) ) {
 		printf ( "Failed to contact %s '%s' in %s\n",
-				 daemonString(dt), hostname ? hostname : "default",
+				 daemonString(dt), hostname,
 				 pool ? pool->name() : "local pool" );
 		free( hostname );
 		return FALSE;

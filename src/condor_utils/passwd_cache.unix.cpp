@@ -69,17 +69,34 @@ parseGid(char const *str,gid_t &gid) {
 }
 
 void
-passwd_cache::getUseridMap(std::string &usermap)
+passwd_cache::getUseridMap(std::string &usermap, const std::vector<std::string> &users)
 {
 	// fill in string with entries of form expected by loadConfig()
+	//
+	// The receiver's loadConfig() stamps every entry as fresh, so we
+	// must not pass along anything that has outlived Entry_lifetime
+	// here: that would let a stale group list (e.g. a revoked group)
+	// live on in the child for another full cache lifetime.  Expired
+	// uid entries are dropped; expired group entries become "?" so the
+	// child looks the groups up itself.
 
-	for (auto& [index, uent] : uid_table) {
+	time_t now = time(nullptr);
+	for (const auto &user : users) {
+		auto uit = uid_table.find(user);
+		if (uit == uid_table.end()) {
+			continue;
+		}
+		const uid_entry &uent = uit->second;
+		if ((now - uent.lastupdated) > Entry_lifetime) {
+			continue;
+		}
+
 		if( !usermap.empty() ) {
 			usermap += ' ';
 		}
-		formatstr_cat(usermap, "%s=%ld,%ld",index.c_str(),(long)uent.uid,(long)uent.gid);
-		auto it = group_table.find(index);
-		if (it != group_table.end()) {
+		formatstr_cat(usermap, "%s=%ld,%ld",user.c_str(),(long)uent.uid,(long)uent.gid);
+		auto it = group_table.find(user);
+		if (it != group_table.end() && (now - it->second.lastupdated) <= Entry_lifetime) {
 			for (auto gid: it->second.gidlist) {
 				if( gid == uent.gid ) {
 					// already included this gid, because it is the primary
@@ -89,7 +106,7 @@ passwd_cache::getUseridMap(std::string &usermap)
 			}
 		}
 		else {
-			// indicate that supplemental groups are unknown
+			// indicate that supplemental groups are unknown (or stale)
 			formatstr_cat(usermap, ",?");
 		}
 	}
