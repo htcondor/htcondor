@@ -320,6 +320,16 @@ Example: **:docman:\`htcondor-jdl(1)\`** -- links to the htcondor-jdl HTML page 
 
 Example: **:docman:\`the JDL reference \<htcondor-jdl(1)\>\`** -- uses "the JDL reference" as the display title in HTML and renders as `htcondor-jdl(1)` in a man page.
 
+Links to other parts of the manual can also be made. Those pages are not part of man-page builds, so a man page displays only the title (in italics). Use these in man pages instead of **:doc:** and **:ref:**, which cause *unknown document* and *undefined label* warnings in man-page builds. Always give a title, and start the path with `/`.
+
+Example: **:docman:\`Print Format Tables \</classads/print-formats\>\`** -- links to a page.
+
+Example: **:docman:\`Multi-Line Values \</admin-manual/introduction-to-configuration:multi-line values\>\`** -- links to a section of a page, given by the title of the section. If a page has more than one section with that title, add a label and link to that instead.
+
+Example: **:docman:\`dataflow jobs \<ref:dataflow\>\`** -- links to an explicit label (i.e. `.. _dataflow:`).
+
+Example: **:docman:\`condor_submit \</man-pages/condor_submit\>\`** -- links to a man page from outside of the `man-pages` directory. Still renders as `condor_submit(1)` in a man page.
+
 ---
 
 **:ad-attr:** references ClassAd attributes to the that have been defined by **:classad-attribute-def:**. **:ad-attr:**
