@@ -43,6 +43,10 @@ to specify an intended release version that the documentation should be in the o
 the specified version is less than or equal to the current version a warning is printed at build time. You
 can also use the **:comment:** tag to mark the section as a comment that is never shown (even locally).
 
+Hidden sections can contain section headings, using the same underline styles as the rest of the page. Anything after the
+hidden section is part of the last heading inside of it, so only use headings when the hidden section is immediately followed
+by another heading (or is at the end of the page).
+
 Examples:
 
 Hidden section:
