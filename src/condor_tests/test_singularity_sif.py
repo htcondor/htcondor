@@ -305,4 +305,7 @@ class TestSingularitySIFNoFileTransfer:
         assert no_xfer_job["submit_error"] is None
         exec_line = no_xfer_job["exec_line"]
         assert exec_line is not None, "no 'About to exec' line in the StarterLog"
-        assert f" -C {no_xfer_job['expected_image']} " in exec_line, exec_line
+        # Look for the image as a whole argument, not for what precedes it:
+        # "-C" is only passed when PID namespaces work, and admins can add
+        # SINGULARITY_EXTRA_ARGUMENTS before the image.
+        assert no_xfer_job["expected_image"] in exec_line.split(), exec_line
