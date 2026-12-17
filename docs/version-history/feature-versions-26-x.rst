@@ -19,7 +19,7 @@ New Features:
 
 Bugs Fixed:
 
-.. include-history:: bugs 26.1.2
+.. include-history:: bugs 24.0.26 26.1.2
 
 Version 26.1.0
 --------------
