@@ -148,7 +148,7 @@ satisfies all of the other restrictions.
  **-limit** *N*
     Display at most *N* results from each job queue.
  **-hold[:**\ *codes*\ **]**
-    .. faux-definition:
+    .. faux-definition::
  **-held[:**\ *codes*\ **]**
     Display held jobs, including when and why each was held. *codes* is a comma
     separated list of :ad-attr:`HoldReasonCode` values, each optionally
@@ -358,7 +358,7 @@ the normal output.
  **-machine** *name*
     Analyze only slots whose slot name or machine name is *name*.
  **-mconstraint** *expression*
-    .. faux-definition:
+    .. faux-definition::
  **-slotconstraint** *expression*
     Analyze only slots that match the ClassAd *expression*.
  **-slotads[:**\ *form*\ **]** *file*
