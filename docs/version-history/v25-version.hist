@@ -2,6 +2,12 @@
 
 *** 25.0.17 bugs
 
+- Fixed a bug where a *condor_schedd* with a very large number of users
+  each with a large number of Unix supplementary groups could get into
+  a state where it could not start any jobs until the *condor_schedd* was
+  restarted.
+  :jira:`4155`
+
 - Fixed a bug where a job whose *condor_shadow* reconnected to its
   *condor_starter* after a network interruption had its output transfer
   refused, so that the job was evicted and ran again from the start.
