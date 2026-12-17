@@ -977,6 +977,7 @@ processCommandLineArguments (int argc, const char *argv[])
 			if (pcolon) {
 				for (const auto &opt: StringTokenIterator(++pcolon)) {
 					if (YourString(opt) == "nosort") {
+						// hidden option: intentionally not shown in usage()
 						print_attrs_in_hash_order = true;
 					} else {
 						dash_long_format = parseAdsFileFormat(opt.c_str(), dash_long_format);
@@ -1065,6 +1066,7 @@ processCommandLineArguments (int argc, const char *argv[])
 		} 
 		else
 		if (is_arg_prefix (dash_arg+1, "D", 1)) {
+			// hidden option: intentionally not shown in usage(), superseded by -debug
 			if( ++i >= argc ) {
 				fprintf( stderr, 
 						 "Error: %s requires a list of flags as an argument.\n", dash_arg );
@@ -1130,6 +1132,7 @@ processCommandLineArguments (int argc, const char *argv[])
 		} 
 		else
 		if (is_dash_arg_prefix (dash_arg, "direct", 1)) {
+			// hidden option: intentionally not shown in usage(), kept for backward compatibility
 			/* check for one more argument */
 			if (argc <= i+1) {
 				fprintf( stderr, "Error: -direct requires [schedd]\n" );
@@ -1359,6 +1362,7 @@ processCommandLineArguments (int argc, const char *argv[])
 				exit( 1 );
 			}
 			// hack allow -pr ! to disable use of user-default print format files.
+			// hidden option: intentionally not shown in usage()
 			if (MATCH == strcmp(argv[i+1], "!")) {
 				++i;
 				disable_user_print_files = true;
@@ -1446,14 +1450,17 @@ processCommandLineArguments (int argc, const char *argv[])
 					} else if (is_arg_prefix(popt, "noprune",3)) {
 						analyze_detail_level |= detail_show_all_subexprs;
 					} else if (is_arg_prefix(popt, "diagnostic",4)) {
+						// hidden option: intentionally not shown in usage()
 						analyze_detail_level |= detail_diagnostic;
 					} else if (is_arg_prefix(popt, "show-work",4)) {
+						// hidden option: intentionally not shown in usage()
 						analyze_detail_level |= detail_dump_intermediates;
 					} else if (is_arg_prefix(popt, "slot-exprs",4)) {
 						analyze_detail_level |= detail_inline_std_slot_exprs;
 					} else if (is_arg_prefix(popt, "ifthenelse",2)) {
 						analyze_detail_level |= detail_show_ifthenelse;
 					} else if (is_arg_prefix(popt, "memory",3)) {
+						// hidden option: intentionally not shown in usage(), the code that uses this is disabled
 						if (analyze_memory_usage) {
 							free(analyze_memory_usage);
 						}
@@ -1463,6 +1470,7 @@ processCommandLineArguments (int argc, const char *argv[])
 					//} else if (is_arg_prefix(popt, "dslots",2)) {
 					//	analyze_dslots = true;
 					} else {
+						// hidden option: numeric detail_xxx flags are intentionally not shown in usage()
 						analyze_detail_level = parse_analyze_detail(popt, analyze_detail_level);
 					}
 				}
@@ -1488,6 +1496,7 @@ processCommandLineArguments (int argc, const char *argv[])
 		}
 		else
 		if (is_dash_arg_colon_prefix(dash_arg, "dry-run", &pcolon, 3)) {
+			// shown in usage() only for -help diagnostics
 			dash_dry_run = true;
 			if (pcolon && pcolon[1]) {
 				dry_run_file = ++pcolon;
@@ -1495,6 +1504,7 @@ processCommandLineArguments (int argc, const char *argv[])
 		}
 		else
 		if (is_dash_arg_colon_prefix(dash_arg, "capture-raw-results", &pcolon, 7)) {
+			// shown in usage() only for -help diagnostics
 			capture_raw_results = "-";
 			if (pcolon && pcolon[1]) {
 				capture_raw_results = ++pcolon;
@@ -1621,6 +1631,7 @@ processCommandLineArguments (int argc, const char *argv[])
 		}
 		else if (is_dash_arg_colon_prefix(dash_arg, "batch", &pcolon, 2) ||
 			     is_dash_arg_colon_prefix(dash_arg, "progress", &pcolon, 3)) {
+			// hidden option: the experimental -batch:<opts> are intentionally not shown in usage()
 			dash_batch = true;
 			dash_batch_specified = true;
 			if (pcolon) {
@@ -1714,6 +1725,7 @@ processCommandLineArguments (int argc, const char *argv[])
 			exit(0);
 		}
 		else if (is_dash_arg_colon_prefix(dash_arg, "profile", &pcolon, 4)) {
+			// hidden option: intentionally not shown in usage()
 			dash_profile = true;
 			if (pcolon) {
 				for (const auto &opt: StringTokenIterator(++pcolon, ",:")) {
@@ -2226,9 +2238,10 @@ usage (const char *myName, int other)
 	printf ("Usage: %s [general-opts] [restriction-list] [output-opts | analyze-opts]\n", myName);
 	printf ("\n    [general-opts] are\n"
 		"\t-global\t\t\t Query all Schedulers in this pool\n"
-		"\t-schedd-constraint\t Query all Schedulers matching this constraint\n"
+		"\t-schedd-constraint <expr> Query all Schedulers matching this constraint\n"
 		"\t-submitter <submitter>\t Get queue of specific submitter\n"
 		"\t-name <name>\t\t Name of Scheduler\n"
+		"\t-address <sinful>\t Address of Scheduler, in the form \"<ip:port>\"\n"
 		"\t-pool <host>\t\t Use host as the central manager to query\n"
 		"\t-jobads[:<form>] <file>\t Read queue from a file of job ClassAds\n"
 		"\t           where <form> is one of:\n"
@@ -2236,17 +2249,28 @@ usage (const char *myName, int other)
 		"\t       long    The traditional -long form\n"
 		"\t       xml     XML form, the same as -xml\n"
 		"\t       json    JSON classad form, the same as -json\n"
+		"\t       jsonl   JSON classad form, one ad per line\n"
 		"\t       new     'new' classad form without newlines\n"
+		"\t       newl    'new' classad form, one ad per line\n"
 		"\t-userlog <file>\t\t Read queue from a user log file\n"
+		"\t-debug[:<categories>]\t Display debugging info to console\n"
+		"\t-expert\t\t\t Display shorter error messages\n"
+		"\t-help [<topic> ...]\t Display this screen. <topic> adds lists of codes or options\n"
+		"\t           where <topic> is one of:\n"
+		"\t       universe | state | submit | hold | vacate | diagnostics | all\n"
+		"\t-version\t\t Print the HTCondor version and exit\n"
 		);
 
 	printf ("\n    [restriction-list] each restriction may be one of\n"
 		"\t<cluster>\t\t Get information about specific cluster\n"
 		"\t<cluster>.<proc>\t Get information about specific job\n"
 		"\t<owner>\t\t\t Information about jobs owned by <owner>\n"
-		"\t-factory\t\t Get information about late materialization job factories\n"
+		"\t-factory[:<which>]\t Get information about late materialization job factories\n"
+		"\t\t\t\t <which> can be clusters_only and/or late_materialize\n"
 		"\t-jobset\t\t\t Get information from jobset ads\n"
 		"\t-autocluster\t\t Get information about the SCHEDD's autoclusters\n"
+		"\t-group-by\t\t Get unique combinations of the attributes requested\n"
+		"\t\t\t\t by -af, or by -long with -attributes\n"
 		"\t-constraint <expr>\t Get information about jobs that match <expr>\n"
 		"\t-unmatchable\t\t Get information about jobs that do not match any machines\n"
 		"\t-allusers\t\t Consider jobs from all users\n"
@@ -2255,27 +2279,25 @@ usage (const char *myName, int other)
 	printf ("\n    [output-opts] are\n"
 		"\t-limit <num>\t\t Limit the number of results to <num>\n"
 		"\t-cputime\t\t Display CPU_TIME instead of RUN_TIME\n"
-		"\t-currentrun\t\t Display times only for current run\n"
-		"\t-debug\t\t\t Display debugging info to console\n"
+		"\t-currentrun\t\t Display RUN_TIME for only the current or last run (default)\n"
+		"\t-cumulative-time\t Display RUN_TIME accumulated over all runs\n"
 		"\t-dag\t\t\t Sort DAG jobs under their DAGMan\n"
-		"\t-expert\t\t\t Display shorter error messages\n"
-		"\t-grid\t\t\t Get information about grid jobs\n"
-		"\t-help [Universe|State]\t Display this screen, JobUniverses, JobStates\n"
-		"\t-hold\t\t\t Get information about jobs on hold\n"
-		"\t-hold-codes\t\t Display first job for each unique hold code and subcode\n"
-		"\t-io\t\t\t Display information regarding I/O\n"
+		"\t-grid[:ec2]\t\t Get information about grid jobs, optionally in EC2 format\n"
+		"\t-hold[:<codes>]\t\t Get information about jobs on hold (or -held)\n"
+		"\t-hold-codes[:<codes>]\t Display first job for each unique hold code and subcode\n"
+		"\t\t\t\t <codes> is a list of <code>[/<subcode>] to limit the results to\n"
+		"\t-io\t\t\t Display file transfer information for jobs doing file transfer\n"
 		"\t-batch\t\t\t Display DAGs or batches of similar jobs as a single line\n"
 		"\t-nobatch\t\t Display one line per job, rather than one line per batch\n"
 //FUTURE		"\t-transfer\t\t Display information for jobs that are doing file transfer\n"
 		"\t-idle\t\t\t Get information about idle jobs\n"
 		"\t-run\t\t\t Get information about running jobs\n"
 		"\t-totals\t\t\t Display only job totals\n"
-		"\t-stream-results \t Produce output as jobs are fetched\n"
-		"\t-version\t\t Print the HTCondor version and exit\n"
+		"\t-stream-results \t Produce output as jobs are fetched. Use with -nobatch or -long\n"
 		"\t-wide[:<width>]\t\t Don't truncate data to fit in 80 columns.\n"
 		"\t\t\t\t Truncates to console width or <width> argument.\n"
 		"\t-autoformat[:jlhVrTY,tng] <attr> [<attr2> [...]]\n"
-		"\t-af[:jlhVr,tng] <attr> [attr2 [...]]\n"
+		"\t-af[:jlhVrTY,tng] <attr> [<attr2> [...]]\n"
 		"\t    Print attr(s) with automatic formatting\n"
 		"\t    the [jlhVrTY,tng] options modify the formatting\n"
 		"\t        j   Display Job id\n"
@@ -2291,11 +2313,11 @@ usage (const char *myName, int other)
 		"\t        g   newline between ClassAds, no space before values\n"
 		"\t    use -af:h to get tabular values with headings\n"
 		"\t    use -af:lrng to get -long equivalent format\n"
-		"\t-aaf[:VrTY] <attr> [attr2 [...]]\n"
-		"\t    Like -af, but appends attr(s) after the standard columns\n"
+		"\t-aaf[:V|r|T|Y] <attr> [<attr2> [...]]\n"
+		"\t    Like -af, but appends attr(s) after the standard columns. Not for use with -batch\n"
 		"\t-format <fmt> <attr>\t Print attribute attr using format fmt\n"
 		"\t-print-format <file>\t Use <file> to set display attributes and formatting\n"
-		"\t\t\t\t (experimental, see htcondor-wiki for more information)\n"
+		"\t\t\t\t See the Print Formats section of the HTCondor manual\n"
 		"\t-long[:<form>]\t\t Display entire ClassAds in <form> format\n"
 		"\t\t\t\t See -jobads for <form> choices\n"
 		"\t-xml\t\t\t Display entire ClassAds in XML form\n"
@@ -2310,8 +2332,11 @@ usage (const char *myName, int other)
 		"\t    priority\tConsider user priority during analysis\n"
 		"\t    summary\tShow a one-line summary for each job or machine\n"
 		"\t    reverse\tAnalyze machines rather than jobs\n"
+		"\t    noprune\tShow all conditions, even those that do not affect the result\n"
+		"\t    ifthenelse\tShow conditions within ifThenElse functions\n"
+		"\t    slot-exprs\tExpand standard slot expressions in place. Use with reverse\n"
 		"\t-machine <name>\t\t Machine name or slot name for analysis\n"
-		"\t-mconstraint <expr>\t Machine constraint for analysis\n"
+		"\t-mconstraint <expr>\t Machine constraint for analysis (or -slotconstraint)\n"
 		"\t-slotads[:<form>] <file> Read Machine ClassAds for analysis from <file>\n"
 		"\t\t\t\t <file> can be the output of condor_status -long\n"
 		"\t-userprios <file>\t Read user priorities for analysis from <file>\n"
@@ -2332,16 +2357,18 @@ usage (const char *myName, int other)
 	if (other & usage_DiagOpts) {
 		printf("There are options for testing condor_q itself.  they are\n"
 			"\t-dry-run[:<file>]\t Print classad formatting configuration and query information\n"
-			"\t                 \t but do not do the query. If a <file> is specified dry-run\n"
-			"\t                 \t output is written to a file. otherwise to stdout.\n"
-			"\t-capture[:[+]<file>]\t Print the raw classads that are the result of the query as\n"
+			"\t                 \t to stderr but do not do the query. If a <file> is specified\n"
+			"\t                 \t the job classads in it are used as the query results.\n"
+			"\t                 \t Filename can be - to read from stdin.\n"
+			"\t-capture-raw-results[:[+]<file>]\n"
+			"\t                    \t Print the raw classads that are the result of the query as\n"
 			"\t                    \t they arrive. If a <file> is specified the classads are printed\n"
 			"\t                    \t to the file. if the filename is prefixed with + then ads are\n"
 			"\t                    \t appended to the file. Filename can be - to print to stdout and\n"
 			"\t                    \t -2 to print to stderr. default is to print to stdout.\n"
-			"\t                    \t When combined with -analyze, slot ads are also captured."
+			"\t                    \t When combined with -analyze, slot ads are also captured.\n"
 			"\n    The file produced by -capture can be used with the -jobads argument to reproduce\n"
-			"the results a particular query repeatedly, and to see how a projection is expanded to pick up\n"
+			"the results of a particular query repeatedly, and to see how a projection is expanded to pick up\n"
 			"referenced attributes.\n"
 		);
 		printf("\n");

@@ -258,6 +258,9 @@ Options
 
 .. hidden::
 
+    Hidden Options
+    ~~~~~~~~~~~~~~
+
     **-stream-results**
         Send parsed ClassAds over socket rather than displaying to terminal.
 
