@@ -2,6 +2,12 @@
 
 *** 25.0.17 bugs
 
+- Fixed a bug where a *condor_schedd* with a very large number of users
+  each with a large number of Unix supplementary groups could get into
+  a state where it could not start any jobs until the *condor_schedd* was
+  restarted.
+  :jira:`4155`
+
 - Fixed a bug where a job whose *condor_shadow* reconnected to its
   *condor_starter* after a network interruption had its output transfer
   refused, so that the job was evicted and ran again from the start.
@@ -11,6 +17,11 @@
   clients that are version 25.14.1 or later.
   :jira:`4098`
 
+- Fixed a bug where a job that wrote its output to an ``s3://`` URL
+  signed by the access point always went on hold with "Attempt to write
+  to illegal sandbox path", even though the upload had succeeded.
+  :jira:`4154`
+  
 - Fixed a bug where a job with :subcom:`preserve_relative_paths` set
   would go on hold during input file transfer if
   :subcom:`transfer_input_files` named both a directory and a subdirectory

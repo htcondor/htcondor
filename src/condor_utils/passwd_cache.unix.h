@@ -94,8 +94,14 @@ class passwd_cache {
 		time_t get_entry_lifetime() const { return Entry_lifetime; }
 
 		// builds a string in the format expected for the
-		// configuration variable USERID_MAP
-		void getUseridMap(std::string &usermap);
+		// configuration variable USERID_MAP, containing only the
+		// cached entries for the given users.  Users not in the
+		// cache are skipped; the caller must not list a user twice.
+		// Deliberately offers no way to dump the whole cache: it
+		// grows without bound in a long-running daemon, and the
+		// result goes into a child's environment, where a single
+		// string over MAX_ARG_STRLEN makes execve() fail with E2BIG.
+		void getUseridMap(std::string &usermap, const std::vector<std::string> &users);
 
 	private:
 

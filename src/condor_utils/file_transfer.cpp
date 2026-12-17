@@ -2610,8 +2610,14 @@ FileTransfer::DoDownload(ReliSock *s)
 			dprintf(D_ERROR,"DoDownload: exiting at %d\n",__LINE__);
 			return_and_resetpriv( -1 );
 		}
-			// This check must come after we have called set_priv()
-		if( !LegalPathInSandbox(filename.c_str(),outputDirectory.c_str()) ) {
+
+		// This check must come after we have called set_priv().
+		//
+		// LegalPathInSandbox() allowed the path to be empty until
+		// HTCONDOR-3499 (7c6f4f71e58), which is required when dealing
+		// with pre-signed S3 URLs (via `TransferCommand::Other`).
+		if( (!filename.empty()) && !LegalPathInSandbox(filename.c_str(),outputDirectory.c_str()) ) {
+
 			// Our peer sent us an illegal path!
 
 			download_success = false;
