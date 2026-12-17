@@ -1,214 +1,541 @@
 *condor_q*
-===========
+==========
 
-Display information about jobs in queue
-:index:`condor_q<single: condor_q; HTCondor commands>`
-:index:`condor_q command`
+Display information about jobs in the queue of an HTCondor Access Point.
+
+:index:`condor_q<double: condor_q; HTCondor commands>`
 
 Synopsis
 --------
 
-**condor_q** [**-help [Universe | State]** ]
+**condor_q** **-help** [*topic* ...]
 
-**condor_q** [**-debug** ] [*general options* ] [*restriction
-list* ] [*output options* ] [*analyze options* ]
+**condor_q** **-version**
+
+**condor_q** [*GENERAL*] [*RESTRICTION* ...] [*OUTPUT* | *ANALYZE*]
+
+where *GENERAL* options are
+
+[**-global** | **-schedd-constraint** *expression* | **-name** *name* |
+**-address** *"<a.b.c.d:port>"* | **-submitter** *submitter*]
+[**-pool** *hostname[:port]*] [**-jobads[:**\ *form*\ **]** *file* | **-userlog** *file*]
+[**-debug[:**\ *categories*\ **]**] [**-expert**]
+
+*RESTRICTION* options are
+
+[*cluster* | *cluster.proc* | *owner*] [**-constraint** *expression*] [**-allusers**]
+[**-unmatchable**] [**-limit** *N*]
+[**-hold[:**\ *codes*\ **]** | **-hold-codes[:**\ *codes*\ **]** | **-idle** | **-run**]
+[**-grid[:ec2]**] [**-io**]
+[**-factory[:**\ *which*\ **]** | **-jobset** | **-autocluster** | **-group-by**]
+
+*OUTPUT* options are
+
+[**-batch** | **-nobatch**] [**-dag**] [**-totals**] [**-wide[:**\ *N*\ **]**]
+[**-cputime**] [**-currentrun** | **-cumulative-time**] [**-stream-results**]
+[**-long[:**\ *form*\ **]** | **-xml** | **-json**] [**-attributes** *attr[,attr ...]*]
+[**-af/-autoformat[:jlhVrTY,tng]** *attr [attr ...]*] [**-aaf[:V|r|T|Y]** *attr [attr ...]*]
+[**-format** *fmt attr*] [**-print-format** *file*]
+
+*ANALYZE* options are
+
+[**-analyze[:**\ *qual*\ **]** | **-better-analyze[:**\ *qual*\ **]** | **-reverse-analyze**]
+[**-machine** *name*] [**-mconstraint** *expression*] [**-slotads[:**\ *form*\ **]** *file*]
+[**-userprios** *file* | **-nouserprios**] [**-verbose**]
 
 Description
 -----------
 
-*condor_q* displays information about jobs in the HTCondor job queue.
-By default, *condor_q* queries the local job queue, but this behavior
-may be modified by specifying one of the general options.
+*condor_q* queries the job queue of a *condor_schedd*, the local one by
+default, and displays the jobs found there. It can also explain why jobs are
+not running (see **-better-analyze**).
 
-**As of version 8.5.2, condor_q defaults to querying only the current
-user's jobs. This default is overridden when the restriction list has
-usernames and/or job ids, when the -submitter or -allusers arguments
-are specified, or when the current user is a queue superuser. It can also
-be overridden by setting the CONDOR_Q_ONLY_MY_JOBS configuration macro to
-False.**
+By default, only jobs owned by the current user are displayed. All users' jobs
+are considered when a job id or *owner* is given, when **-submitter** or
+**-allusers** is used, when the current user is a queue superuser, or when
+:macro:`CONDOR_Q_ONLY_MY_JOBS` is ``False``.
 
-**As of version 8.5.6, condor_q defaults to batch-mode output (see -batch
-in the Options section below). The old behavior can be obtained by specifying
--nobatch on the command line. To change the default back to its pre-8.5.6
-value, set the new configuration variable CONDOR_Q_DASH_BATCH_IS_DEFAULT
-to False.**
+By default, jobs are grouped into batches and displayed one batch per line (see
+`Batches of Jobs`_). Use **-nobatch** to display one line per job.
 
-Batches of jobs
+Options
+-------
+
+ **-help** [*topic* ...]
+    Display usage information and exit. Given one or more *topic*\ s, also
+    print:
+
+    - ``universe``: the job universes and their numbers.
+    - ``state``: the job states, with their numbers and letters.
+    - ``submit``: the job submission methods.
+    - ``hold``: the job hold reason codes.
+    - ``vacate``: the job vacate reason codes.
+    - ``diagnostics``: the options for testing *condor_q* itself.
+    - ``all``: all of the above except ``diagnostics``.
+ **-version**
+    Print the HTCondor version and exit.
+
+General Options
+~~~~~~~~~~~~~~~
+
+These options choose which job queues to query.
+
+ **-global**
+    Query every job queue in the pool.
+ **-schedd-constraint** *expression*
+    Query every job queue in the pool whose *condor_schedd* ClassAd matches
+    the ClassAd *expression*. Implies **-global**.
+ **-name** *name*
+    Query the named *condor_schedd* rather than the local one. Cannot be
+    combined with **-submitter**.
+ **-address** *"<a.b.c.d:port>"*
+    Query the *condor_schedd* that is advertised in the pool with exactly the
+    given sinful string address. Cannot be combined with **-submitter**.
+ **-submitter** *submitter*
+    Query the jobs of *submitter* in every job queue in the pool. If
+    *submitter* does not contain an ``@``, then ``@`` and the value of
+    :macro:`UID_DOMAIN` are appended.
+ **-pool** *hostname[:port]*
+    Use the central manager *hostname* and optional port to locate
+    *condor_schedd*\ s, rather than :macro:`COLLECTOR_HOST`.
+ **-jobads[:**\ *form*\ **]** *file*
+    Read job ClassAds from *file* (``-`` for ``stdin``) instead of querying a
+    *condor_schedd*. The file can be produced by *condor_q* **-long**.
+    *form* is one of:
+
+    - ``auto``: guess the form from the contents of the file (the default).
+    - ``long``: one attribute per line, with a blank line between ClassAds.
+    - ``xml``: XML.
+    - ``json``: a JSON list of ClassAds.
+    - ``jsonl``: JSON Lines, one ClassAd per line.
+    - ``new``: a list of ClassAds in the *new* ClassAd syntax.
+    - ``newl``: *new* ClassAd syntax, one ClassAd per line.
+ **-userlog** *file*
+    Read job information from the job event log *file* instead of querying a
+    *condor_schedd*. Job event logs do not hold all job information, so some
+    fields will be blank.
+ **-debug[:**\ *categories*\ **]**
+    Causes debugging information to be sent to ``stderr``, based on the
+    value of the configuration variable :macro:`TOOL_DEBUG`. If
+    *categories* is given, it is used instead of :macro:`TOOL_DEBUG`, and
+    takes the same form (e.g. ``-debug:D_SECURITY,D_NETWORK``).
+ **-expert**
+    Display shorter error messages.
+
+Restriction Options
+~~~~~~~~~~~~~~~~~~~
+
+These options choose which jobs to display. A job is displayed if it matches
+any of the given *cluster*, *cluster.proc*, and *owner* arguments, and also
+satisfies all of the other restrictions.
+
+ *cluster*
+    Display all jobs in the cluster. In batch mode, or with **-dag**, if the
+    cluster is a DAGMan job then the jobs of that DAG are also displayed.
+ *cluster.proc*
+    Display a single job.
+ *owner*
+    Display jobs owned by the user *owner*.
+ **-constraint** *expression*
+    Display jobs for which the ClassAd *expression* is true.
+ **-allusers**
+    Display jobs from all users.
+ **-unmatchable**
+    Display jobs that do not match any slot, even if that slot were idle.
+    With **-analyze** or **-better-analyze**, instead list the ids of those
+    jobs by auto cluster, along with which side rejected the match. Cannot be
+    combined with **-batch**, **-nobatch**, or **-autocluster**.
+ **-limit** *N*
+    Display at most *N* results from each job queue.
+ **-hold[:**\ *codes*\ **]**
+    .. faux-definition:
+ **-held[:**\ *codes*\ **]**
+    Display held jobs, including when and why each was held. *codes* is a comma
+    separated list of :ad-attr:`HoldReasonCode` values, each optionally
+    followed by ``/`` and a :ad-attr:`HoldReasonSubCode`, that limits which
+    held jobs are displayed (e.g. ``-hold:12,13/2``).
+ **-hold-codes[:**\ *codes*\ **]**
+    Summarize held jobs, with one line for each unique hold code and sub-code
+    that shows the number of jobs and the details of the first one. Jobs with
+    the same codes may have different hold reasons. *codes* is as for
+    **-hold**.
+ **-idle**
+    Display idle jobs, including the resources each requests. Implies
+    **-nobatch**.
+ **-run**
+    Display running and suspended jobs, including where each is running.
+    Implies **-nobatch**.
+ **-grid[:ec2]**
+    Display grid universe jobs, including their remote status. With ``:ec2``,
+    use a format better suited to EC2 jobs.
+ **-io**
+    Display jobs that are transferring files or waiting to do so, including
+    the amount of data transferred.
+ **-factory[:**\ *which*\ **]**
+    Display late materialization job factories rather than jobs. With
+    **-long**, **-autoformat**, **-format**, or **-print-format**, *which* is
+    a comma separated list that changes what is selected:
+
+    - ``clusters_only``: cluster ClassAds, whether or not they are factories.
+    - ``late_materialize``: ClassAds that belong to a factory, including its
+      materialized jobs.
+
+    The default is both, which selects only the factories themselves.
+ **-jobset**
+    Display job sets rather than jobs.
+ **-autocluster**
+    Display the *condor_schedd*'s auto clusters, which are groups of jobs that
+    are equivalent for matchmaking, and the number of jobs in each. Combine
+    with **-long** to see the attributes that define each auto cluster. Jobs
+    from all users are included.
+ **-group-by**
+    Display one result for each unique combination of values of the requested
+    attributes, rather than one per job. Requires **-autoformat**, or
+    **-long** with **-attributes**. The latter also shows the number of jobs
+    (``JobCount``) and the job ids (``JobIds``) in each group. Jobs from all
+    users are included.
+
+Only one of **-hold**, **-idle**, and **-run** may be used. When combined with
+a custom output format such as **-autoformat**, **-hold**, **-idle**,
+**-run**, and **-grid** still restrict which jobs are displayed, but the format
+of the output is the custom one.
+
+Output Options
+~~~~~~~~~~~~~~
+
+These options choose how jobs are displayed. See `Output Columns`_ for the
+meaning of each column.
+
+ **-batch**
+    Display one line for each batch of jobs. This is the default unless
+    :macro:`CONDOR_Q_DASH_BATCH_IS_DEFAULT` is ``False`` or another option is
+    incompatible with it.
+ **-nobatch**
+    Display one line for each job.
+ **-dag**
+    Display DAG node jobs under their DAGMan job, with indentation and node
+    names to show the structure of the DAG. Has no effect without
+    **-nobatch**.
+ **-totals**
+    Display only the job totals.
+ **-wide[:**\ *N*\ **]**
+    Do not truncate lines to fit the width of the terminal. If *N* is given,
+    truncate lines to *N* columns. Lines are never truncated by default when
+    the output is not a terminal.
+ **-cputime**
+    Display CPU_TIME, the remote user CPU time used by the job, instead of
+    RUN_TIME. Has no effect in batch mode.
+ **-currentrun**
+    Display in RUN_TIME only the time of the current run, or of the last run
+    when the job is idle or held. This is the default.
+ **-cumulative-time**
+    Display in RUN_TIME the time accumulated over all runs of the job. Cannot
+    be combined with **-currentrun**.
+ **-stream-results**
+    Display each job as it is fetched rather than after all have been fetched.
+    This uses less memory for large queues, but pausing the output may cause
+    the connection to the *condor_schedd* to time out. Use with **-nobatch**
+    or **-long**. Cannot be combined with **-batch** or **-dag**.
+ **-l/-long[:**\ *form*\ **]**
+    Display entire job ClassAds. *form* is as for **-jobads**; the default is
+    one attribute per line.
+ **-xml**
+    Display entire job ClassAds in XML. Same as **-long:xml**.
+ **-json**
+    Display entire job ClassAds in JSON. Same as **-long:json**.
+ **-attributes** *attr[,attr ...]*
+    Display only the named attributes when used with **-long**, **-xml**, or
+    **-json**. This also makes the query more efficient.
+ **-af/-autoformat[:jlhVrTY,tng]** *attr [attr ...]*
+    Display the given attributes or ClassAd expressions, formatted according
+    to their type. By default, values are separated by a space with one job per
+    line. The list ends at the next argument that begins with ``-``; a bare
+    ``-`` ends the list and is otherwise ignored.
+
+    The colon may be followed by any of these qualifiers:
+
+    .. list-table::
+       :widths: 15 85
+       :header-rows: 1
+
+       * - Qualifier
+         - Description
+       * - j
+         - Print the job id as the first field
+       * - l
+         - Label each field
+       * - h
+         - Print column headings before the first line of output
+       * - V
+         - Use %V rather than %v for formatting (string values are quoted)
+       * - r
+         - Print "raw", or unevaluated values
+       * - T
+         - Use %T formatting. Use for elapsed time values in seconds
+       * - Y
+         - Use %Y formatting. Use for unix timestamp values
+       * - ,
+         - Add a comma character after each field
+       * - t
+         - Add a tab character before each field instead of the default space character
+       * - n
+         - Add a newline character after each field
+       * - g
+         - Add a newline character between ClassAds, and suppress spaces before each field
+
+    Use **-af:h** to get tabular values with headings, and **-af:lrng** to get
+    output equivalent to **-long**. The **n** and **,** qualifiers may not be
+    used together, nor may **l** and **h**.
+ **-aaf[:V|r|T|Y]** *attr [attr ...]*
+    Like **-autoformat**, but append the values as additional columns after
+    those of the standard or **-print-format** output. At most one qualifier
+    may be given, and it affects only the appended columns. Cannot be used
+    with batch mode, so combine with **-nobatch** or another option that
+    implies it.
+ **-format** *fmt* *attr*
+    Display the attribute or ClassAd expression *attr* using the
+    ``printf(3)``-style format *fmt*. Repeat the option to display more than
+    one attribute. No newline is added unless *fmt* contains ``\n``.
+
+    *fmt* must contain at most one conversion specifier, and it must suit the
+    type of the value; otherwise the result is undefined:
+
+    .. list-table::
+       :widths: 15 85
+       :header-rows: 1
+
+       * - Specifier
+         - Description
+       * - %s
+         - Strings such as :ad-attr:`Owner`
+       * - %d
+         - Integers such as :ad-attr:`ClusterId`
+       * - %f
+         - Floating point numbers such as :ad-attr:`RemoteWallClockTime`
+       * - %v
+         - Any type, printed in an appropriate format
+       * - %V
+         - Any type, printed as it would appear in **-long** output (string values are quoted)
+       * - %r
+         - The unevaluated, or raw, value
+
+ **-print-format** *file*
+    Read the output format from the custom print format *file* (``-`` for
+    ``stdin``). See :docman:`Print Format Tables </classads/print-formats>` in
+    the HTCondor manual.
+
+Analyze Options
+~~~~~~~~~~~~~~~
+
+These options explain why jobs are, or are not, matching slots. They replace
+the normal output.
+
+ **-analyze[:**\ *qual*\ **]**
+    Explain why each job is not running. If the job is in a state that
+    prevents it from running, or is already running, report that; otherwise,
+    do the same analysis as **-better-analyze**.
+ **-better-analyze[:**\ *qual*\ **]**
+    Analyze each job against the slots in the pool regardless of the job's
+    state, showing how many slots match each condition of the job's
+    :ad-attr:`Requirements[type=Job]` expression and the attributes it refers to. This is
+    not meaningful for scheduler universe jobs, and is meaningful for grid
+    universe jobs only when they are matched to resources.
+
+    *qual* is a comma separated list of:
+
+    - ``summary``: show one line for each job, or for each slot when combined
+      with ``reverse``.
+    - ``reverse``: analyze the requirements of slots against the jobs. Same as
+      **-reverse-analyze**.
+    - ``priority``: consider user priority.
+    - ``noprune``: show every condition, including those normally omitted
+      because they do not affect the result.
+    - ``ifthenelse``: also break down the arguments of ``ifThenElse()``.
+    - ``slot-exprs``: with ``reverse``, expand the standard sub-expressions of
+      the slot requirements in place rather than listing them separately.
+ **-reverse-analyze**
+    Analyze the requirements of slots against the jobs.
+ **-machine** *name*
+    Analyze only slots whose slot name or machine name is *name*.
+ **-mconstraint** *expression*
+    .. faux-definition:
+ **-slotconstraint** *expression*
+    Analyze only slots that match the ClassAd *expression*.
+ **-slotads[:**\ *form*\ **]** *file*
+    Read slot ClassAds from *file* instead of querying the
+    *condor_collector*. The file can be produced by :tool:`condor_status`
+    **-long**. *form* is as for **-jobads**.
+ **-userprios** *file*
+    Read user priorities from *file* instead of querying the
+    *condor_negotiator*, and consider user priority. The file can be produced
+    by :tool:`condor_userprio` **-long**.
+ **-nouserprios**
+    Do not consider user priority. This is the default.
+ **-verbose**
+    Show progress, and include the names of up to 10 slots in each category
+    of the results.
+
+Diagnostic Options
+~~~~~~~~~~~~~~~~~~
+
+These options are for testing *condor_q* itself, and are printed by
+**-help diagnostics**.
+
+ **-dry-run[:**\ *file*\ **]**
+    Print the constraint, attributes, and output format that would be used to
+    ``stderr``, without querying the *condor_schedd*. If *file* is given, then
+    display the job ClassAds in *file* (``-`` for ``stdin``) as if they were
+    the result of the query.
+ **-capture-raw-results[:**\ *file*\ **]**
+    Write the ClassAds returned by the query to *file* as they arrive, for
+    later use with **-jobads**. Use ``-`` for ``stdout`` (the default), ``-2``
+    for ``stderr``, or prefix *file* with ``+`` to append to it. With
+    **-analyze**, slot ClassAds are also captured.
+
+.. hidden::
+
+    Hidden Options
+    ~~~~~~~~~~~~~~
+
+    The following options are not printed by **condor_q -help** and are
+    subject to change without notice.
+
+    **-all-users**
+        Alternate spelling for **-allusers**
+    **-analyse**
+        Alternate spelling for **-analyze**
+    **-analyze[:**\ *qual*\ **]**, **-better-analyze[:**\ *qual*\ **]**
+        *qual* may also be ``diagnostic`` or ``show-work``, to dump the
+        internal state of the analysis, or a number, to set the
+        ``detail_*`` flags directly. ``memory`` is parsed but does nothing.
+    **-batch[:**\ *opts*\ **]**
+        *opts* is a comma separated list of experimental modifiers. ``2``
+        folds sibling DAGs together, and one of the characters ``b?*.-_#z``
+        selects how zero counts are displayed.
+    **-better-analyse**
+        Alternate spelling for **-better-analyze**
+    **-D** *categories*
+        Old way to set the debug categories. Use **-debug:**\ *categories*.
+    **-direct** **schedd**
+        Accepted for backward compatibility, but has no effect.
+    **-holdcodes**
+        Alternate spelling for **-hold-codes**
+    **-long:nosort**
+        Do not sort the attributes of each ClassAd.
+    **-print-format** **!**
+        Ignore any ``Q_DEFAULT_<type>_PRINT_FORMAT_FILE`` configuration that
+        overrides the standard output formats.
+    **-profile[:on|off]**
+        Report the CPU time and memory used to fetch ClassAds, optionally
+        with ClassAd expression caching turned on or off.
+    **-progress[:**\ *opts*\ **]**
+        Same as **-batch**.
+
+General Remarks
 ---------------
 
-As of version 8.5.6, *condor_q* defaults to displaying information
-about batches of jobs, rather than individual jobs. The intention is
-that this will be a more useful, and user-friendly, format for users
-with large numbers of jobs in the queue. Ideally, users will specify
-meaningful batch names for their jobs, to make it easier to keep track
-of related jobs.
+The default output is meant for people, not scripts. Values may be truncated to
+fit the terminal, and the format changes between HTCondor versions. Scripts
+should use **-autoformat**, **-format**, or **-json**.
 
-(For information about specifying batch names for your jobs, see the
-:doc:`/man-pages/condor_submit` and :doc:`/man-pages/condor_submit_dag`
-manual pages.)
+Analysis is based on information from a single moment, so it cannot diagnose
+every situation, such as several submitters contending for resources or a pool
+that is rapidly changing state.
 
-A batch of jobs is defined as follows:
+Batches of Jobs
+~~~~~~~~~~~~~~~
 
--  An entire workflow (a DAG or hierarchy of nested DAGs) (note that
-   *condor_dagman* now specifies a default batch name for all jobs in a
-   given workflow)
--  All jobs in a single cluster
--  All jobs submitted by a single user that have the same executable
-   specified in their submit file (unless submitted with different batch
-   names)
--  All jobs submitted by a single user that have the same batch name
-   specified in their submit file or on the *condor_submit* or
-   *condor_submit_dag* command line.
+A batch is one of the following:
 
-Output
-------
+-  An entire workflow (a DAG, including any nested DAGs).
+-  All of a user's jobs that have the same batch name, as set by
+   :subcom:`batch_name` or the **-batch-name** option of
+   :tool:`condor_submit` or :tool:`condor_submit_dag`.
+-  Otherwise, all jobs in a single cluster.
 
-There are many output options that modify the output generated by
-*condor_q*. The effects of these options, and the meanings of the
-various output data, are described below.
+In batch mode the job counts of a DAG are not simple sums:
 
-Output options
-''''''''''''''
+-  The TOTAL and DONE columns count the nodes of the DAG, while the RUN, IDLE,
+   and HOLD columns count individual jobs. RUN can therefore exceed TOTAL.
+-  The DAGMan jobs themselves are not counted in any column, nor in the totals
+   at the end of the output.
+-  The DONE column includes jobs that have left the queue, while the completed
+   count in the totals includes only jobs that are still in the queue.
 
-If the **-long** option is specified, *condor_q* displays a long
-description of the queried jobs by printing the entire job ClassAd for
-all jobs matching the restrictions, if any. Individual attributes of the
-job ClassAd can be displayed by means of the **-format** option, which
-displays attributes with a printf(3) format, or with the **-autoformat**
-option. Multiple **-format** options may be specified in the option list
-to display several attributes of the job.
+Output Columns
+~~~~~~~~~~~~~~
 
-For most output options (except as specified), the last line of
-*condor_q* output contains a summary of the queue: the total number of
-jobs, and the number of jobs in the completed, removed, idle, running,
-held and suspended states.
+The columns displayed depend on the options used:
 
-If no output options are specified, *condor_q* now defaults to batch
-mode, and displays the following columns of information, with one line
-of output per batch of jobs:
+.. list-table::
+   :widths: 25 75
+   :header-rows: 1
 
-.. code-block:: text
+   * - Options
+     - Columns
+   * - **-batch** (default)
+     - OWNER, BATCH_NAME, SUBMITTED, DONE, RUN, IDLE, HOLD, TOTAL, JOB_IDS, ALERTS
+   * - **-nobatch**
+     - ID, OWNER, SUBMITTED, RUN_TIME, ST, PRI, SIZE, CMD
+   * - **-nobatch -dag**
+     - ID, OWNER/NODENAME, SUBMITTED, RUN_TIME, ST, PRI, SIZE, CMD
+   * - **-nobatch -cputime**
+     - ID, OWNER, SUBMITTED, CPU_TIME, ST, PRI, SIZE, CMD
+   * - **-run**
+     - ID, OWNER, SUBMITTED, RUN_TIME, HOST(S)
+   * - **-idle**
+     - ID, OWNER, UNIVERSE, CPUS, MEMORY, STARTS, LAST_HOST
+   * - **-hold**
+     - ID, OWNER, HELD_SINCE, CODE/SUB, HOLD_REASON
+   * - **-hold-codes**
+     - OWNER, CODE/SUB, COUNT, OLDEST_JOB_ID, HELD_SINCE, HOLD_REASON
+   * - **-io**
+     - ID, OWNER, RUNS, ST, INPUT, OUTPUT, RATE, MISC
+   * - **-grid**
+     - ID, OWNER, STATUS, GRID->MANAGER, HOST, GRID_JOB_ID
+   * - **-grid:ec2**
+     - ID, OWNER, STATUS, INSTANCE ID, CMD
+   * - **-factory**
+     - ID, OWNER, SUBMITTED, LIMIT, PRESNT, RUN, IDLE, HOLD, NEXTID, MODE, DIGEST
+   * - **-jobset**
+     - JOBSETID, NAME, OWNER, COMPLETE, REMOVED, IDLE, RUNNING, HELD
+   * - **-autocluster**
+     - ID, COUNT, UNIVERSE, CPUS, MEMORY, DISK, REQUIREMENTS
 
-    OWNER, BATCH_NAME, SUBMITTED, DONE, RUN, IDLE, [HOLD,] TOTAL, JOB_IDS
+In batch mode:
 
-Note that the HOLD column is only shown if there are held jobs in the
-output or if there are no jobs in the output.
+ BATCH_NAME
+    The name of the batch, or the cluster id if it was not given a name.
+ SUBMITTED
+    The date and time that the batch was submitted.
+ DONE, RUN, IDLE, HOLD
+    The number of jobs that are done, running, idle, and held. The HOLD column
+    is omitted when there are jobs to display but none are held.
+ TOTAL
+    The total number of jobs in the batch, or of nodes when the batch is a DAG.
+ JOB_IDS
+    The range of ids of the batch's jobs that are in the queue.
+ ALERTS
+    Problems that affect the whole batch, such as a late materialization
+    factory that is paused.
 
-If the **-nobatch** option is specified, *condor_q* displays the
-following columns of information, with one line of output per job:
-
-.. code-block:: text
-
-    ID, OWNER, SUBMITTED, RUN_TIME, ST, PRI, SIZE, CMD
-
-If the **-dag** option is specified (in conjunction with **-nobatch**),
-*condor_q* displays the following columns of information, with one line
-of output per job; the owner is shown only for top-level jobs, and for
-all other jobs (including sub-DAGs) the node name is shown:
-
-.. code-block:: text
-
-    ID, OWNER/NODENAME, SUBMITTED, RUN_TIME, ST, PRI, SIZE, CMD
-
-If the **-run** option is specified (in conjunction with **-nobatch**),
-*condor_q* displays the following columns of information, with one line
-of output per running job:
-
-.. code-block:: text
-
-    ID, OWNER, SUBMITTED, RUN_TIME, HOST(S)
-
-Also note that the **-run** option disables output of the totals line.
-
-If the **-grid** option is specified, *condor_q* displays the following
-columns of information, with one line of output per job:
-
-.. code-block:: text
-
-        ID, OWNER, STATUS, GRID->MANAGER, HOST, GRID_JOB_ID
-
-If the **-grid:ec2** option is specified, *condor_q* displays the
-following columns of information, with one line of output per job:
-
-.. code-block:: text
-
-        ID, OWNER, STATUS, INSTANCE ID, CMD
-
-If the **-io** option is specified, *condor_q* displays the following
-columns of information, with one line of output per job:
-
-.. code-block:: text
-
-        ID, OWNER, RUNS, ST, INPUT, OUTPUT, RATE, MISC
-
-If the **-cputime** option is specified (in conjunction with
-**-nobatch**), *condor_q* displays the following columns of
-information, with one line of output per job:
-
-.. code-block:: text
-
-        ID, OWNER, SUBMITTED, CPU_TIME, ST, PRI, SIZE, CMD
-
-If the **-hold** option is specified, *condor_q* displays the following
-columns of information, with one line of output per job:
-
-.. code-block:: text
-
-        ID, OWNER, HELD_SINCE, CODE/SUB, HOLD_REASON
-
-If the **-hold-codes** option is specified, *condor_q* displays the following
-columns of information, with one line of output for each unique value of hold code and subcode:
-
-.. code-block:: text
-
-        OWNER, CODE/SUB COUNT HELD_SINCE, HOLD_REASON
-
-If the **-totals** option is specified, *condor_q* displays only one
-line of output no matter how many jobs and batches of jobs are in the
-queue. That line of output contains the total number of jobs, and the
-number of jobs in the completed, removed, idle, running, held and
-suspended states.
-
-Output data
-'''''''''''
-
-The available output data are as follows:
+In the other formats:
 
  ID
-    (Non-batch mode only) The cluster/process id of the HTCondor job.
+    The *cluster.proc* id of the job.
  OWNER
-    The owner of the job or batch of jobs.
- OWNER/NODENAME
-    (**-dag** only) The owner of a job or the DAG node name of the job.
- BATCH_NAME
-    (Batch mode only) The batch name of the job or batch of jobs.
+    The user that owns the job. With **-dag**, the node name is displayed
+    instead for jobs that are part of a DAG.
  SUBMITTED
-    The month, day, hour, and minute the job was submitted to the queue.
- DONE
-    (Batch mode only) The number of job procs that are done, but still
-    in the queue.
- RUN
-    (Batch mode only) The number of job procs that are running.
- IDLE
-    (Batch mode only) The number of job procs that are in the queue but
-    idle.
- HOLD
-    (Batch mode only) The number of job procs that are in the queue but
-    held.
- TOTAL
-    (Batch mode only) The total number of job procs in the queue, unless
-    the batch is a DAG, in which case this is the total number of
-    clusters in the queue. Note: for non-DAG batches, the TOTAL column
-    contains correct values only in version 8.5.7 and later.
- JOB_IDS
-    (Batch mode only) The range of job IDs belonging to the batch.
+    The date and time that the job was submitted.
  RUN_TIME
-    (Non-batch mode only) Wall-clock time accumulated by the job currently
-    running in days, hours, minutes, and seconds. When the job is idle or
-    held the jobs previous accumulated time will be displayed.
+    Wall-clock time that the job has been running, in days, hours, minutes,
+    and seconds. See **-currentrun** and **-cumulative-time**.
+ CPU_TIME
+    Remote user CPU time used by the job, as last reported to the
+    *condor_schedd*.
  ST
-    (Non-batch mode only) Current status of the job, which varies
-    somewhat according to the job universe and the timing of updates:
+    The current state of the job:
 
     .. list-table::
        :widths: 10 90
@@ -216,6 +543,8 @@ The available output data are as follows:
 
        * - State
          - Description
+       * - P
+         - Preparing (the Access Point is still setting up the job)
        * - I
          - Idle (waiting for a machine to execute on)
        * - Ic
@@ -239,22 +568,31 @@ The available output data are as follows:
        * - q>
          - Waiting in the output transfer queue
  PRI
-    (Non-batch mode only) User specified priority of the job, displayed
-    as an integer, with higher numbers corresponding to better priority.
+    The priority of the job relative to the user's other jobs. Larger numbers
+    are better.
  SIZE
-    (Non-batch mode only) The peak amount of memory in Mbytes consumed
-    by the job; note this value is only refreshed periodically. The
-    actual value reported is taken from the job ClassAd attribute
-    :ad-attr:`MemoryUsage` if this attribute is defined, and from job attribute
-    :ad-attr:`ImageSize` otherwise.
+    The peak memory use of the job in megabytes, which is updated
+    periodically. This is :ad-attr:`MemoryUsage` if defined, and is otherwise
+    based on :ad-attr:`ImageSize`.
  CMD
-    (Non-batch mode only) The name of the executable. For EC2 jobs, this
-    field is arbitrary.
+    The executable and arguments of the job, or its description.
  HOST(S)
-    (**-run** only) The host where the job is running.
+    Where the job is running.
+ STARTS, LAST_HOST
+    The number of times the job has been started, and where it last ran.
+ HELD_SINCE
+    The date and time that the job was held.
+ CODE/SUB, HOLD_REASON
+    The :ad-attr:`HoldReasonCode`, :ad-attr:`HoldReasonSubCode`, and
+    :ad-attr:`HoldReason` of the job.
+ RUNS
+    The number of times the job has been started.
+ INPUT, OUTPUT, RATE
+    The amount of data received by the job, sent by the job, and the sum of
+    both.
  STATUS
-    (**-grid** only) The state that HTCondor believes the job is in.
-    Possible values are grid-type specific, but include:
+    The status of the grid job. Values depend on the type of grid resource,
+    but include:
 
     .. list-table::
        :widths: 20 80
@@ -279,449 +617,166 @@ The available output data are as follows:
        * - UNKNOWN
          - Unknown
 
- GRID->MANAGER
-    (**-grid** only) A guess at what remote batch system is running the
-    job. It is a guess, because HTCondor looks at the jobmanager
-    contact string to attempt identification. If the value is fork, the
-    job is running on the remote host without a jobmanager. Values may
-    also be condor, lsf, or pbs.
- HOST
-    (**-grid** only) The host to which the job was submitted.
- GRID_JOB_ID
-    (**-grid** only) (More information needed here.)
- INSTANCE ID
-    (**-grid:ec2** only) Usually EC2 instance ID; may be blank or the
-    client token, depending on job progress.
- INPUT
-    (**-io** only) BytesRecvd.
- OUTPUT
-    (**-io** only) BytesSent.
- RATE
-    (**-io** only) BytesRecvd+BytesSent.
- MISC
-    (**-io** only) JobUniverse.
- CPU_TIME
-    (**-cputime** only) The remote CPU time accumulated by the job to
-    date (which has been stored in a checkpoint) in days, hours,
-    minutes, and seconds. (If the job is currently running, time
-    accumulated during the current run is not shown. If the job has not
-    produced a checkpoint, this column contains 0+00:00:00.)
- HELD_SINCE
-    (**-hold** only) Month, day, hour and minute at which the job was
-    held.
- HOLD_REASON
-    (**-hold** only) The hold reason for the job.
- CODE/SUB
-    (**-hold** only) The hold code and subcode for the job.
+ GRID->MANAGER, HOST
+    The type of remote batch system and the host that the job was submitted to.
+ GRID_JOB_ID, INSTANCE ID
+    The id of the job on the remote system. For EC2, this may be blank or the
+    client token until the instance has started.
 
-Analyze
-'''''''
+The totals at the end of the output count the jobs displayed and the jobs of all
+users in the queue. When only the current user's jobs are queried, a line that
+counts all of that user's jobs is also displayed. Queue super users, which
+normally includes the owner of a personal HTCondor, query all users' jobs by
+default and so do not see this line. Set :macro:`CONDOR_Q_SHOW_OLD_SUMMARY` to ``True``
+to display a single line of totals instead, which also counts DAGMan jobs.
 
-The **-analyze** or **-better-analyze** options can be used to determine
-why certain jobs are not running by performing an analysis on a per
-machine basis for each machine in the pool. The reasons can vary among
-failed constraints, insufficient priority, resource owner preferences
-and prevention of preemption by the
-:macro:`PREEMPTION_REQUIREMENTS` expression. If the slot being analyzed
-is partitionable, and the job does not fit within the current resources
-of the slot, the analysis will simulate draining of the slot and proceed
-using the simulated drained slot. If the analyze option
-**-verbose** is specified along with the **-analyze** option, progress
-information is printed and the names of the first ten machines that match
-and the first 10 that do not match are printed. **-better-analyze**
-differs from **-analyze** in that it will do matchmaking analysis on
-jobs even if they are currently running, or if the reason they are not
-running is not due to matchmaking. **-better-analyze** also produces
-more thorough analysis of complex Requirements and shows the values of
-relevant job ClassAd attributes. When only a single machine is being
-analyzed via **-machine** or **-mconstraint**, the values of relevant
-attributes of the machine ClassAd are also displayed.
+Exit Status
+-----------
 
-Restrictions
-------------
+0  -  Success, including when no jobs match the query
 
-To restrict the display to jobs of interest, a list of zero or more
-restriction options may be supplied. Each restriction may be one of:
-
--  **cluster.process**, which matches jobs which belong to the specified
-   cluster and have the specified process number;
--  **cluster** (without a *process*), which matches all jobs belonging
-   to the specified cluster;
--  **owner**, which matches all jobs owned by the specified owner;
--  **-constraint expression**, which matches all jobs that satisfy the
-   specified ClassAd expression;
--  **-unmatchable expression**, which matches all jobs that do not match
-   any slot that would be considered by **-better-analyze** *;*
--  **-allusers**, which overrides the default restriction of only
-   matching jobs submitted by the current user.
-
-If *cluster* or *cluster*.\ *process* is specified, and the job matching
-that restriction is a *condor_dagman* job, information for all jobs of
-that DAG is displayed in batch mode (in non-batch mode, only the
-*condor_dagman* job itself is displayed).
-
-If no *owner* restrictions are present, the job matches the restriction
-list if it matches at least one restriction in the list. If *owner*
-restrictions are present, the job matches the list if it matches one of
-the *owner* restrictions and at least one non-*owner* restriction.
-
-Options
--------
-
- **-debug**
-    Causes debugging information to be sent to ``stderr``, based on the
-    value of the configuration variable :macro:`TOOL_DEBUG`.
- **-batch**
-    (output option) Show a single line of progress information for a
-    batch of jobs, where a batch is defined as follows:
-
-    -  An entire workflow (a DAG or hierarchy of nested DAGs)
-    -  All jobs in a single cluster
-    -  All jobs submitted by a single user that have the same executable
-       specified in their submit file
-    -  All jobs submitted by a single user that have the same batch name
-       specified in their submit file or on the *condor_submit* or
-       *condor_submit_dag* command line.
-
-    Also change the output columns as noted above.
-
-    Note that, as of version 8.5.6, **-batch** is the default, unless
-    the :macro:`CONDOR_Q_DASH_BATCH_IS_DEFAULT` configuration variable is set
-    to ``False``.
-
- **-nobatch**
-    (output option) Show a line for each job (turn off the **-batch**
-    option).
- **-global**
-    (general option) Queries all job queues in the pool.
- **-submitter** *submitter*
-    (general option) List jobs of a specific submitter in the entire
-    pool, not just for a single *condor_schedd*.
- **-name** *name*
-    (general option) Query only the job queue of the named
-    *condor_schedd* daemon.
- **-pool** *centralmanagerhostname[:portnumber]*
-    (general option) Use the *centralmanagerhostname* as the central
-    manager to locate *condor_schedd* daemons. The default is the
-    :macro:`COLLECTOR_HOST`, as specified in the configuration.
- **-jobads** *file*
-    (general option) Display jobs from a list of ClassAds from a file,
-    instead of the real ClassAds from the *condor_schedd* daemon. This
-    is most useful for debugging purposes. The ClassAds appear as if
-    *condor_q* **-long** is used with the header stripped out.
- **-userlog** *file*
-    (general option) Display jobs, with job information coming from a
-    job event log, instead of from the real ClassAds from the
-    *condor_schedd* daemon. This is most useful for automated testing
-    of the status of jobs known to be in the given job event log,
-    because it reduces the load on the *condor_schedd*. A job event log
-    does not contain all of the job information, so some fields in the
-    normal output of *condor_q* will be blank.
- **-factory**
-    (output option) Display information about late materialization job
-    factories in the *condor_schedd*.
- **-jobset**
-    (output option) Display information about jobsets in the *condor_schedd*
- **-autocluster**
-    (output option) Output *condor_schedd* daemon auto cluster
-    information. For each auto cluster, output the unique ID of the auto
-    cluster along with the number of jobs in that auto cluster. This
-    option is intended to be used together with the **-long** option to
-    output the ClassAds representing auto clusters. The ClassAds can
-    then be used to identify or classify the demand for sets of machine
-    resources, which will be useful in the on-demand creation of execute
-    nodes for glidein services.
- **-cputime**
-    (output option) Instead of wall-clock allocation time (RUN_TIME),
-    display remote CPU time accumulated by the job to date in days,
-    hours, minutes, and seconds. If the job is currently running, time
-    accumulated during the current run is not shown. Note that this
-    option has no effect unless used in conjunction with **-nobatch**.
- **-currentrun**
-    (output option) If this option is specified, RUN_TIME displays the
-    time accumulated so far on this current run unless the job is in IDLE
-    or HELD state then RUN_TIME will display the previous runs time. Note
-    that this is the base behavior and is not required, and this option
-    cannot be used in conjunction with **-cumulative-time**.
- **-cumulative-time**
-    (output option) Normally, RUN_TIME contains the current or previous
-    runs accumulated wall-clock time. If this option is specified,
-    RUN_TIME displays the accumulated time for the current run plus all
-    previous runs. Note that this option cannot be used in conjunction
-    with **-currentrun**.
- **-dag**
-    (output option) Display DAG node jobs under their DAGMan instance.
-    Child nodes are listed using indentation to show the structure of
-    the DAG. Note that this option has no effect unless used in
-    conjunction with **-nobatch**.
- **-expert**
-    (output option) Display shorter error messages.
- **-grid**
-    (output option) Get information only about jobs submitted to grid
-    resources.
- **-grid:ec2**
-    (output option) Get information only about jobs submitted to grid
-    resources and display it in a format better-suited for EC2 than the
-    default.
- **-help [Universe | State]**
-    (output option) Print usage info, and, optionally, additionally
-    print job universes or job states.
- **-hold**
-    (output option) Get information about jobs in the hold state. Also
-    displays the time the job was placed into the hold state and the
-    reason why the job was placed in the hold state.
- **-hold-codes**
-    (output option) Get information about jobs in the hold state. The
-    first job for each unique hold code and subcode is displayed along
-    with the time and reason that job went on hold.  Note that jobs
-    with the same hold code and subcode may have different hold reason
-    strings, so this output will not show all of the hold information for
-    all jobs.  Use this output as a summary to guide further investigation.
- **-limit** *Number*
-    (output option) Limit the number of items output to *Number*.
- **-io**
-    (output option) Display job input/output summaries.
- **-long**
-    (output option) Display entire job ClassAds in long format (one
-    attribute per line).
- **-idle**
-    (output option) Get information about idle jobs. Note that this
-    option implies **-nobatch**.
- **-run**
-    (output option) Get information about running jobs. Note that this
-    option implies **-nobatch**.
- **-stream-results**
-    (output option) Display results as jobs are fetched from the job
-    queue rather than storing results in memory until all jobs have been
-    fetched. This can reduce memory consumption when fetching large
-    numbers of jobs, but if *condor_q* is paused while displaying
-    results, this could result in a timeout in communication with
-    *condor_schedd*.
- **-totals**
-    (output option) Display only the totals.
- **-version**
-    (output option) Print the HTCondor version and exit.
- **-wide**
-    (output option) If this option is specified, and the command portion
-    of the output would cause the output to extend beyond 80 columns,
-    display beyond the 80 columns.
- **-xml**
-    (output option) Display entire job `ClassAds <https://htcondor.readthedocs.io/en/latest/classads/classad-mechanism.html>`_ in XML format.
- **-json**
-    (output option) Display entire job `ClassAds <https://htcondor.readthedocs.io/en/latest/classads/classad-mechanism.html>`_ in JSON format.
- **-attributes** *Attr1[,Attr2 ...]*
-    (output option) Explicitly list the attributes, by name in a comma
-    separated list, which should be displayed when using the **-xml**,
-    **-json** or **-long** options. Limiting the number of attributes
-    increases the efficiency of the query.
- **-autoformat[:jlhVrTY,tng]** *attr1 [attr2 ...]* or **-af[:jlhVrTY,tng]** *attr1 [attr2 ...]*
-    (output option) Display attribute(s) or expression(s) formatted in a
-    default way according to attribute types. This option takes an
-    arbitrary number of attribute names as arguments, and prints out
-    their values, with a space between each value and a newline
-    character after the last value. It is like the **-format** option
-    without format strings. This output option does not work in
-    conjunction with any of the options **-run**, **-currentrun**,
-    **-hold**, **-grid**, or **-io**.
-
-    It is assumed that no attribute names begin with a dash character,
-    so that the next word that begins with dash is the start of the next
-    option. The **autoformat** option may be followed by a colon
-    character and formatting qualifiers to deviate the output formatting
-    from the default:
-
-    .. list-table::
-       :widths: 15 85
-       :header-rows: 1
-
-       * - Qualifier
-         - Description
-       * - j
-         - Print the job ID as the first field
-       * - l
-         - Label each field
-       * - h
-         - Print column headings before the first line of output
-       * - V
-         - Use %V rather than %v for formatting (string values are quoted)
-       * - r
-         - Print "raw", or unevaluated values
-       * - T
-         - Use %T formatting. Use for elapsed time values in seconds
-       * - Y
-         - Use %Y formatting. Use for unix timestamp values
-       * - ,
-         - Add a comma character after each field
-       * - t
-         - Add a tab character before each field instead of the default space character
-       * - n
-         - Add a newline character after each field
-       * - g
-         - Add a newline character between ClassAds, and suppress spaces before each field
-
-    Use **-af:h** to get tabular values with headings.
-
-    Use **-af:lrng** to get -long equivalent format.
-
-    The newline and comma characters may not be used together. The
-    **l** and **h** characters may not be used together.
-
- **-aaf[:VrTY]** *attr1 [attr2 ...]*
-    (output option) Like **-autoformat**, but instead of replacing the
-    standard output columns, appends the specified attribute(s) as
-    additional columns after whatever standard format or **-print-format* file is in
-    effect.
-    Accepts the **-autoformat** V, r, T or Y format qualifiers which will affect only
-    the appended columns.
-    This option allows adding extra information to the default
-    *condor_q* output without losing the standard columns. Appended columns will
-    use the column separator and row terminator characters from the format that is appended to.
-
- **-format** *fmt attr*
-    (output option) Display attribute or expression *attr* in format
-    *fmt*. To display the attribute or expression the format must
-    contain a single ``printf(3)``-style conversion specifier.
-    Attributes must be from the job ClassAd. Expressions are ClassAd
-    expressions and may refer to attributes in the job ClassAd. If the
-    attribute is not present in a given ClassAd and cannot be parsed as
-    an expression, then the format option will be silently skipped.
-    The conversion specifier must match the type of the attribute or expression:
-
-    .. list-table::
-       :widths: 15 85
-       :header-rows: 1
-
-       * - Specifier
-         - Description
-       * - %s
-         - Suitable for strings such as :ad-attr:`Owner`
-       * - %d
-         - Suitable for integers such as :ad-attr:`ClusterId`
-       * - %f
-         - Suitable for floating point numbers such as :ad-attr:`RemoteWallClockTime`
-       * - %v
-         - Identifies the type of the attribute, and then prints the value in an appropriate format
-       * - %V
-         - Identifies the type of the attribute, and then prints the value in an appropriate format as it would appear in the **-long** format. As an example, strings used with %V will have quote marks
-       * - %r
-         - Prints the unevaluated, or raw values
-
-    An incorrect format will result in undefined behavior. Do not use more than one conversion
-    specifier in a given format. More than one conversion specifier will result in undefined
-    behavior. To output multiple attributes repeat the **-format**
-    option once for each desired attribute. Like ``printf(3)`` style
-    formats, one may include other text that will be reproduced
-    directly. A format without any conversion specifiers may be
-    specified, but an attribute is still required. Include a backslash
-    followed by an 'n' to specify a line break.
-
- **-print-format** *file*
-    Read output formatting information from the given custom print format file.
-    see :doc:`/classads/print-formats` for more information about custom print format files.
-
- **-analyze[:<qual>]**
-    (analyze option) Perform a matchmaking analysis on why the requested
-    jobs are not running. First a simple analysis determines if the job
-    is not running due to not being in a runnable state. If the job is
-    in a runnable state, then this option is equivalent to
-    **-better-analyze**. **<qual>** is a comma separated list containing
-    one or more of
-
-    **priority** to consider user priority during the analysis
-
-    **summary** to show a one line summary for each job or machine
-
-    | **reverse** to analyze machines, rather than jobs
-
- **-better-analyze[:<qual>]**
-    (analyze option) Perform a more detailed matchmaking analysis to
-    determine how many resources are available to run the requested
-    jobs. This option is never meaningful for Scheduler universe jobs
-    and only meaningful for grid universe jobs doing matchmaking. When
-    this option is used in conjunction with the **-unmatchable** option,
-    The output will be a list of job ids that don't match any of the
-    available slots. **<qual>** is a comma separated list containing one
-    or more of
-
-    **priority** to consider user priority during the analysis
-
-    **summary** to show a one line summary for each job or machine
-
-    | **reverse** to analyze machines, rather than jobs
-
- **-machine** *name*
-    (analyze option) When doing matchmaking analysis, analyze only
-    machine ClassAds that have slot or machine names that match the
-    given name.
- **-mconstraint** *expression*
-    (analyze option) When doing matchmaking analysis, match only machine
-    ClassAds which match the ClassAd expression constraint.
- **-slotads** *file*
-    (analyze option) When doing matchmaking analysis, use the machine
-    ClassAds from the file instead of the ones from the
-    *condor_collector* daemon. This is most useful for debugging
-    purposes. The ClassAds appear as if *condor_status* **-long** is
-    used.
- **-userprios** *file*
-    (analyze option) When doing matchmaking analysis with priority, read
-    user priorities from the file rather than the ones from the
-    *condor_negotiator* daemon. This is most useful for debugging
-    purposes or to speed up analysis in situations where the
-    *condor_negotiator* daemon is slow to respond to *condor_userprio*
-    requests. The file should be in the format produced by
-    *condor_userprio* **-long**.
- **-nouserprios**
-    (analyze option) Do not consider user priority during the analysis.
- **-reverse-analyze**
-    (analyze option) Analyze machine requirements against jobs.
- **-verbose**
-    (analyze option) When doing analysis, show progress and include the
-    names of specific machines in the output.
-
-General Remarks
----------------
-
-The default output from *condor_q* is formatted to be human readable,
-not script readable. In an effort to make the output fit within 80
-characters, values in some fields might be truncated. Furthermore, the
-HTCondor Project can (and does) change the formatting of this default
-output as we see fit. Therefore, any script that is attempting to parse
-data from *condor_q* is strongly encouraged to use the **-format**
-option (described above, examples given below).
-
-Although **-analyze** provides a very good first approximation, the
-analyzer cannot diagnose all possible situations, because the analysis
-is based on instantaneous and local information. Therefore, there are
-some situations such as when several submitters are contending for
-resources, or if the pool is rapidly changing state which cannot be
-accurately diagnosed.
-
-It is possible to hold jobs that are in the X state. To avoid this it
-is best to construct a **-constraint** *expression* that option
-contains ``JobStatus != 3`` if the user wishes to avoid this condition.
+1  -  Failure
 
 Examples
 --------
 
-The **-format** option provides a way to specify both the job attributes
-and formatting of those attributes. There must be only one conversion
-specification per **-format** option. As an example, to list only Jane
-Doe's jobs in the queue, choosing to print and format only the owner of
-the job, the command line arguments for the job, and the process ID of
-the job:
+Display the current user's jobs, one line per batch:
 
 .. code-block:: console
 
-    $ condor_q -submitter jdoe -format "%s" Owner -format " %s " Args -format " ProcId = %d\n" ProcId
-    jdoe 16386 2800 ProcId = 0
-    jdoe 16386 3000 ProcId = 1
-    jdoe 16386 3200 ProcId = 2
-    jdoe 16386 3400 ProcId = 3
-    jdoe 16386 3600 ProcId = 4
-    jdoe 16386 4200 ProcId = 7
+    $ condor_q
 
-To display only the JobID's of Jane Doe's jobs you can use the
-following.
+    -- Schedd: ap1.example.com : <192.0.2.43:9618?... @ 12/17/26 09:29:58
+    OWNER  BATCH_NAME    SUBMITTED   DONE   RUN    IDLE   HOLD  TOTAL JOB_IDS ALERTS
+    jdoe   ID: 599     12/17 09:02      _      3      _      1      4 599.0-3
+
+    Total for query: 4 jobs; 0 completed, 0 removed, 0 idle, 3 running, 1 held, 0 suspended
+    Total for jdoe@example.com: 4 jobs; 0 completed, 0 removed, 0 idle, 3 running, 1 held, 0 suspended
+    Total for all users: 9 jobs; 0 completed, 0 removed, 2 idle, 6 running, 1 held, 0 suspended
+
+Display the same jobs, one line per job:
+
+.. code-block:: console
+
+    $ condor_q -nobatch
+
+    -- Schedd: ap1.example.com : <192.0.2.43:9618?... @ 12/17/26 09:29:58
+     ID      OWNER            SUBMITTED     RUN_TIME ST PRI SIZE CMD
+     599.0   jdoe           12/17 09:02   0+00:24:41 R  0    2.4 analyze.sh 0
+     599.1   jdoe           12/17 09:02   0+00:24:41 R  0    2.4 analyze.sh 1
+     599.2   jdoe           12/17 09:02   0+00:00:00 H  0    0.2 analyze.sh 2
+     599.3   jdoe           12/17 09:02   0+00:19:07 R  0    2.4 analyze.sh 3
+
+    Total for query: 4 jobs; 0 completed, 0 removed, 0 idle, 3 running, 1 held, 0 suspended
+    Total for jdoe@example.com: 4 jobs; 0 completed, 0 removed, 0 idle, 3 running, 1 held, 0 suspended
+    Total for all users: 9 jobs; 0 completed, 0 removed, 2 idle, 6 running, 1 held, 0 suspended
+
+Display the jobs of all users:
+
+.. code-block:: console
+
+    $ condor_q -allusers
+
+Display a single job, and then all jobs in a cluster:
+
+.. code-block:: console
+
+    $ condor_q -nobatch 599.2
+    $ condor_q -nobatch 599
+
+Show where jobs are running:
+
+.. code-block:: console
+
+    $ condor_q -run
+
+    -- Schedd: ap1.example.com : <192.0.2.43:9618?... @ 12/17/26 09:29:58
+     ID      OWNER            SUBMITTED     RUN_TIME HOST(S)
+     599.0   jdoe           12/17 09:02   0+00:24:41 slot1_1@ep1.example.com
+     599.1   jdoe           12/17 09:02   0+00:24:41 slot1_2@ep1.example.com
+     599.3   jdoe           12/17 09:02   0+00:19:07 slot1_1@ep2.example.com
+
+Show why jobs are on hold. The CODE/SUB column is the hold code and subcode:
+
+.. code-block:: console
+
+    $ condor_q -hold
+
+    -- Schedd: ap1.example.com : <192.0.2.43:9618?... @ 12/17/26 09:29:58
+     ID      OWNER          HELD_SINCE  CODE/SUB HOLD_REASON
+     599.2   jdoe           12/17 09:03   13/2   Transfer input files failure at access point ap1 while sending files ...
+
+    Total for query: 1 jobs; 0 completed, 0 removed, 0 idle, 0 running, 1 held, 0 suspended
+    Total for jdoe@example.com: 4 jobs; 0 completed, 0 removed, 0 idle, 3 running, 1 held, 0 suspended
+    Total for all users: 9 jobs; 0 completed, 0 removed, 2 idle, 6 running, 1 held, 0 suspended
+
+Display only the jobs held for failing to transfer output or input files, which
+are hold codes 12 and 13:
+
+.. code-block:: console
+
+    $ condor_q -hold:12,13
+
+Display only the number of jobs in each state:
+
+.. code-block:: console
+
+    $ condor_q -totals
+
+    -- Schedd: ap1.example.com : <192.0.2.43:9618?... @ 12/17/26 09:29:58
+    Total for query: 4 jobs; 0 completed, 0 removed, 0 idle, 3 running, 1 held, 0 suspended
+    Total for jdoe@example.com: 4 jobs; 0 completed, 0 removed, 0 idle, 3 running, 1 held, 0 suspended
+    Total for all users: 9 jobs; 0 completed, 0 removed, 2 idle, 6 running, 1 held, 0 suspended
+
+Display the jobs of a remote Access Point:
+
+.. code-block:: console
+
+    $ condor_q -name ap2.example.com -allusers
+
+Print selected attributes of each job in a table with headings:
+
+.. code-block:: console
+
+    $ condor_q -af:jh Owner RequestCpus RequestMemory
+     ID   Owner RequestCpus RequestMemory
+    599.0 jdoe  1           128
+    599.1 jdoe  1           128
+    599.2 jdoe  1           128
+    599.3 jdoe  1           128
+
+Add a column to the standard output:
+
+.. code-block:: console
+
+    $ condor_q -nobatch -aaf RequestMemory
+
+Display jobs that have started more than 5 times:
+
+.. code-block:: console
+
+    $ condor_q -nobatch -constraint 'NumJobStarts > 5'
+
+Count jobs by owner and state:
+
+.. code-block:: console
+
+    $ condor_q -group-by -long -attributes Owner,JobStatus
+
+Print selected attributes as JSON, for use in a script:
+
+.. code-block:: console
+
+    $ condor_q 599.0 -json -attributes ClusterId,ProcId,JobStatus
+    [
+    {
+      "ClusterId": 599,
+      "JobStatus": 2,
+      "ProcId": 0
+    }
+    ]
+
+Print job ids using ``printf``-style formats:
 
 .. code-block:: console
 
@@ -729,209 +784,137 @@ following.
     27.0
     27.1
     27.2
-    27.3
-    27.4
-    27.7
 
-An example that shows the analysis in summary format:
+Save the queue to a file, and query it later:
 
 .. code-block:: console
 
-    $ condor_q -analyze:summary
+    $ condor_q -allusers -long > queue.ads
+    $ condor_q -jobads queue.ads -nobatch
 
-    -- Submitter: submit-1.chtc.wisc.edu : <192.0.2.43:9618?sock=11794_95bb_3> :
-     submit-1.chtc.wisc.edu
+Explain why a job is not running. Look for conditions that match few or no
+slots; here, no slot has as much memory as the job requests. Parts of the
+output are omitted:
+
+.. code-block:: console
+
+    $ condor_q -better-analyze 600.0
+
+    -- Schedd: ap1.example.com : <192.0.2.43:9618?...
+    The Requirements expression for job 600.000 is
+
+        (TARGET.Arch == "X86_64") && (TARGET.OpSys == "LINUX") &&
+        (TARGET.Memory >= RequestMemory) &&
+        ((TARGET.FileSystemDomain == MY.FileSystemDomain) ||
+          (TARGET.HasFileTransfer))
+    ...
+    Job 600.000 defines the following attributes:
+
+        FileSystemDomain = "ap1.example.com"
+        RequestMemory = 524288 (mb)
+    ...
+    The Requirements expression for job 600.000 reduces to these conditions:
+
+            Slots
+    Step   Matched  Condition
+    ----- --------- ---------
+    [0]          25  TARGET.Arch == "X86_64"
+    [1]          25  TARGET.OpSys == "LINUX"
+    [3]           0  TARGET.Memory >= RequestMemory
+    ...
+
+    600.000:  Run analysis summary ignoring user priority.  Of 25 slots on 25 machines,
+         25 slots are rejected by your job's requirements
+          0 slots reject your job because of their own requirements
+          0 slots match and are willing to run your job
+
+    WARNING:  Be advised:
+       No machines matched the job's constraints
+
+Explain why a job does not match a particular machine:
+
+.. code-block:: console
+
+    $ condor_q -better-analyze -machine ep1.example.com 600.0
+
+Summarize how many slots match each job:
+
+.. code-block:: console
+
+    $ condor_q -better-analyze:summary
+
+    -- Schedd: ap1.example.com : <192.0.2.43:9618?...
     Analyzing matches for 5979 slots
-                Autocluster  Matches    Machine     Running  Serving
-     JobId     Members/Idle  Reqmnts  Rejects Job  Users Job Other User Avail Owner
-    ---------- ------------ -------- ------------ ---------- ---------- ----- -----
-    25764522.0  7/0             5910        820   7/10       5046        34   smith
-    25764682.0  9/0             2172        603   9/9        1531        29   smith
-    25765082.0  18/0            2172        603   18/9       1531        29   smith
-    25765900.0  1/0             2172        603   1/9        1531        29   smith
+                   Autocluster    Matches     Machine     Running     Serving
+     JobId        Members/Idle Requirements Rejects Job  Users Job  Other User Available Owner
+    ------------- ------------ ------------ ----------- ----------- ---------- --------- -----
+    25764522.0    7/0                  5910         820        7/10       5046        34 jdoe
+    25764682.0    9/0                  2172         603         9/9       1531        29 jdoe
+    25765082.0    18/0                 2172         603        18/9       1531        29 jdoe
+    25765900.0    1/0                  2172         603         1/9       1531        29 jdoe
 
-An example that shows summary information by machine:
+Summarize how many jobs match each slot:
 
 .. code-block:: console
 
-    $ condor_q -ana:sum,rev
+    $ condor_q -better-analyze:summary,reverse
 
-    -- Submitter: s-1.chtc.wisc.edu : <192.0.2.43:9618?sock=11794_95bb_3> : s-1.chtc.wisc.edu
+    -- Schedd: ap1.example.com : <192.0.2.43:9618?...
     Analyzing matches for 2885 jobs
-                                    Slot  Slot's Req    Job's Req     Both
-    Name                            Type  Matches Job  Matches Slot    Match %
-    ------------------------        ---- ------------  ------------ ----------
-    slot1@INFO.wisc.edu             Stat         2729  0                  0.00
-    slot2@INFO.wisc.edu             Stat         2729  0                  0.00
-    slot1@aci-001.chtc.wisc.edu     Part            0  2793               0.00
-    slot1_1@a-001.chtc.wisc.edu     Dyn          2644  2792              91.37
-    slot1_2@a-001.chtc.wisc.edu     Dyn          2623  2601              85.10
-    slot1_3@a-001.chtc.wisc.edu     Dyn          2644  2632              85.82
-    slot1_4@a-001.chtc.wisc.edu     Dyn          2644  2792              91.37
-    slot1@a-002.chtc.wisc.edu       Part            0  2633               0.00
-    slot1_10@a-002.chtc.wisc.edu    Den          2623  2601              85.10
+                                   Slot  Slot's Req    Job's Req     Both
+    Name                           Type  Matches Job Matches Slot    Match %
+    ------------------------       ---- ------------ ------------ ----------
+    slot1@ep1.example.com          Stat         2729            0       0.00
+    slot1@ep2.example.com          Part            0         2793       0.00
+    slot1_1@ep2.example.com        Dyn          2644         2792      91.37
+    slot1_2@ep2.example.com        Dyn          2623         2601      85.10
 
-An example with two independent DAGs in the queue:
-
-.. code-block:: console
-
-    $ condor_q
-
-    -- Schedd: wenger@manta.cs.wisc.edu : <192.0.2.228:35169?...
-    OWNER  BATCH_NAME    SUBMITTED   DONE   RUN    IDLE  TOTAL JOB_IDS
-    wenger DAG: 3696    2/12 11:55      _     10      _     10 3698.0 ... 3707.0
-    wenger DAG: 3697    2/12 11:55      1      1      1     10 3709.0 ... 3710.0
-
-    14 jobs; 0 completed, 0 removed, 1 idle, 13 running, 0 held, 0 suspended
-
-Note that the "13 running" in the last line is two more than the total
-of the RUN column, because the two *condor_dagman* jobs themselves are
-counted in the last line but not the RUN column.
-
-Also note that the "completed" value in the last line does not
-correspond to the total of the DONE column, because the "completed"
-value in the last line only counts jobs that are completed but still in
-the queue, whereas the DONE column counts jobs that are no longer in the
-queue.
-
-Here's an example with a held job, illustrating the addition of the HOLD
-column to the output:
-
-.. code-block:: console
-
-    $ condor_q
-
-    -- Schedd: wenger@manta.cs.wisc.edu : <192.0.2.228:9619?...
-    OWNER  BATCH_NAME        SUBMITTED   DONE   RUN    IDLE   HOLD  TOTAL JOB_IDS
-    wenger CMD: /bin/slee   9/13 16:25      _      3      _      1      4 599.0 ...
-
-    4 jobs; 0 completed, 0 removed, 0 idle, 3 running, 1 held, 0 suspended
-
-Here are some examples with a nested-DAG workflow in the queue, which is
-one of the most complicated cases. The workflow consists of a top-level
-DAG with nodes NodeA and NodeB, each with two two-proc clusters; and a
-sub-DAG SubZ with nodes NodeSA and NodeSB, each with two two-proc
-clusters.
-
-First of all, non-batch mode with all of the node jobs in the queue:
-
-.. code-block:: console
-
-    $ condor_q -nobatch
-
-    -- Schedd: wenger@manta.cs.wisc.edu : <192.0.2.228:9619?...
-     ID      OWNER            SUBMITTED     RUN_TIME ST PRI SIZE CMD
-     591.0   wenger          9/13 16:05   0+00:00:13 R  0    2.4 condor_dagman -p 0
-     592.0   wenger          9/13 16:05   0+00:00:07 R  0    0.0 sleep 60
-     592.1   wenger          9/13 16:05   0+00:00:07 R  0    0.0 sleep 300
-     593.0   wenger          9/13 16:05   0+00:00:07 R  0    0.0 sleep 60
-     593.1   wenger          9/13 16:05   0+00:00:07 R  0    0.0 sleep 300
-     594.0   wenger          9/13 16:05   0+00:00:07 R  0    2.4 condor_dagman -p 0
-     595.0   wenger          9/13 16:05   0+00:00:01 R  0    0.0 sleep 60
-     595.1   wenger          9/13 16:05   0+00:00:01 R  0    0.0 sleep 300
-     596.0   wenger          9/13 16:05   0+00:00:01 R  0    0.0 sleep 60
-     596.1   wenger          9/13 16:05   0+00:00:01 R  0    0.0 sleep 300
-
-    10 jobs; 0 completed, 0 removed, 0 idle, 10 running, 0 held, 0 suspended
-
-Now non-batch mode with the **-dag** option (unfortunately, *condor_q*
-doesn't do a good job of grouping procs in the same cluster together):
+Display a workflow with a nested DAG as one line per job. Each node here is a
+cluster of two jobs:
 
 .. code-block:: console
 
     $ condor_q -nobatch -dag
 
-    -- Schedd: wenger@manta.cs.wisc.edu : <192.0.2.228:9619?...
+    -- Schedd: ap1.example.com : <192.0.2.43:9618?... @ 12/17/26 08:45:31
      ID      OWNER/NODENAME      SUBMITTED     RUN_TIME ST PRI SIZE CMD
-     591.0   wenger             9/13 16:05   0+00:00:27 R  0    2.4 condor_dagman -
-     592.0    |-NodeA           9/13 16:05   0+00:00:21 R  0    0.0 sleep 60
-     593.0    |-NodeB           9/13 16:05   0+00:00:21 R  0    0.0 sleep 60
-     594.0    |-SubZ            9/13 16:05   0+00:00:21 R  0    2.4 condor_dagman -
-     595.0     |-NodeSA         9/13 16:05   0+00:00:15 R  0    0.0 sleep 60
-     596.0     |-NodeSB         9/13 16:05   0+00:00:15 R  0    0.0 sleep 60
-     592.1    |-NodeA           9/13 16:05   0+00:00:21 R  0    0.0 sleep 300
-     593.1    |-NodeB           9/13 16:05   0+00:00:21 R  0    0.0 sleep 300
-     595.1     |-NodeSA         9/13 16:05   0+00:00:15 R  0    0.0 sleep 300
-     596.1     |-NodeSB         9/13 16:05   0+00:00:15 R  0    0.0 sleep 300
+     591.0   jdoe              12/17 08:45   0+00:00:27 R  0    2.4 condor_dagman -
+     592.0    |-NodeA          12/17 08:45   0+00:00:21 R  0    0.0 sleep 60
+     593.0    |-NodeB          12/17 08:45   0+00:00:21 R  0    0.0 sleep 60
+     594.0    |-SubZ           12/17 08:45   0+00:00:21 R  0    2.4 condor_dagman -
+     595.0     |-NodeSA        12/17 08:45   0+00:00:15 R  0    0.0 sleep 60
+     596.0     |-NodeSB        12/17 08:45   0+00:00:15 R  0    0.0 sleep 60
+     592.1    |-NodeA          12/17 08:45   0+00:00:21 R  0    0.0 sleep 300
+     593.1    |-NodeB          12/17 08:45   0+00:00:21 R  0    0.0 sleep 300
+     595.1     |-NodeSA        12/17 08:45   0+00:00:15 R  0    0.0 sleep 300
+     596.1     |-NodeSB        12/17 08:45   0+00:00:15 R  0    0.0 sleep 300
 
-    10 jobs; 0 completed, 0 removed, 0 idle, 10 running, 0 held, 0 suspended
+    Total for query: 8 jobs; 0 completed, 0 removed, 0 idle, 8 running, 0 held, 0 suspended
+    Total for jdoe@example.com: 8 jobs; 0 completed, 0 removed, 0 idle, 8 running, 0 held, 0 suspended
+    Total for all users: 8 jobs; 0 completed, 0 removed, 0 idle, 8 running, 0 held, 0 suspended
 
-Now, finally, the non-batch (default) mode:
+Display the same workflow as a batch. Its 8 node jobs are running, and the TOTAL
+column counts 4 nodes plus the nested DAG. The two DAGMan jobs are not counted:
 
 .. code-block:: console
 
     $ condor_q
 
-    -- Schedd: wenger@manta.cs.wisc.edu : <192.0.2.228:9619?...
-    OWNER  BATCH_NAME     SUBMITTED   DONE   RUN    IDLE  TOTAL JOB_IDS
-    wenger ex1.dag+591   9/13 16:05      _      8      _      5 592.0 ... 596.1
+    -- Schedd: ap1.example.com : <192.0.2.43:9618?... @ 12/17/26 08:45:31
+    OWNER BATCH_NAME     SUBMITTED   DONE   RUN    IDLE  TOTAL JOB_IDS         ALERTS
+    jdoe  ex1.dag+591  12/17 08:45      _      8      _      5 592.0 ... 596.1
 
-    10 jobs; 0 completed, 0 removed, 0 idle, 10 running, 0 held, 0 suspended
+    Total for query: 8 jobs; 0 completed, 0 removed, 0 idle, 8 running, 0 held, 0 suspended
+    Total for jdoe@example.com: 8 jobs; 0 completed, 0 removed, 0 idle, 8 running, 0 held, 0 suspended
+    Total for all users: 8 jobs; 0 completed, 0 removed, 0 idle, 8 running, 0 held, 0 suspended
 
-There are several things about this output that may be slightly
-confusing:
+See Also
+--------
 
--  The TOTAL column is less than the RUN column. This is because, for
-   DAG node jobs, their contribution to the TOTAL column is the number
-   of clusters, not the number of procs (but their contribution to the
-   RUN column is the number of procs). So the four DAG nodes (8 procs)
-   contribute 4, and the sub-DAG contributes 1, to the TOTAL column.
-   (But, somewhat confusingly, the sub-DAG job is not counted in the RUN
-   column.)
--  The sum of the RUN and IDLE columns (8) is less than the 10 jobs
-   listed in the totals line at the bottom. This is because the
-   top-level DAG and sub-DAG jobs are not counted in the RUN column, but
-   they are counted in the totals line.
+:docman:`condor_submit`, :docman:`condor_history`, :docman:`condor_watch_q`,
+:docman:`condor_status`, :docman:`condor_userprio`, :docman:`htcondor job status <htcondor>`
 
-Now here is non-batch mode after proc 0 of each node job has finished:
+Availability
+------------
 
-.. code-block:: console
-
-    $ condor_q -nobatch
-
-    -- Schedd: wenger@manta.cs.wisc.edu : <192.0.2.228:9619?...
-     ID      OWNER            SUBMITTED     RUN_TIME ST PRI SIZE CMD
-     591.0   wenger          9/13 16:05   0+00:01:19 R  0    2.4 condor_dagman -p 0
-     592.1   wenger          9/13 16:05   0+00:01:13 R  0    0.0 sleep 300
-     593.1   wenger          9/13 16:05   0+00:01:13 R  0    0.0 sleep 300
-     594.0   wenger          9/13 16:05   0+00:01:13 R  0    2.4 condor_dagman -p 0
-     595.1   wenger          9/13 16:05   0+00:01:07 R  0    0.0 sleep 300
-     596.1   wenger          9/13 16:05   0+00:01:07 R  0    0.0 sleep 300
-
-    6 jobs; 0 completed, 0 removed, 0 idle, 6 running, 0 held, 0 suspended
-
-The same state also with the **-dag** option:
-
-.. code-block:: console
-
-    $ condor_q -nobatch -dag
-
-    -- Schedd: wenger@manta.cs.wisc.edu : <192.0.2.228:9619?...
-     ID      OWNER/NODENAME      SUBMITTED     RUN_TIME ST PRI SIZE CMD
-     591.0   wenger             9/13 16:05   0+00:01:30 R  0    2.4 condor_dagman -
-     592.1    |-NodeA           9/13 16:05   0+00:01:24 R  0    0.0 sleep 300
-     593.1    |-NodeB           9/13 16:05   0+00:01:24 R  0    0.0 sleep 300
-     594.0    |-SubZ            9/13 16:05   0+00:01:24 R  0    2.4 condor_dagman -
-     595.1     |-NodeSA         9/13 16:05   0+00:01:18 R  0    0.0 sleep 300
-     596.1     |-NodeSB         9/13 16:05   0+00:01:18 R  0    0.0 sleep 300
-
-    6 jobs; 0 completed, 0 removed, 0 idle, 6 running, 0 held, 0 suspended
-
-And, finally, that state in batch (default) mode:
-
-.. code-block:: console
-
-    $ condor_q
-
-    -- Schedd: wenger@manta.cs.wisc.edu : <192.0.2.228:9619?...
-    OWNER  BATCH_NAME     SUBMITTED   DONE   RUN    IDLE  TOTAL JOB_IDS
-    wenger ex1.dag+591   9/13 16:05      _      4      _      5 592.1 ... 596.1
-
-    6 jobs; 0 completed, 0 removed, 0 idle, 6 running, 0 held, 0 suspended
-
-Exit Status
------------
-
-*condor_q* will exit with a status value of 0 (zero) upon success, and
-it will exit with the value 1 (one) upon failure.
-
+Linux, MacOS, Windows
