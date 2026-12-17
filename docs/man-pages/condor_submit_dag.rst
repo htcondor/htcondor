@@ -36,7 +36,7 @@ Description
 Automatically produce and place a scheduler :subcom:`universe` job
 to execute HTCondor's DAGMan workflow manager on a list of specified
 Directed Acyclic Graphs (DAGs) of HTCondor jobs. Extensive documentation
-is in the :ref:`HTCondor DAGMan Workflows Section<DAGMan documentation>`.
+is in the :docman:`HTCondor DAGMan Workflows Section <ref:DAGMan documentation>`.
 
 Options
 -------

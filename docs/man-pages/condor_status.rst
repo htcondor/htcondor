@@ -294,7 +294,7 @@ Options
 
  **-print-format** *file*
     Read output formatting information from the given custom print format file.
-    see :doc:`/classads/print-formats` for more information about custom print format files.
+    see :docman:`Print Format Tables </classads/print-formats>` for more information about custom print format files.
 
  **-target** *filename*
     (Custom option) Where evaluation requires a target ClassAd to
@@ -342,7 +342,7 @@ General Remarks
    amount of time that the machine has been idle. See the section on
    *condor_startd* states in the Administrator's Manual for more
    information 
-   (:doc:`/admin-manual/installation-startup-shutdown-reconfiguration`).
+   (:docman:`Machine States </admin-manual/ep-policy-configuration:Machine States>`).
 -  When using *condor_status* on a pool with SMP machines, you can
    either provide the host name, in which case you will get back
    information about all slots that are represented on that host, or you

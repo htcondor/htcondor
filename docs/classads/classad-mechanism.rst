@@ -194,8 +194,8 @@ An attribute reference consists of the name of the attribute being
 referenced, and an optional scope resolution prefix. The prefixes that
 may be used are ``MY.`` and ``TARGET.``. The case used for these
 prefixes is not significant. The semantics of supplying a prefix are
-discussed in :ref:`classads/classad-mechanism:classad evaluation
-semantics`.
+discussed in :docman:`ClassAd Evaluation Semantics
+</classads/classad-mechanism:ClassAd Evaluation Semantics>`.
 
 Expression Operators
 '''''''''''''''''''''
@@ -236,7 +236,7 @@ are shown in the following table, from highest to lowest:
      - Logical OR
 
 The ``=?=``, ``is``, ``=!=``, and ``isnt`` operators are discussed in
-:ref:`classads/classad-mechanism:classad evaluation semantics`.
+:docman:`ClassAd Evaluation Semantics </classads/classad-mechanism:ClassAd Evaluation Semantics>`.
 
 ClassAd Evaluation Semantics
 --------------------------------
