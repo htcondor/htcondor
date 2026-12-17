@@ -78,6 +78,10 @@ def _is_username(user: str) -> bool:
     )
 
 
+# Largest query time limit in seconds (a C int; same limit as condor_history -timeout)
+_MAX_TIMEOUT = 2**31 - 1
+
+
 def _is_int(value) -> bool:
     # bool is a subclass of int, but True/False are never valid ids
     return isinstance(value, int) and not isinstance(value, bool)
@@ -255,6 +259,7 @@ def _history_internal(
     batchids : Optional[Union[str, int, List[Union[str, int]]]] = None,
     dagids : Optional[Union[int, str, List[Union[int, str]]]] = None,
     use_librarian : bool = True,
+    timeout : Optional[int] = None,
 ) -> List[classad.ClassAd]:
     """
     Internal handler for all history queries to Schedd/Startd.
@@ -286,7 +291,11 @@ def _history_internal(
     :param use_librarian: If :py:obj:`False`, the remote history helper does
         not use the librarian index. Older daemons ignore this, but their
         history helper never uses the librarian.
+    :param timeout: Time limit for the query in seconds. :py:obj:`None`
+        or ``0`` means no limit.
     :return: List of ClassAds.
+    :raises TimeoutError: If the query does not complete within ``timeout``.
+        Its ``partial_results`` attribute is the list of ClassAds received.
 
     :meta private:
     """
@@ -344,6 +353,15 @@ def _history_internal(
     if constraint is None:
         constraint = ""
 
+    if timeout is None:
+        timeout = 0
+    elif not _is_int(timeout):
+        raise TypeError("timeout must be an int")
+    elif timeout < 0:
+        raise ValueError("timeout must be non-negative")
+    elif timeout > _MAX_TIMEOUT:
+        raise ValueError(f"timeout must be at most {_MAX_TIMEOUT}")
+
     return _history_query(
         addr,
         str(constraint),
@@ -363,4 +381,6 @@ def _history_internal(
         _to_classad_list(batchname_filter),
         # Allow the remote history helper to use the librarian index
         bool(use_librarian),
+        # Time limit for the query in seconds: 0 for none
+        timeout,
     )

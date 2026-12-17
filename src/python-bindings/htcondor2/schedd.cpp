@@ -1210,14 +1210,38 @@ _schedd_submit( PyObject *, PyObject * args ) {
 }
 
 
+// Sets TimeoutError, with the ads received so far as its partial_results
+// attribute.  If not empty, `reason` (the underlying failure) is added to
+// the message.
+static void
+_history_raise_timeout( long timeout, std::vector<ClassAd> & ads, const std::string & reason = "" ) {
+    PyObject * list = py_new_classad2_classad_list( ads );
+    if( list == NULL ) { return; }
+
+    std::string message = "History query timed out after " + std::to_string(timeout) + " seconds";
+    if(! reason.empty()) { message += ": " + reason; }
+    PyObject * error = PyObject_CallFunction( PyExc_TimeoutError, "s", message.c_str() );
+    if( error != NULL ) {
+        if( PyObject_SetAttrString( error, "partial_results", list ) == 0 ) {
+            PyErr_SetObject( PyExc_TimeoutError, error );
+        }
+        Py_DecRef(error);
+    }
+    Py_DecRef(list);
+}
+
+
 static PyObject *
 _history_query(PyObject *, PyObject * args) {
     // _history_query( addr, constraint, projection, match, since, ad_filter,
     //                 history_record_source, command,
     //                 jobspec_filter, dagid_filter, batchid_filter, batchname_filter,
-    //                 use_librarian )
-    // The four trailing filters are each the string form of a ClassAd list
+    //                 use_librarian, timeout )
+    // The four filters are each the string form of a ClassAd list
     // of strings (i.e. {"a", "b"}) or the empty string for no filter.
+    // timeout is the query's time limit in seconds; 0 means no limit.
+    // Raises TimeoutError if the query does not complete within the limit;
+    // its partial_results attribute is the list of ads received so far.
 
     const char * addr = NULL;
     const char * constraint = NULL;
@@ -1232,8 +1256,9 @@ _history_query(PyObject *, PyObject * args) {
     const char * batchIdFilter = NULL;
     const char * batchNameFilter = NULL;
     int useLibrarian = 1;
-    if(! PyArg_ParseTuple( args, "zzzlzzllzzzzp", & addr, & constraint, & projection, & match, & since, & adFilter, & history_record_source, & command,
-                           & jobspecFilter, & dagIdFilter, & batchIdFilter, & batchNameFilter, & useLibrarian )) {
+    long timeout = 0;
+    if(! PyArg_ParseTuple( args, "zzzlzzllzzzzp|l", & addr, & constraint, & projection, & match, & since, & adFilter, & history_record_source, & command,
+                           & jobspecFilter, & dagIdFilter, & batchIdFilter, & batchNameFilter, & useLibrarian, & timeout )) {
         // PyArg_ParseTuple() has already set an exception for us.
         return NULL;
     }
@@ -1254,6 +1279,29 @@ _history_query(PyObject *, PyObject * args) {
     if (! useLibrarian) {
         commandAd.InsertAttr(ATTR_HISTORY_NO_LIBRARIAN, true);
     }
+
+    std::vector<ClassAd> results;
+
+    // With a time limit, the daemon is expected to end the query itself
+    // (sending partial results) by the deadline. Stop waiting on it once
+    // the deadline plus a grace period passes, in case it is unresponsive
+    // or doesn't support the time limit.
+    // hardDeadline is only meaningful when timeout > 0.
+    std::chrono::steady_clock::time_point hardDeadline;
+    if( timeout > 0 ) {
+        commandAd.InsertAttr(ATTR_HISTORY_QUERY_TIMEOUT, timeout);
+        const std::chrono::seconds REMOTE_TIMEOUT_GRACE(5);
+        hardDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(timeout) + REMOTE_TIMEOUT_GRACE;
+    }
+    auto secondsLeft = [&]() -> time_t {
+        return std::chrono::ceil<std::chrono::seconds>(hardDeadline - std::chrono::steady_clock::now()).count();
+    };
+    // If the deadline has passed, sets TimeoutError and returns true.
+    auto deadlinePassed = [&]( const std::string & reason = "" ) {
+        if( timeout <= 0 || secondsLeft() > 0 ) { return false; }
+        _history_raise_timeout( timeout, results, reason );
+        return true;
+    };
 
     std::string prefix = "";
     std::string projectionList = "{";
@@ -1326,8 +1374,17 @@ _history_query(PyObject *, PyObject * args) {
     Daemon d(dt, addr);
 
     CondorError errorStack;
-    Sock * sock = d.startCommand( command, Stream::reli_sock, 0, & errorStack );
+    time_t connectTimeout = 0;
+    if( timeout > 0 ) {
+        if( deadlinePassed() ) { return NULL; }
+        // Socket timeouts may fire up to a second early; the extra second
+        // ensures that the deadline has passed when they do.
+        connectTimeout = secondsLeft() + 1;
+    }
+    // We own the socket; every return below must close and delete it.
+    std::unique_ptr<Sock> sock( d.startCommand( command, Stream::reli_sock, connectTimeout, & errorStack ) );
     if( sock == NULL ) {
+        if( deadlinePassed( errorStack.getFullText() ) ) { return NULL; }
         const char * message = errorStack.message(0);
         if( message == NULL || message[0] == '\0' ) {
             message = "Unable to connect to schedd";
@@ -1339,25 +1396,31 @@ _history_query(PyObject *, PyObject * args) {
         return NULL;
     }
 
-    if(! putClassAd( sock, commandAd )) {
+    if(! putClassAd( sock.get(), commandAd )) {
+        if( deadlinePassed() ) { return NULL; }
         // This was HTCondorIOError in version 1.
          PyErr_SetString( PyExc_HTCondorException, "Unable to send history request classad" );
         return NULL;
     }
 
     if(! sock->end_of_message()) {
+        if( deadlinePassed() ) { return NULL; }
         // This was HTCondorIOError in version 1.
         PyErr_SetString( PyExc_HTCondorException, "Unable to send end-of-message" );
         return NULL;
     }
 
-    std::vector<ClassAd> results;
-
     long long owner = -1;
     while( true ) {
         ClassAd result;
 
-        if(! getClassAd( sock, result )) {
+        if( timeout > 0 ) {
+            if( deadlinePassed() ) { return NULL; }
+            sock->timeout_no_timeout_multiplier(secondsLeft() + 1);
+        }
+
+        if(! getClassAd( sock.get(), result )) {
+            if( deadlinePassed() ) { return NULL; }
             // This was HTCondorIOError in version 1.
             PyErr_SetString( PyExc_HTCondorException, "Failed to receive history ad." );
             return NULL;
@@ -1366,6 +1429,7 @@ _history_query(PyObject *, PyObject * args) {
         // Why is our code base so broken?  This unconditionally clears `owner.`
         if( result.EvaluateAttrInt(ATTR_OWNER, owner) && (owner == 0) ) {
             if(! sock->end_of_message()) {
+                if( deadlinePassed() ) { return NULL; }
                 // This was HTCondorIOError in version 1.
                 PyErr_SetString( PyExc_HTCondorException, "Failed to receive end-of-message." );
                 return NULL;
@@ -1398,33 +1462,20 @@ _history_query(PyObject *, PyObject * args) {
                 return NULL;
             }
 
+            // The daemon ended the query at its time limit: results are incomplete
+            bool timedOut = false;
+            if( result.EvaluateAttrBool(ATTR_HISTORY_TIMED_OUT, timedOut) && timedOut ) {
+                _history_raise_timeout( timeout, results );
+                return NULL;
+            }
+
             break;
         }
 
         results.push_back(result);
     }
 
-    PyObject * list = PyList_New(0);
-    if( list == NULL ) {
-        PyErr_SetString( PyExc_MemoryError, "_history_query" );
-        return NULL;
-    }
-
-    for( auto & classAd : results ) {
-        // We could probably dispense with the copy by allocating the
-        // result ads on the heap in the first place, but that would
-        // require more attention to clean-up in the preceeding loop.
-        PyObject * pyClassAd = py_new_classad2_classad_via_copy(& classAd);
-        auto rv = PyList_Append(list, pyClassAd);
-        Py_DecRef(pyClassAd);
-
-        if( rv != 0 ) {
-            // PyList_Append() has already set an exception for us.
-            return NULL;
-        }
-    }
-
-    return list;
+    return py_new_classad2_classad_list( results );
 }
 
 

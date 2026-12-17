@@ -628,6 +628,7 @@ class Schedd():
         batchids : Optional[Union[str, int, List[Union[str, int]]]] = None,
         dagids : Optional[Union[int, str, List[Union[int, str]]]] = None,
         use_librarian : bool = True,
+        timeout : Optional[int] = None,
     ) -> List[classad.ClassAd]:
         """
         Query this schedd's job history.
@@ -673,6 +674,11 @@ class Schedd():
             index (:macro:`USING_LIBRARIAN`) to answer this query; read the
             history file(s) instead.  This finds jobs that completed
             after the librarian's last update, but may be much slower.
+        :param timeout:  The time limit, in seconds, for the query.  If the
+            query does not complete within the limit, a
+            :class:`TimeoutError` is raised; its ``partial_results``
+            attribute is the (possibly empty) list of ads received so far.
+            :py:obj:`None` (the default) or ``0`` means no limit.
 
         :return: List of ClassAds.
         :raises HTCondorException:  If a problem occurs querying the
@@ -704,6 +710,7 @@ class Schedd():
             batchids=batchids,
             dagids=dagids,
             use_librarian=use_librarian,
+            timeout=timeout,
         )
 
 
@@ -717,6 +724,7 @@ class Schedd():
         batchnames : Optional[Union[str, List[str]]] = None,
         batchids : Optional[Union[str, int, List[Union[str, int]]]] = None,
         dagids : Optional[Union[int, str, List[Union[int, str]]]] = None,
+        timeout : Optional[int] = None,
         **kwargs
     ) -> List[classad.ClassAd]:
         """
@@ -761,6 +769,11 @@ class Schedd():
             Return jobs whose :ad-attr:`DAGManJobId` matches one of the given
             IDs, i.e. the node jobs submitted directly by that DAGMan job
             (not the jobs of its nested sub-DAGs).
+        :param timeout:  The time limit, in seconds, for the query.  If the
+            query does not complete within the limit, a
+            :class:`TimeoutError` is raised; its ``partial_results``
+            attribute is the (possibly empty) list of ads received so far.
+            :py:obj:`None` (the default) or ``0`` means no limit.
         :return: List of ClassAds.
         :raises HTCondorException:  If a problem occurs querying the
             *condor_schedd*'s history.
@@ -789,6 +802,7 @@ class Schedd():
             batchnames=batchnames,
             batchids=batchids,
             dagids=dagids,
+            timeout=timeout,
         )
 
 
@@ -797,6 +811,7 @@ class Schedd():
         projection : List[str] = [],
         match : int = -1,
         since : Optional[classad.ExprTree] = None,
+        timeout : Optional[int] = None,
     ) -> List[classad.ClassAd]:
         """
         Query this schedd's historical records from its local
@@ -815,6 +830,11 @@ class Schedd():
             expression evaluates to true.
 
             If :py:obj:`None`, return all (matching) ClassAds.
+        :param timeout:  The time limit, in seconds, for the query.  If the
+            query does not complete within the limit, a
+            :class:`TimeoutError` is raised; its ``partial_results``
+            attribute is the (possibly empty) list of ads received so far.
+            :py:obj:`None` (the default) or ``0`` means no limit.
         :return: List of ClassAds.
         """
         if since is not None and not isinstance(since, classad.ExprTree):
@@ -828,7 +848,8 @@ class Schedd():
             projection=projection,
             match=match,
             since=since,
-            ad_type="SCHEDD"
+            ad_type="SCHEDD",
+            timeout=timeout,
         )
 
 

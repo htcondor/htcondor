@@ -371,7 +371,7 @@ class TestPythonFilterValidation:
         fake_schedd(version).history(projection=PROJECTION, users="alice", jobs="12.1",
                                      constraint="ProcId == 1")
         assert len(calls) == 1
-        _, constraint, *_, jobspecs, dagids, batchids, batchnames, _ = calls[0]
+        _, constraint, *_, jobspecs, dagids, batchids, batchnames, _use_librarian, _timeout = calls[0]
         assert constraint == '(Owner == "alice" || (ClusterId == 12 && ProcId == 1)) && (ProcId == 1)'
         assert (jobspecs, dagids, batchids, batchnames) == ("", "", "", "")
 
@@ -395,7 +395,7 @@ class TestPythonFilterValidation:
         calls = capture_history_query(monkeypatch)
         fake_schedd(self.NEW_VERSION).history(projection=PROJECTION, users="alice", dagids=10)
         assert len(calls) == 1
-        _, constraint, *_, jobspecs, dagids, batchids, batchnames, _ = calls[0]
+        _, constraint, *_, jobspecs, dagids, batchids, batchnames, _use_librarian, _timeout = calls[0]
         assert constraint == ""
         assert (jobspecs, dagids, batchids, batchnames) == ('{"alice"}', '{"10"}', "", "")
 

@@ -16,6 +16,11 @@
   of job events, and has new **-alt-screen**/**-no-alt-screen** options.
   :jira:`4148`
 
+- Added a **-timeout** option to :tool:`condor_history`, and a ``timeout``
+  parameter to the :mod:`htcondor2` history query methods, to limit how long
+  a query may run. Results found before the limit remain available.
+  :jira:`3951`
+
 *** 26.3.0 bugs
 
 - Remote history queries are now answered as the condor user instead of root.
