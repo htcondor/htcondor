@@ -422,7 +422,7 @@ Query historical Job ClassAds from remote Schedd:
 
 .. code-block:: console
 
-    $ condor_history -name ap2.chtc.wisc.edu
+    $ condor_history -name ap2.example.com
 
 Query per run instance (epoch) historical Job ClassAds:
 
@@ -448,11 +448,11 @@ Query historical Job ClassAds from StartD:
 
     $ condor_history -startd
 
-Extract last 100 of user Greg's jobs to use for quicker queries:
+Extract last 100 of user alice's jobs to use for quicker queries:
 
 .. code-block:: console
 
-    $ condor_history -extract subset.hist greg -limit 100
+    $ condor_history -extract subset.hist alice -limit 100
     $ condor_history -file subset.hist
 
 Query historical Schedd ClassAds:
@@ -465,7 +465,7 @@ Query historical Schedd ClassAds from a remote Schedd:
 
 .. code-block:: console
 
-    $ condor_history -name ap2.chtc.wisc.edu -daemon
+    $ condor_history -name ap2.example.com -daemon
 
 See Also
 --------

@@ -26,8 +26,8 @@ submitters whose usage was recorded in the last 24 hours).
     For the purposes of accounting and fair share, HTCondor "charges" usage
     to a submitter. A submitter, by default, is the same as the operating
     system user. This means one user of HTCondor, such as ``Taylor``, may have
-    multiple submitter accounts on different Access Points i.e. ``taylor@ap1.chtc.wisc.edu``
-    and ``taylor@ap2.chtc.wisc.edu``.
+    multiple submitter accounts on different Access Points i.e. ``taylor@ap1.example.com``
+    and ``taylor@ap2.example.com``.
 
 Options
 -------
@@ -291,11 +291,11 @@ Display all information about active submitters
     $ condor_userprio -all
 
 Display default information for active submitters Bill and Ted associated
-with Access Point ``excellent.host.machine``
+with Access Point ``ap1.example.com``
 
 .. code-block:: console
 
-    $ condor_userprio bill@excellent.host.machine ted@excellent.host.machine
+    $ condor_userprio bill@ap1.example.com ted@ap1.example.com
 
 Display default information for every submitter
 
@@ -309,11 +309,11 @@ Display usage information for all active submitters
 
     $ condor_userprio -usage
 
-Remove submitter ``taylor@ap2.chtc.wisc.edu`` from HTCondor's accounting
+Remove submitter ``taylor@ap2.example.com`` from HTCondor's accounting
 
 .. code-block:: console
 
-    $ condor_userprio -delete taylor@ap2.chtc.wisc.edu
+    $ condor_userprio -delete taylor@ap2.example.com
 
 Reset accumulated usages for all submitters to zero
 
@@ -321,35 +321,35 @@ Reset accumulated usages for all submitters to zero
 
     $ condor_userprio -resetall
 
-Reset accumulated usage for submitter ``jfk@white.house.gov`` to zero
+Reset accumulated usage for submitter ``bob@ap1.example.com`` to zero
 
 .. code-block:: console
 
-    $ condor_userprio -resetusage jfk@white.house.gov
+    $ condor_userprio -resetusage bob@ap1.example.com
 
-Set submitter ``frodo@mount.doom.mordor`` accumulated usage to ``6.0``
-
-.. code-block:: console
-
-    $ condor_userprio -setaccum frodo@mount.doom.mordor 6.0
-
-Set submitter ``taylor@ap1.cthc.wisc.edu`` priority to ``100``
+Set submitter ``frodo@ap1.example.com`` accumulated usage to ``6.0``
 
 .. code-block:: console
 
-    $ condor_userprio -setprio taylor@ap1.cthc.wisc.edu 100
+    $ condor_userprio -setaccum frodo@ap1.example.com 6.0
 
-Set submitter ``taylor@ap1.cthc.wisc.edu`` usage ceiling to ``50``
-
-.. code-block:: console
-
-    $ condor_userprio -setceiling taylor@ap1.cthc.wisc.edu 50
-
-Set submitter ``taylor@ap1.cthc.wisc.edu`` usage floor floor to ``5``
+Set submitter ``taylor@ap1.example.com`` priority to ``100``
 
 .. code-block:: console
 
-    $ condor_userprio -setfloor taylor@ap1.cthc.wisc.edu 5
+    $ condor_userprio -setprio taylor@ap1.example.com 100
+
+Set submitter ``taylor@ap1.example.com`` usage ceiling to ``50``
+
+.. code-block:: console
+
+    $ condor_userprio -setceiling taylor@ap1.example.com 50
+
+Set submitter ``taylor@ap1.example.com`` usage floor floor to ``5``
+
+.. code-block:: console
+
+    $ condor_userprio -setfloor taylor@ap1.example.com 5
 
 See Also
 --------

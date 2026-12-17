@@ -271,7 +271,7 @@ This matters in both backends. Ganglia files the metric under the central
 manager's host page rather than any execute node's. In Prometheus, the
 ``MetricMachine`` pseudo-attribute evaluates to the central manager's name, so
 with the shipped :macro:`PROMETHEUS_DEFAULT_LABELS` an aggregate is labeled
-``machine="cm.example.edu"`` while a per-daemon metric from the same pool is
+``machine="cm.example.com"`` while a per-daemon metric from the same pool is
 labeled with the individual daemon. ``MetricPool`` is the central manager
 either way, so on an aggregate the two coincide.
 
@@ -435,7 +435,7 @@ Prometheus-specific keywords
 
           PrometheusLabels = [
               machine = Machine;
-              pool    = "cm.example.edu";
+              pool    = "cm.example.com";
               state   = strcat(State, "_", Activity);
           ];
 
@@ -681,7 +681,7 @@ Confirm it is working with:
 
 .. code-block:: console
 
-      $ curl http://cm.example.edu:9618/metrics
+      $ curl http://cm.example.com:9618/metrics
 
 and point Prometheus at it:
 
@@ -690,7 +690,7 @@ and point Prometheus at it:
       scrape_configs:
         - job_name: htcondor
           static_configs:
-            - targets: ['cm.example.edu:9618']
+            - targets: ['cm.example.com:9618']
 
 Every metric name is prefixed with ``htcondor_``, following the Prometheus
 convention of namespacing an application's metrics, so a metric defined as
@@ -745,7 +745,7 @@ instead, and configure Prometheus accordingly:
         - job_name: htcondor
           scheme: https
           static_configs:
-            - targets: ['cm.example.edu:9618']
+            - targets: ['cm.example.com:9618']
 
 Requiring a password
 ++++++++++++++++++++
@@ -765,7 +765,7 @@ Set :macro:`PROMETHEUS_HTTP_AUTH_FILE` to the path of an Apache-style
             username: prometheus
             password: s3cr3t
           static_configs:
-            - targets: ['cm.example.edu:9618']
+            - targets: ['cm.example.com:9618']
 
 Use ``htpasswd -B`` to create entries; see
 :macro:`PROMETHEUS_HTTP_AUTH_FILE` for which hash formats work. Basic

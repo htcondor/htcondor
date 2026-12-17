@@ -57,16 +57,16 @@ To list the tokens at the default *condor_collector*:
 
     $ condor_token_request_list
     RequestId = "4303687"
-    ClientId = "worker0000.wisc.edu-960"
-    PeerLocation = "192.0.2.13"
+    ClientId = "ep1.example.com-960"
+    PeerLocation = "192.0.2.101"
     AuthenticatedIdentity = "anonymous@ssl"
-    RequestedIdentity = "condor@cs.wisc.edu"
+    RequestedIdentity = "condor@example.com"
     LimitAuthorization = "ADVERTISE_STARTD"
 
-    RequestedIdentity = "bucky@cs.wisc.edu"
-    AuthenticatedIdentity = "bucky@cs.wisc.edu"
-    PeerLocation = "192.0.2.211"
-    ClientId = "desktop0001.wisc.edu-712"
+    RequestedIdentity = "bucky@example.com"
+    AuthenticatedIdentity = "bucky@example.com"
+    PeerLocation = "192.0.2.200"
+    ClientId = "laptop.example.com-712"
     RequestId = "4413973"
 
 Exit Status

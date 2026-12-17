@@ -116,7 +116,7 @@ These macros affect the *condor_credd* and its credmon plugin.
     ``aud`` claim of generated tokens. The audience is a shared value between
     the token issuer and the service verifying the token. This is required
     when using scitoken:2.0 version tokens. For example:
-    ``https://example.com https://anotherserver.edu``. There is no default value.
+    ``https://example.com https://example.org``. There is no default value.
 
 :macro-def:`LOCAL_CREDMON_TOKEN_USE_JSON`
     A boolean value that determines the format of generated access tokens.

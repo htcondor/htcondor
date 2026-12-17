@@ -1018,9 +1018,9 @@ will prompt the user on whether it should trust the CA; the prompt looks like th
 .. code-block:: console
 
    $ condor_status
-   The remote host collector.wisc.edu presented an untrusted CA certificate with the following fingerprint:
-   SHA-256: 781b:1d:1:ca:b:f7:ab:b6:e4:a3:31:80:ae:28:9d:b0:a9:ee:1b:c1:63:8b:62:29:83:1f:e7:88:29:75:6:
-   Subject: /O=condor/CN=hcc-briantest7.unl.edu
+   The remote host cm.example.com presented an untrusted CA certificate with the following fingerprint:
+   SHA-256: b:26:cd:d3:62:6e:de:91:a4:18:69:27:10:95:ac:92:5e:f2:d8:78:24:8d:ed:76:3c:82:62:d5:aa:d:e9:32:
+   Subject: /O=condor/CN=cm.example.com
    Would you like to trust this server for current and future communications?
    Please type 'yes' or 'no':
 
@@ -1045,18 +1045,18 @@ Any blank line or line prefixed with ``#`` will be ignored.
 Any line prefixed with ``!`` will result in the CA certificate to *not* be trusted.  To easily switch
 an untrusted CA to be trusted, simply delete the ``!`` prefix.
 
-For example, collector.wisc.edu would be trusted with this file entry using SSL:
+For example, cm.example.com would be trusted with this file entry using SSL:
 
 .. code-block:: text
 
-   collector.wisc.edu SSL MIIBvjCCAWSgAwIBAgIJAJRheVnN5ZDyMAoGCCqGSM49BAMCMDIxDzANBgNVBAoMBmNvbmRvcjEfMB0GA1UEAwwWaGNjLWJyaWFudGVzdDcudW5sLmVkdTAeFw0yMTA1MTcxOTQ3MjRaFw0zMTA1MTUxOTQ3MjNaMDIxDzANBgNVBAoMBmNvbmRvcjEfMB0GA1UEAwwWaGNjLWJyaWFudGVzdDcudW5sLmVkdTBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABPN7qu+qdsfP6WR++UucrZYvMhssre8jvgWsnPBdzCYU/EqHYp+wri/aAKyDrLM5R1lWX44jSykgIpTOCLJUS/ajYzBhMB0GA1UdDgQWBBRBPe8Ga9Q7X3F198fWBSg6VT1DZDAfBgNVHSMEGDAWgBRBPe8Ga9Q7X3F198fWBSg6VT1DZDAPBgNVHRMBAf8EBTADAQH/MA4GA1UdDwEB/wQEAwICBDAKBggqhkjOPQQDAgNIADBFAiARfW+suELxSzSdi9u20hFs/aSXpd+gwJ6Ne8jjG+y/2AIhAO6f3ff9nnYRmesFbvt1lv+LosOMbeiUdVoaKFOGIyuJ
+   cm.example.com SSL MIIBmDCCAT6gAwIBAgIUa7RSHDimcjKfJz9HqwNCv+bl8LcwCgYIKoZIzj0EAwIwKjEPMA0GA1UECgwGY29uZG9yMRcwFQYDVQQDDA5jbS5leGFtcGxlLmNvbTAeFw0yNjEyMTcyMjM5MzlaFw0zNjEyMTQyMjM5MzlaMCoxDzANBgNVBAoMBmNvbmRvcjEXMBUGA1UEAwwOY20uZXhhbXBsZS5jb20wWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAQiv6NY8ScQGalp9twt/btnziHnDR7KCPqZXyosVdIPVBB2aeXR6acsNNG3q/T+Rb0vCItY57s5G3RgpKczKUwAo0IwQDAdBgNVHQ4EFgQU3YknmkUq4cXpVUhEL8Oe5ksF0tEwDwYDVR0TAQH/BAUwAwEB/zAOBgNVHQ8BAf8EBAMCAgQwCgYIKoZIzj0EAwIDSAAwRQIhAIhDepiscZMs7AVqkbxLxbVicTQ12R0OH0d4C1DcumQ5AiAOL9dDoHvfoWq7eT5KycgJrixTI+3rGs9nK5Oi01ymNA==
 
 
-The following line would cause collector.wisc.edu to *not* be trusted:
+The following line would cause cm.example.com to *not* be trusted:
 
 .. code-block:: text
 
-   !collector.wisc.edu SSL MIIBvjCCAWSgAwIBAgIJAJRheVnN5ZDyMAoGCCqGSM49BAMCMDIxDzANBgNVBAoMBmNvbmRvcjEfMB0GA1UEAwwWaGNjLWJyaWFudGVzdDcudW5sLmVkdTAeFw0yMTA1MTcxOTQ3MjRaFw0zMTA1MTUxOTQ3MjNaMDIxDzANBgNVBAoMBmNvbmRvcjEfMB0GA1UEAwwWaGNjLWJyaWFudGVzdDcudW5sLmVkdTBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABPN7qu+qdsfP6WR++UucrZYvMhssre8jvgWsnPBdzCYU/EqHYp+wri/aAKyDrLM5R1lWX44jSykgIpTOCLJUS/ajYzBhMB0GA1UdDgQWBBRBPe8Ga9Q7X3F198fWBSg6VT1DZDAfBgNVHSMEGDAWgBRBPe8Ga9Q7X3F198fWBSg6VT1DZDAPBgNVHRMBAf8EBTADAQH/MA4GA1UdDwEB/wQEAwICBDAKBggqhkjOPQQDAgNIADBFAiARfW+suELxSzSdi9u20hFs/aSXpd+gwJ6Ne8jjG+y/2AIhAO6f3ff9nnYRmesFbvt1lv+LosOMbeiUdVoaKFOGIyuJ
+   !cm.example.com SSL MIIBmDCCAT6gAwIBAgIUa7RSHDimcjKfJz9HqwNCv+bl8LcwCgYIKoZIzj0EAwIwKjEPMA0GA1UECgwGY29uZG9yMRcwFQYDVQQDDA5jbS5leGFtcGxlLmNvbTAeFw0yNjEyMTcyMjM5MzlaFw0zNjEyMTQyMjM5MzlaMCoxDzANBgNVBAoMBmNvbmRvcjEXMBUGA1UEAwwOY20uZXhhbXBsZS5jb20wWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAQiv6NY8ScQGalp9twt/btnziHnDR7KCPqZXyosVdIPVBB2aeXR6acsNNG3q/T+Rb0vCItY57s5G3RgpKczKUwAo0IwQDAdBgNVHQ4EFgQU3YknmkUq4cXpVUhEL8Oe5ksF0tEwDwYDVR0TAQH/BAUwAwEB/zAOBgNVHQ8BAf8EBAMCAgQwCgYIKoZIzj0EAwIDSAAwRQIhAIhDepiscZMs7AVqkbxLxbVicTQ12R0OH0d4C1DcumQ5AiAOL9dDoHvfoWq7eT5KycgJrixTI+3rGs9nK5Oi01ymNA==
 
 
 Kerberos Authentication
@@ -1088,8 +1088,8 @@ Here are two lines from a map file to use as an example:
 
 .. code-block:: condor-config
 
-       CS.WISC.EDU   = cs.wisc.edu
-       ENGR.WISC.EDU = ee.wisc.edu
+       CS.EXAMPLE.COM   = cs.example.com
+       ENGR.EXAMPLE.COM = ee.example.com
 
 If a :macro:`KERBEROS_MAP_FILE` configuration variable is defined and set,
 then all permitted realms must be explicitly mapped. If no map file is
@@ -1182,7 +1182,7 @@ global configuration file.
 
 .. code-block:: condor-config
 
-    ALLOW_CONFIG = root@mydomain/$(IP_ADDRESS)
+    ALLOW_CONFIG = root@example.com/$(IP_ADDRESS)
 
 It is also possible to set the pool password remotely, but this is
 recommended only if it can be done over an encrypted channel. This is
@@ -1194,16 +1194,16 @@ to set the password from the central manager as follows.
 
 .. code-block:: condor-config
 
-    ALLOW_CONFIG = condor@mydomain/$(CONDOR_HOST)
+    ALLOW_CONFIG = condor@example.com/$(CONDOR_HOST)
 
 The HTCondor administrator then executes
 
 .. code-block:: console
 
-    $ condor_store_cred -c -n host.mydomain add
+    $ condor_store_cred -c -n ep1.example.com add
 
 from the central manager to store the password to a given machine. Since
-the condor account exists on both the central manager and host.mydomain,
+the condor account exists on both the central manager and ep1.example.com,
 the NTSSPI authentication method can be used to authenticate and encrypt
 the connection. :tool:`condor_store_cred` will warn and prompt for
 cancellation, if the channel is not encrypted for whatever reason
@@ -1217,12 +1217,12 @@ this name. For example,
 
 .. code-block:: condor-config
 
-    ALLOW_DAEMON = condor_pool@mydomain/*, condor@mydomain/$(IP_ADDRESS)
-    ALLOW_NEGOTIATOR = condor_pool@mydomain/$(CONDOR_HOST)
+    ALLOW_DAEMON = condor_pool@example.com/*, condor@example.com/$(IP_ADDRESS)
+    ALLOW_NEGOTIATOR = condor_pool@example.com/$(CONDOR_HOST)
 
 This configuration allows remote DAEMON-level and NEGOTIATOR-level
 access, if the pool password is known. Local daemons authenticated as
-condor@mydomain are also allowed access. This is done so local
+condor@example.com are also allowed access. This is done so local
 authentication can be done using another method such as FS.
 
 If there is no pool password available on Linux, the *condor_collector* will
@@ -1248,9 +1248,9 @@ communication between HTCondor daemons.
     SEC_NEGOTIATOR_INTEGRITY = REQUIRED
     SEC_NEGOTIATOR_AUTHENTICATION_METHODS = PASSWORD
     SEC_CLIENT_AUTHENTICATION_METHODS = FS, PASSWORD, KERBEROS
-    ALLOW_DAEMON = condor_pool@$(UID_DOMAIN)/*.cs.wisc.edu, \
+    ALLOW_DAEMON = condor_pool@$(UID_DOMAIN)/*.example.com, \
                    condor@$(UID_DOMAIN)/$(IP_ADDRESS)
-    ALLOW_NEGOTIATOR = condor_pool@$(UID_DOMAIN)/negotiator.machine.name
+    ALLOW_NEGOTIATOR = condor_pool@$(UID_DOMAIN)/cm.example.com
 
 Example Using Pool Password for *condor_startd* Advertisement
 """""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
@@ -1275,7 +1275,7 @@ themselves to the *condor_collector* daemon.
     SEC_ADVERTISE_STARTD_INTEGRITY = REQUIRED
     SEC_ADVERTISE_STARTD_AUTHENTICATION_METHODS = PASSWORD
     SEC_CLIENT_AUTHENTICATION_METHODS = FS, PASSWORD, KERBEROS
-    ALLOW_ADVERTISE_STARTD = condor_pool@$(UID_DOMAIN)/*.cs.wisc.edu
+    ALLOW_ADVERTISE_STARTD = condor_pool@$(UID_DOMAIN)/*.example.com
 
 Token Authentication
 ''''''''''''''''''''
@@ -1321,12 +1321,12 @@ command-line utility:
 
 .. code-block:: console
 
-    $ condor_token_create -identity frida@pool.example.com
+    $ condor_token_create -identity frida@example.com
 
 The resulting token may be given to Frida and appended to a file in the directory
 specified by :macro:`SEC_TOKEN_DIRECTORY` (defaults to ``~/.condor/tokens.d``).  Subsequent
 authentications to the pool will utilize this token and cause Frida to be authenticated
-as the identity ``frida@pool.example.com``.  For daemons, tokens are stored in
+as the identity ``frida@example.com``.  For daemons, tokens are stored in
 :macro:`SEC_TOKEN_SYSTEM_DIRECTORY`; on Unix platforms, this defaults to
 ``/etc/condor/tokens.d`` which should be a directory with permissions that only allow
 read and write access by user root.
@@ -1336,19 +1336,19 @@ the special name ``POOL``) by its corresponding filename in
 :macro:`SEC_PASSWORD_DIRECTORY`; HTCondor will assume that, for all daemons in
 the same *trust domain* (defaulting to the HTCondor pool) will have the same
 signing key for the same name.  That is, the signing key contained in ``key1``
-in host ``pool.example.com`` is identical to the signing key contained in
-``key1`` in host ``submit.example.com``.
+in host ``cm.example.com`` is identical to the signing key contained in
+``key1`` in host ``ap1.example.com``.
 
 Unlike pool passwords, tokens can have a limited lifetime and can limit the
 authorizations allowed to the client.  For example,
 
 .. code-block:: console
 
-    $ condor_token_create -identity condor@pool.example.com \
+    $ condor_token_create -identity condor@example.com \
           -lifetime 3600 \
           -authz ADVERTISE_STARTD
 
-will create a new token that maps to user ``condor@pool.example.com``.  However,
+will create a new token that maps to user ``condor@example.com``.  However,
 this token is *only* valid for the ``ADVERTISE_STARTD`` authorization, regardless
 of what the server has configured for the ``condor`` user (the intersection of
 the identity's configured authorization and the token's authorizations, if specified,
@@ -1445,9 +1445,9 @@ When printed using ``condor_token_list``, the human-readable form is as follows
     Header: {"alg":"HS256","kid":"POOL"}
     Payload: {
         "iat": 1588474719,
-        "iss": "pool.example.com",
+        "iss": "cm.example.com",
         "jti": "c760c2af193a1fd4e40bc9c53c96ee7c",
-        "sub": "alice@pool.example.com"
+        "sub": "alice@example.com"
     }
 
 If we would like to revoke this token, we could utilize any of the following
@@ -1457,10 +1457,10 @@ the revocation:
 .. code-block:: condor-config
 
     # Revokes all tokens from the user Alice:
-    SEC_TOKEN_REVOCATION_EXPR = sub =?= "alice@pool.example.com"
+    SEC_TOKEN_REVOCATION_EXPR = sub =?= "alice@example.com"
 
     # Revokes all tokens from Alice issued before or after this one:
-    SEC_TOKEN_REVOCATION_EXPR = sub =?= "alice@pool.example.com" && \
+    SEC_TOKEN_REVOCATION_EXPR = sub =?= "alice@example.com" && \
         iat <= 1588474719
 
     # Revokes *only* this token:
@@ -1704,7 +1704,7 @@ First, this would appear in the map file:
 
     # Mapfile snippet:
     # Plugin for specific token issuer
-    SCITOKENS ^https://phys.uz.edu, PLUGIN:A
+    SCITOKENS ^https://physics.example.com, PLUGIN:A
 
     # Plugins for all other token issuers
     SCITOKENS .* PLUGIN:B,C
@@ -2001,7 +2001,7 @@ host name of the form
 
 .. code-block:: text
 
-    bird.cs.wisc.edu
+    ap1.example.com
 
 or an IP address of the form
 
@@ -2013,7 +2013,7 @@ An example is
 
 .. code-block:: text
 
-    zmiller@cs.wisc.edu/bird.cs.wisc.edu
+    alice@example.com/ap1.example.com
 
 Within the format, wild card characters (the asterisk, \*) are allowed.
 The use of wild cards is limited to one wild card on either side of the
@@ -2023,32 +2023,32 @@ the end of an IP address. For example,
 
 .. code-block:: text
 
-    *@cs.wisc.edu/bird.cs.wisc.edu
+    *@example.com/ap1.example.com
 
-refers to any user that comes from cs.wisc.edu, where the command is
-originating from the machine bird.cs.wisc.edu. Another valid example,
-
-.. code-block:: text
-
-    zmiller@cs.wisc.edu/*.cs.wisc.edu
-
-refers to commands coming from any machine within the cs.wisc.edu
-domain, and issued by zmiller. A third valid example,
+refers to any user that comes from example.com, where the command is
+originating from the machine ap1.example.com. Another valid example,
 
 .. code-block:: text
 
-    *@cs.wisc.edu/*
+    alice@example.com/*.example.com
 
-refers to commands coming from any user within the cs.wisc.edu domain
+refers to commands coming from any machine within the example.com
+domain, and issued by alice. A third valid example,
+
+.. code-block:: text
+
+    *@example.com/*
+
+refers to commands coming from any user within the example.com domain
 where the command is issued from any machine. A fourth valid example,
 
 .. code-block:: text
 
-    *@cs.wisc.edu/128.105.*
+    *@example.com/192.0.2.*
 
-refers to commands coming from any user within the cs.wisc.edu domain
+refers to commands coming from any user within the example.com domain
 where the command is issued from machines within the network that match
-the first two octets of the IP address.
+the first three octets of the IP address.
 
 If the set of machines is specified by an IP address, then further
 specification using a net mask identifies a physical set (subnet) of
@@ -2085,9 +2085,9 @@ mask is
 
 .. code-block:: condor-config
 
-    ALLOW_WRITE = joesmith@cs.wisc.edu/192.0.2.0/24
+    ALLOW_WRITE = joesmith@example.com/192.0.2.0/24
 
-User joesmith within the cs.wisc.edu domain is given write authorization
+User joesmith within the example.com domain is given write authorization
 when originating from machines that match their leftmost 24 bits of the
 IP address. :index:`of Unix netgroups<single: of Unix netgroups; authorization>`
 
@@ -2144,22 +2144,22 @@ in :ref:`admin-manual/security:htcondor's security model`.
 
 .. code-block:: condor-config
 
-    ALLOW_READ            = *@cs.wisc.edu/*
-    ALLOW_WRITE           = *@cs.wisc.edu/*.cs.wisc.edu
-    ALLOW_ADMINISTRATOR   = condor-admin@cs.wisc.edu/*.cs.wisc.edu
-    ALLOW_CONFIG          = condor-admin@cs.wisc.edu/*.cs.wisc.edu
-    ALLOW_NEGOTIATOR      = condor@cs.wisc.edu/condor.cs.wisc.edu, \
-                            condor@cs.wisc.edu/condor2.cs.wisc.edu
-    ALLOW_DAEMON          = condor@cs.wisc.edu/*.cs.wisc.edu
+    ALLOW_READ            = *@example.com/*
+    ALLOW_WRITE           = *@example.com/*.example.com
+    ALLOW_ADMINISTRATOR   = condor-admin@example.com/*.example.com
+    ALLOW_CONFIG          = condor-admin@example.com/*.example.com
+    ALLOW_NEGOTIATOR      = condor@example.com/cm1.example.com, \
+                            condor@example.com/cm2.example.com
+    ALLOW_DAEMON          = condor@example.com/*.example.com
 
 This example configuration authorizes any authenticated user in the
-cs.wisc.edu domain to carry out a request that requires the ``READ``
-access level from any machine. Any user in the cs.wisc.edu domain may
+example.com domain to carry out a request that requires the ``READ``
+access level from any machine. Any user in the example.com domain may
 carry out a request that requires the ``WRITE`` access level from any
-machine in the cs.wisc.edu domain. Only the user called condor-admin may
+machine in the example.com domain. Only the user called condor-admin may
 carry out a request that requires the ``ADMINISTRATOR`` access level
-from any machine in the cs.wisc.edu domain. The administrator, logged
-into any machine within the cs.wisc.edu domain is authorized at the
+from any machine in the example.com domain. The administrator, logged
+into any machine within the example.com domain is authorized at the
 ``CONFIG`` access level. Only the negotiator daemon, running as condor
 on the two central managers are authorized with the ``NEGOTIATOR``
 access level. And, the last line of the example presumes that there is a
@@ -2167,7 +2167,7 @@ user called condor, and that the daemons have all been started up as
 this user. It authorizes only programs (which will be the daemons)
 running as condor to carry out requests that require the ``DAEMON``
 access level, where the commands originate from any machine in the
-cs.wisc.edu domain.
+example.com domain.
 
 Debugging Security Configuration
 ''''''''''''''''''''''''''''''''
@@ -2479,12 +2479,12 @@ For each access level, an ALLOW or a DENY may be added.
 Multiple machine entries in the configuration files may be separated by
 either a space or a comma. The machines may be listed by
 
--  Individual host names, for example: ``condor.cs.wisc.edu``
+-  Individual host names, for example: ``cm.example.com``
 -  Individual IP address, for example: ``192.0.2.29``
 -  IP subnets (use a trailing ``*``), for example:
    ``192.0.2.*, 198.51.100.*``
 -  Host names with a wild card ``*`` character (only one ``*`` is
-   allowed per name), for example: ``*.cs.wisc.edu, sol*.cs.wisc.edu``
+   allowed per name), for example: ``*.example.com, ep*.example.com``
 
 To resolve an entry that falls into both allow and deny: individual
 machines have a higher order of precedence than wild card entries, and
@@ -2516,30 +2516,32 @@ this.
 
        ALLOW_ADMINISTRATOR = $(CONDOR_HOST)
 
--  Only allow machines at NCSA to join or view the pool. The central
-   manager is the only machine with ``ADMINISTRATOR`` access.
+-  Only allow machines in the physics department to join or view the
+   pool. The central manager is the only machine with ``ADMINISTRATOR``
+   access.
 
    .. code-block:: condor-config
 
-       ALLOW_READ = *.ncsa.uiuc.edu
-       ALLOW_WRITE = *.ncsa.uiuc.edu
+       ALLOW_READ = *.physics.example.com
+       ALLOW_WRITE = *.physics.example.com
        ALLOW_ADMINISTRATOR = $(CONDOR_HOST)
 
--  Only allow machines at NCSA and the U of I Math department join the
+-  Only allow machines in the physics and math departments to join the
    pool, except do not allow lab machines to do so. Also, do not allow
-   the 177.55 subnet (perhaps this is the dial-in subnet). Allow anyone
+   the 203.0.113 subnet (perhaps this is the dial-in subnet). Allow anyone
    to view pool statistics. The machine named bigcheese administers the
    pool (not the central manager).
 
    .. code-block:: condor-config
 
-       ALLOW_WRITE = *.ncsa.uiuc.edu, *.math.uiuc.edu
-       DENY_WRITE = lab-*.edu, *.lab.uiuc.edu, 177.55.*
-       ALLOW_ADMINISTRATOR = bigcheese.ncsa.uiuc.edu
+       ALLOW_WRITE = *.physics.example.com, *.math.example.com
+       DENY_WRITE = lab-*.example.com, *.lab.example.com, 203.0.113.*
+       ALLOW_ADMINISTRATOR = bigcheese.physics.example.com
 
--  Only allow machines at NCSA and UW-Madison's CS department to view
-   the pool. Only NCSA machines and the machine raven.cs.wisc.edu can
-   join the pool. Note: the machine raven.cs.wisc.edu has the read
+-  Only allow machines in the physics department and at the partner
+   site example.org to view the pool. Only physics machines and the
+   machine ap1.example.org can join the pool. Note: the machine
+   ap1.example.org has the read
    access it needs through the wild card setting in :macro:`ALLOW_READ`. This
    example also shows how to use the continuation character, \\, to
    continue a long list of machines onto multiple lines, making it more
@@ -2548,13 +2550,13 @@ this.
 
    .. code-block:: condor-config
 
-       ALLOW_READ = *.ncsa.uiuc.edu, *.cs.wisc.edu
-       ALLOW_WRITE = *.ncsa.uiuc.edu, raven.cs.wisc.edu
-       ALLOW_ADMINISTRATOR = $(CONDOR_HOST), bigcheese.ncsa.uiuc.edu, \
-                                 biggercheese.uiuc.edu
+       ALLOW_READ = *.physics.example.com, *.example.org
+       ALLOW_WRITE = *.physics.example.com, ap1.example.org
+       ALLOW_ADMINISTRATOR = $(CONDOR_HOST), bigcheese.physics.example.com, \
+                                 biggercheese.example.com
 
 -  Allow anyone except the military to view the status of the pool, but
-   only let machines at NCSA view the job queues. Only NCSA machines can
+   only let physics machines view the job queues. Only physics machines can
    join the pool. The central manager, bigcheese, and biggercheese can
    perform most administrative functions. However, only biggercheese can
    update user priorities.
@@ -2562,11 +2564,11 @@ this.
    .. code-block:: condor-config
 
        DENY_READ = *.mil
-       ALLOW_READ_SCHEDD = *.ncsa.uiuc.edu
-       ALLOW_WRITE = *.ncsa.uiuc.edu
-       ALLOW_ADMINISTRATOR = $(CONDOR_HOST), bigcheese.ncsa.uiuc.edu, \
-                                 biggercheese.uiuc.edu
-       ALLOW_ADMINISTRATOR_NEGOTIATOR = biggercheese.uiuc.edu
+       ALLOW_READ_SCHEDD = *.physics.example.com
+       ALLOW_WRITE = *.physics.example.com
+       ALLOW_ADMINISTRATOR = $(CONDOR_HOST), bigcheese.physics.example.com, \
+                                 biggercheese.example.com
+       ALLOW_ADMINISTRATOR_NEGOTIATOR = biggercheese.example.com
 
 Changing the Security Configuration
 -----------------------------------

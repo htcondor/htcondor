@@ -101,7 +101,7 @@ specification as given by an argument.
 
     .. code-block:: text
 
-        -userquery jondoe@sample.com/onemachine.sample.com
+        -userquery jdoe@example.com/ap1.example.com
 
  **-userlist**
     Queries for the list of all submitters for which the

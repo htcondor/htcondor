@@ -584,8 +584,8 @@ and `shared_fs_config_options`_.
     the default domain to use for email. A common example would be to
     set :macro:`EMAIL_DOMAIN` to the fully qualified host name of each
     machine in your pool, so users submitting jobs from a specific
-    machine would get email sent to user@machine.your.domain, instead of
-    user@your.domain. You would do this by setting :macro:`EMAIL_DOMAIN` to
+    machine would get email sent to user@ap1.example.com, instead of
+    user@example.com. You would do this by setting :macro:`EMAIL_DOMAIN` to
     ``$(FULL_HOSTNAME)``. In general, you should leave this setting
     commented out unless two things are true: 1) :macro:`UID_DOMAIN` is set
     to your domain, not ``$(FULL_HOSTNAME)``, and 2) email to
@@ -2479,9 +2479,9 @@ file systems, see :ref:`users-manual/submitting-a-job:Submitting Jobs Using a Sh
     jobs. If the ``$(UID_DOMAIN)`` on the submitting machine is
     different than the ``$(UID_DOMAIN)`` on the machine that runs a job,
     then HTCondor runs the job as the user nobody. For example, if the
-    access point has a ``$(UID_DOMAIN)`` of flippy.cs.wisc.edu, and
+    access point has a ``$(UID_DOMAIN)`` of ap1.example.com, and
     the machine where the job will execute has a ``$(UID_DOMAIN)`` of
-    cs.wisc.edu, the job will run as user nobody, because the two
+    example.com, the job will run as user nobody, because the two
     ``$(UID_DOMAIN)``\ s are not the same. If the ``$(UID_DOMAIN)`` is
     the same on both the submit and execute machines, then HTCondor will
     run the job as the user that submitted the job.
@@ -2492,15 +2492,15 @@ file systems, see :ref:`users-manual/submitting-a-job:Submitting Jobs Using a Sh
     name. If the two do not end the same, then the access point is
     presumed to be lying about its :macro:`UID_DOMAIN`. In this case,
     HTCondor will run the job as user nobody. For example, a job
-    submission to the HTCondor pool at the UW Madison from
-    flippy.example.com, claiming a :macro:`UID_DOMAIN` of cs.wisc.edu,
+    submission to the HTCondor pool at example.com from
+    ap1.example.org, claiming a :macro:`UID_DOMAIN` of example.com,
     will run the job as the user nobody.
 
     Because of this verification, ``$(UID_DOMAIN)`` must be a real
-    domain name. At the Computer Sciences department at the UW Madison,
-    we set the ``$(UID_DOMAIN)`` to be cs.wisc.edu to indicate that
-    whenever someone submits from a department machine, we will run the
-    job as the user who submits it.
+    domain name. For example, a site whose machines are all in the
+    example.com domain could set the ``$(UID_DOMAIN)`` to be example.com
+    to indicate that whenever someone submits from one of its machines,
+    HTCondor will run the job as the user who submits it.
 
     Also see :macro:`SOFT_UID_DOMAIN` below for information about one more
     check that HTCondor performs before running a job as a given user.
