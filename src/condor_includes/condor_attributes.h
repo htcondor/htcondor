@@ -352,6 +352,10 @@
 #define ATTR_HISTORY_BATCH_NAME_FILTER  "HistoryBatchNameFilter"
 // Remote history query: when true, the history helper does not use the librarian
 #define ATTR_HISTORY_NO_LIBRARIAN  "HistoryNoLibrarian"
+// Remote history query: time limit in seconds for the query (absent or 0 = no limit)
+#define ATTR_HISTORY_QUERY_TIMEOUT  "HistoryQueryTimeout"
+// Remote history final ad: true when the query stopped early at its time limit (results are incomplete)
+#define ATTR_HISTORY_TIMED_OUT  "HistoryTimedOut"
 #define ATTR_IDLE_JOBS  "IdleJobs"
 #define ATTR_IMAGE_SIZE  "ImageSize"
 #define ATTR_IO_WAIT  "IOWait"
