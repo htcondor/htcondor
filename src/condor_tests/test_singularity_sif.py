@@ -21,7 +21,7 @@
 # assume success.
 
 import logging
-import os,sys,shutil
+import os,re,sys,shutil
 import pytest
 from pathlib import Path
 
@@ -216,11 +216,8 @@ def no_xfer_job(condor, test_dir, no_xfer_images, no_xfer_case):
     job = {
         "universe": "container",
         "container_image": str(image),
-        # apptainer sets APPTAINER_CONTAINER (older singularity sets
-        # SINGULARITY_CONTAINER) to the absolute path of the image it ran
-        "executable": "/bin/sh",
+        "executable": "/bin/true",
         "transfer_executable": "false",
-        "arguments": "\"-c 'echo IMAGE=$APPTAINER_CONTAINER; echo IMAGE=$SINGULARITY_CONTAINER'\"",
         "should_transfer_files": case["stf"],
         "output": f"{name}.out",
         "error": f"{name}.err",
@@ -243,15 +240,37 @@ def no_xfer_job(condor, test_dir, no_xfer_images, no_xfer_case):
         verbose=True,
         fail_condition=ClusterState.any_held,
     )
-    out = iwd / f"{name}.out"
     err = iwd / f"{name}.err"
     return {
         "submit_error": None,
         "ad": handle.query()[0],
-        "stdout": out.read_text() if out.exists() else "",
         "stderr": err.read_text() if err.exists() else "",
+        "exec_line": starter_exec_line(condor, handle.clusterid),
         "expected_image": str(expected_image),
     }
+
+
+def starter_exec_line(condor, clusterid):
+    # Find the starter that ran job <clusterid>.0, then return the command
+    # line it logged when it exec'd singularity.  We can't ask the job what
+    # image it ran: an unprivileged apptainer that can't mount a SIF unpacks
+    # it into a temporary sandbox in the scratch dir, and reports that
+    # sandbox as APPTAINER_CONTAINER.
+    start_re = re.compile(r"\(pid:(\d+)\).*job with ID: {}\.0$".format(clusterid))
+    for log in sorted(condor.log_dir.glob("StarterLog*")):
+        lines = log.read_text().splitlines()
+        pid = None
+        for line in lines:
+            m = start_re.search(line)
+            if m is not None:
+                pid = m.group(1)
+                break
+        if pid is None:
+            continue
+        for line in lines:
+            if f"(pid:{pid})" in line and "About to exec " in line:
+                return line
+    return None
 
 
 @pytest.mark.skipif(not SingularityIsWorthy(), reason="No worthy Singularity/Apptainer found")
@@ -284,5 +303,6 @@ class TestSingularitySIFNoFileTransfer:
         # The container must be run from its original location, not from
         # a transferred copy in the scratch directory.
         assert no_xfer_job["submit_error"] is None
-        assert f"IMAGE={no_xfer_job['expected_image']}\n" in no_xfer_job["stdout"], \
-            no_xfer_job["stdout"] + no_xfer_job["stderr"]
+        exec_line = no_xfer_job["exec_line"]
+        assert exec_line is not None, "no 'About to exec' line in the StarterLog"
+        assert f" -C {no_xfer_job['expected_image']} " in exec_line, exec_line
