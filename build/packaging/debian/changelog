@@ -1,4 +1,4 @@
-condor (26.1.2-1) stable; urgency=high
+condor (26.2.2-1) stable; urgency=high
 
   * Fixes for security issues
   * https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0003.html
