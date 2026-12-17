@@ -268,6 +268,7 @@ def s3_server(cert_dir):
     server.objects = {INPUT_KEY: INPUT_CONTENTS.encode("utf-8")}
 
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
     context.load_cert_chain(certfile=str(cert_path), keyfile=str(key_path))
     server.socket = context.wrap_socket(server.socket, server_side=True)
 
