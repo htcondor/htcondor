@@ -34,8 +34,15 @@ import ssl
 import subprocess
 import threading
 import urllib.parse
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
+
+import pytest
+
+try:
+    from http.server import ThreadingHTTPServer
+except ImportError:
+    ThreadingHTTPServer = None
 
 from ornithology import (
     action,
@@ -433,6 +440,10 @@ def bad_key_job(condor, test_dir, s3_server, s3_prefix, credential_files, job_sc
 # Tests.
 #
 
+@pytest.mark.skipif(
+    ThreadingHTTPServer is None,
+    reason="http.server.ThreadingHTTPServer is not available",
+)
 class TestS3URLTransfer:
     def test_bad_signature_is_refused(self, bad_key_job):
         assert len(bad_key_job["requests"]) >= 1
