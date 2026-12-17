@@ -147,7 +147,8 @@ if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/docs/_build/man")
 		message(STATUS "NOTE: Will try building man-pages")
 		# NOTE: deps are not configured to detect file changes.
 		add_custom_command (OUTPUT ${CMAKE_CURRENT_SOURCE_DIR}/docs/_build/man/man1/condor_on.1
-						COMMAND make
+						# Leave the '.. hidden::' sections out of the installed man pages
+						COMMAND ${CMAKE_COMMAND} -E env SPHINX_HIDE_HIDDEN_SECTIONS=True make
 						ARGS SPHINXBUILD=${SPHINXBUILD} man
 						WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/docs )
 
