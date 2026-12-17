@@ -12031,7 +12031,7 @@ Scheduler::spawnJobHandlerRaw( shadow_rec* srec, const char* path,
 	// (128 KiB), and every shadow spawn then failed with E2BIG.
 	if (passwd_cache *p = pcache()) {
 		std::vector<std::string> users;
-		JobQueueJob *jq_job = GetJobAd(*job_id);
+		JobQueueJob *jq_job = GetJobAd(real_job_id);
 		if (jq_job && jq_job->ownerinfo && jq_job->ownerinfo->OsUser()) {
 			std::string buf;
 			const char *owner = name_of_user(jq_job->ownerinfo->OsUser(), buf);
@@ -12054,7 +12054,7 @@ Scheduler::spawnJobHandlerRaw( shadow_rec* srec, const char* path,
 		if (usermap.size() > max_usermap_len) {
 			dprintf(D_ALWAYS, "Not passing USERID_MAP to %s for job %d.%d: "
 					"it is %zu bytes, over the %zu byte limit\n",
-					name, job_id->cluster, job_id->proc,
+					name, real_job_id.cluster, real_job_id.proc,
 					usermap.size(), max_usermap_len);
 		} else if (!usermap.empty()) {
 			extra_env.SetEnv("_condor_USERID_MAP", usermap);
