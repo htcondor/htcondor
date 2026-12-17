@@ -10,6 +10,57 @@ When adding examples it is good practice to add a link that points back the the 
 reference. Given our documentation can change or break links please use stable links described in [Stable Links](STABLE-LINKS.md)
 so that we can easily move example code locations without old copies being broken.
 
+### IP addresses in examples
+
+Never use real IP addresses in examples or sample output. Use only addresses that are reserved for documentation:
+
+| **Type** | **Use**                                                | **Reserved by** |
+|:---------|:-------------------------------------------------------|:----------------|
+| IPv4     | `192.0.2.0/24`, `198.51.100.0/24`, or `203.0.113.0/24` | RFC 5737        |
+| IPv6     | `2001:db8::/32`                                        | RFC 3849        |
+
+When an example needs more than one network, such as a private network and a public one, use a different IPv4 range for each.
+Remember to replace addresses inside of sinful strings as well (i.e. `<192.0.2.43:9618?addrs=192.0.2.43-9618>`).
+
+### Hostnames in examples
+
+Use made up hostnames rather than the names of real machines. Base them on the domains that are reserved for documentation
+by RFC 2606, where each domain has a meaning and is paired with an IPv4 range:
+
+| **Domain**    | **Represents**                         | **IPv4 range**    |
+|:--------------|:---------------------------------------|:------------------|
+| `example.com` | The local pool                         | `192.0.2.0/24`    |
+| `example.org` | A partner institution or a second pool | `198.51.100.0/24` |
+| `example.net` | Everything else outside of the pool    | `203.0.113.0/24`  |
+
+Avoid `example.edu` because it is not reserved by RFC 2606.
+
+Suggested hostnames:
+
+| **Hostname**                                           | **Use for**                                               |
+|:-------------------------------------------------------|:----------------------------------------------------------|
+| `cm.example.com`                                       | Central manager                                           |
+| `cm1.example.com`, `cm2.example.com`                   | High availability central managers                        |
+| `ap1.example.com`, `ap2.example.com`                   | Access Points (use `ap2` for a remote one)                |
+| `ep1.example.com`, `ep2.example.com`                   | Execution Points (i.e. `slot1@ep1.example.com`)           |
+| `gpu-ep1.example.com`                                  | Execution Point with GPUs or other special hardware       |
+| `ce1.example.com`                                      | HTCondor-CE or other grid entry point                     |
+| `ccb.example.com`                                      | Connection broker separate from the central manager       |
+| `data.example.com`                                     | File transfer URLs and web or object storage              |
+| `login.example.com`                                    | SSH or login node                                         |
+| `laptop.example.com`                                   | A user's own machine (i.e. for remote job submission)     |
+| `cm.example.org`, `ap1.example.org`, `ep1.example.org` | Hosts in a second pool (i.e. for flocking)                |
+| `untrusted.example.net`                                | A host to deny in security examples                       |
+
+Number Access Points and Execution Points even when an example has only one, so that adding a second does not require
+renaming the first. Other names are fine when none of these fit. Keep the real names of services that readers need to
+use, such as `htcondor.org` or `github.com`.
+
+Try to keep the pairing of hostname and IP address consistent across the documentation: a host should have the same address
+everywhere in an example, and preferably the same one that other pages use for it. This is a best effort goal, so check for
+an existing pairing to reuse (i.e. `grep -rn ap1.example.com docs`), but do not spend a lot of time on it or rewrite
+unrelated examples just to make them match.
+
 ## Syntax and markup
 
 The current manual, in Sphinx format, with some custom extensions, has been automatically converted from LaTeX sources,

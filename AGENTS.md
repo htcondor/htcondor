@@ -279,6 +279,22 @@ HTCondor manual lives in `docs/` (Sphinx RST format).
 - `docs/man-pages/` - Command-line tool manpages
 -- New man-pages in docs/man-pages should follow the template in docs/man-pages/man-page.template
 
+### IP Addresses and Hostnames in Examples
+
+Never use real IP addresses in documentation examples or sample output. Use only the ranges reserved for documentation: `192.0.2.0/24`, `198.51.100.0/24`, or `203.0.113.0/24` for IPv4, and `2001:db8::/32` for IPv6.
+
+Use made-up hostnames rather than real machine names, based on the reserved documentation domains:
+
+- `example.com` (`192.0.2.0/24`) - the local pool: `cm`, `ap1`, `ap2`, `ep1`, `ep2`, `gpu-ep1`, `ce1`, `ccb`, `data`, `login`, `laptop`
+- `example.org` (`198.51.100.0/24`) - a partner or second pool: `cm`, `ap1`, `ep1`
+- `example.net` (`203.0.113.0/24`) - everything else outside the pool: `untrusted`
+
+Avoid `example.edu` (not reserved). Keep real names for services readers need, such as `htcondor.org`.
+
+Make a best effort to keep hostname/IP pairings consistent: always within an example, and across the docs where an existing pairing is easy to find. Don't get hung up on this or rewrite unrelated examples to achieve it.
+
+See `docs/STYLE.md` for the full list of suggested hostnames and their uses.
+
 ### Custom Roles (Semantic Markup)
 
 See `docs/STYLE.md` for documentation conventions:
