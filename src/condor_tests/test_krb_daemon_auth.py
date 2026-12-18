@@ -547,9 +547,13 @@ class TestKrbDaemonAuth:
 
     @pytest.mark.parametrize("log_name", DAEMON_LOGS)
     def test_no_other_method_used(self, job_result, log_name):
+        # auth_status 0 (CAUTH_NONE) is a failed attempt, not another method.
+        # These happen benignly: e.g. the schedd's RESCHEDULE handshake can
+        # time out while the negotiator is blocked mid-cycle connecting back
+        # to the schedd, leaving the negotiator to log "auth_status == 0 (?!?)".
         others = sorted({
             m.group(0) for m in AUTH_STATUS_RE.finditer(job_result["logs"][log_name])
-            if m.group(2) != "KERBEROS"
+            if m.group(1) != "0" and m.group(2) != "KERBEROS"
         })
         assert others == []
 
