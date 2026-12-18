@@ -1,5 +1,10 @@
 *** 26.3.0 features
 
+- Set TCP socket option IP_BIND_ADDRESS_NO_PORT to allow for more shadows
+  to run without *condor_shared_port* and to avoid problems with TIME_WAIT
+  sockets on restart.
+  :jira:`4160`
+
 - Remote history queries from :tool:`condor_history` **-name** and the new
   ``users``, ``jobs``, ``batchnames``, ``batchids``, and ``dagids`` filters of
   :meth:`htcondor2.Schedd.history` can now use the :ref:`archive-librarian`
