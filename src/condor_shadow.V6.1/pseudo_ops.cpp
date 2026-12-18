@@ -982,7 +982,7 @@ UniShadow::before_common_file_transfer(
 bool
 UniShadow::after_common_file_transfer(
     const ClassAd & request,
-    const std::string & cifName,
+    const std::string & /* cifName */,
     std::string & stagingDir,
     long long & size
 ) {
@@ -1460,6 +1460,23 @@ UniShadow::start_mapping_only_conversation(
 ) {
 	ClassAd guidance;
 
+	//
+	// If the starter is able-and-willing, do common file mapping _after_
+	// we do uncommon file transfer so that the latter's file will win.
+	//
+	if(! resume_job_setup) {
+		bool cmaut = false;
+		if(request.LookupBool(ATTR_CAN_MAP_AFTER_UNCOMMON_TRANSFER, cmaut) && cmaut) {
+			int when = 0;
+			if(! Shadow->getJobAd()->LookupInteger( "CommonFilesMappedTime", when )) {
+				this->resume_job_setup = true;
+				guidance.InsertAttr(ATTR_COMMAND, COMMAND_CARRY_ON);
+				co_return guidance;
+			}
+		}
+	}
+	resume_job_setup = false;
+
 
 	// Map each catalog.  The schedd has guaranteed they were available.
 	for( const auto & [cifName, commonInputFiles] : common_file_catalogs ) {
@@ -1688,7 +1705,6 @@ UniShadow::pseudo_request_guidance( const ClassAd & request, ClassAd & guidance 
 				if(! this->resume_job_setup) {
 					guidance.InsertAttr(ATTR_COMMAND, COMMAND_START_JOB);
 				} else {
-					this->resume_job_setup = false;
 					guidance.InsertAttr(ATTR_COMMAND, COMMAND_JOB_SETUP);
 				}
 			} else if (
@@ -1712,20 +1728,20 @@ UniShadow::pseudo_request_guidance( const ClassAd & request, ClassAd & guidance 
 					static condor::cr::Piperator<ClassAd, ClassAd> the_coroutine;
 
 					if(! in_conversation) {
-						dprintf( D_ZKM, "Starting common input files conversation during environment setup.\n" );
+						dprintf( D_ZKM, "Starting input file transfer failure conversation.\n" );
 						in_conversation = true;
 						the_coroutine = std::move(
 							start_input_transfer_failure_conversation(request)
 						);
 						guidance = the_coroutine();
 					} else {
-						dprintf( D_ZKM, "Continuing common input files conversation during environment setup.\n" );
+						dprintf( D_ZKM, "Continuing input file transfer failure conversation.\n" );
 						the_coroutine.set_co_yield_value( request );
 						guidance = the_coroutine();
 					}
 
 					if( the_coroutine.handle.done() ) {
-						dprintf( D_ZKM, "Finishing common input files conversation during environment setup.\n" );
+						dprintf( D_ZKM, "Finishing input file transfer failure.\n" );
 						in_conversation = false;
 					}
 				}
