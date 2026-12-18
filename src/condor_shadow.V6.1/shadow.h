@@ -306,8 +306,6 @@ class UniShadow : public BaseShadow
 	// We only transfer one catalog at a time.
 	FileTransfer * commonFTO = NULL;
 
-	// The SingleProviderSyndicate can't be default-constructed.
-	std::map< std::string, SingleProviderSyndicate * > cfLocks;
 	// At some point we'll figure out nesting our coroutines and
 	// we won't need this any more.
 	bool resume_job_setup = false;

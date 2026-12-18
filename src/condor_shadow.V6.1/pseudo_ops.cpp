@@ -1011,20 +1011,10 @@ UniShadow::after_common_file_transfer(
 	uLog.writeEvent( & cfFinishEvent, jobAd );
 	dprintf( D_ALWAYS, "Finished common files transfer: %s.\n", success ? "success" : "failure" );
 
-	SingleProviderSyndicate * cfLock = this->cfLocks[cifName];
-	// ASSERT(cfLock != NULL);
-
 	if( success ) {
 		// We'll assume that malformed replies are transients.
 		if(! LookupStringInContext( request, ATTR_STAGING_DIR, stagingDir )) {
 			dprintf( D_ALWAYS, "UniShadow::start_common_input_conversation(): malformed reply to doing common files transfer; aborting job.\n" );
-
-			// We can't just release the cfLock, because that won't do
-			// anything if another shadow is already waiting on us.
-			if( cfLock != NULL ) {
-				this->cfLocks.erase(cifName);
-				delete cfLock;
-			}
 
 			// Consider replacing this with a call to evictJob().
 			this->jobAd->Assign(ATTR_LAST_VACATE_TIME, time(nullptr));
@@ -1038,30 +1028,11 @@ UniShadow::after_common_file_transfer(
 		}
 
 		dprintf( D_TEST, "Staging successful, calling ready(%s)\n", stagingDir.c_str() );
-		if(cfLock != NULL && ! cfLock->ready( stagingDir )) {
-			// We failed to tell the jobs waiting on us that we're
-			// ready.  This job can continue, but the others can't.
-			//
-			// We can't just call release(), because that doesn't
-			// do anything if other jobs are waiting.  Deleting
-			// the keyfile, however, will select a new lockholder.
-			this->cfLocks.erase(cifName);
-			delete cfLock;
-		}
 
 		// Starters before 25.12 don't send this.
 		LookupIntInContext( request, ATTR_SIZE, size );
 	} else {
 		dprintf( D_ALWAYS, "UniShadow::start_common_input_conversation(): common file transfer failed, aborting job.\n" );
-
-		// See previous commentary.
-		SingleProviderSyndicate * cfLock = this->cfLocks[cifName];
-		// ASSERT(cfLock != NULL);
-		if( cfLock != NULL ) {
-			this->cfLocks.erase(cifName);
-			delete cfLock;
-		}
-
 
 		// Determine if the _request_ failed.  (If it succeeded, then we
 		// can check to see if the _transfer_ failed.)  If it failed,
@@ -1215,46 +1186,6 @@ join<ListOfCatalogs>(const ListOfCatalogs & list, const char* delim) {
 		}
 	}
 	return str;
-}
-
-
-//
-// Rather than maintain an array of timers, one for each provisioned
-// catalog, maintain an array of provisioned catalogs iterated over
-// by a single timer.
-//
-
-void
-UniShadow::set_provider_keep_alive( const std::string & cifName ) {
-	static std::vector<std::string> cifNames;
-	cifNames.push_back(cifName);
-
-	if( this->producer_keep_alive == -1 ) {
-		this->producer_keep_alive = daemonCore->Register_Timer(
-			0, 60,
-			[this] (int /* timerID */) -> void {
-				// If this timer happens to fire on our way out the door, don't asplode.
-				for( const auto & cifName : cifNames ) {
-					if( this->cfLocks.contains(cifName) ) {
-						SingleProviderSyndicate * cfLock = this->cfLocks[cifName];
-						if( cfLock == NULL ) { continue; }
-
-						// dprintf( D_ZKM, "Elected producer touch()ing keyfile.\n" );
-						if(! cfLock->touch()) {
-							// I boldly claim that the global destructor will delete
-							// the corresponding cfLock.
-							EXCEPT( "Elected producer touch() failed, aborting.\n" );
-						}
-					}
-				}
-			},
-			"SingleProviderSyndicate producer keep-alive"
-		);
-		if( this->producer_keep_alive == -1 ) {
-			// I boldly claim that the global destructor will delete the corresponding cfLock.
-			EXCEPT( "Elected producer couldn't register keep-alive, aborting.\n" );
-		}
-	}
 }
 
 
