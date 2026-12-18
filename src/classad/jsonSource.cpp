@@ -280,6 +280,12 @@ ParseClassAd(LexerSource *lexer_source, bool full)
 bool ClassAdJsonParser::
 parseExpression( ExprTree *&tree, bool /*full*/ )
 {
+	// prevent unbounded stack depth
+	DepthGuard stack_guard(depth);
+	if (stack_guard.exceeded()) {
+		return false;
+	}
+
 	Lexer::TokenValue&	tv = lexer.PeekToken();
 	
 	switch( tv.type ) {

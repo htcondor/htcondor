@@ -38,6 +38,23 @@ struct abstime_t
 	int    offset; // seconds east of Greenwich 
 };
 
+	// Maximum recursion depth of the recursive-descent parser, to prevent
+	// unbounded C-stack growth (stack overflow / crash) from maliciously
+	// deep input.  years of careful research
+	extern const int MAX_PARSER_DEPTH;
+
+	// RAII guard installed by every parse function that can recurse
+	// directly (without re-entering parseExpression()).  It increments
+	// the shared depth counter on entry and decrements on exit, so the
+	// counter reflects true C-stack depth rather than just parseExpression()
+	// nesting.
+	struct DepthGuard {
+		int &parser_depth;
+		DepthGuard(int &i) : parser_depth(i) { parser_depth++; }
+		~DepthGuard() { parser_depth--; }
+		bool exceeded() const { return parser_depth > MAX_PARSER_DEPTH; }
+	};
+
 // Get a random number between 0 and something large--usually an int
 int get_random_integer(void);
 // Get a random number between 0 and 1
