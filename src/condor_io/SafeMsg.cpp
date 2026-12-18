@@ -1229,6 +1229,15 @@ int _condorInMsg::getPtr(void *&buf, char delim)
 	size_t n = 1;
 	int size;
 
+	// This can happen if the full message has been read and the final packet
+	// was in the last slot of a directory page.
+	if (curDir == nullptr) {
+		if( IsDebugVerbose(D_NETWORK) )
+			dprintf(D_NETWORK,
+			        "SafeMsg::getPtr: get to end & '%c' not found\n", delim);
+		return -1;
+	}
+
 	tempDir = curDir;
 	tempPkt = curPacket;
 	tempData = curData;
@@ -1300,6 +1309,12 @@ int _condorInMsg::getPtr(void *&buf, char delim)
 /* Peek the next byte */
 int _condorInMsg::peek(char &c)
 {
+	// This can happen if the full message has been read and the final packet
+	// was in the last slot of a directory page.
+	if (curDir == nullptr) {
+		return FALSE;
+	}
+
 	if (curDir->dEntry[curPacket].dGram) {
 		c = curDir->dEntry[curPacket].dGram[curData];
 		return TRUE;
