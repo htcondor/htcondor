@@ -262,7 +262,7 @@ example.
        Sent "Reconfig" command to schedd ap1.example.com
 
 A re-check of the configuration variable reflects that variable has gone
-back to is value before initial set of the variable:
+back to its value before the initial set of the variable:
 
 .. code-block:: console
 

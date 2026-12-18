@@ -2486,8 +2486,8 @@ file systems, see :ref:`users-manual/submitting-a-job:Submitting Jobs Using a Sh
     the same on both the submit and execute machines, then HTCondor will
     run the job as the user that submitted the job.
 
-    A further check attempts to assure that the submitting machine can
-    not lie about its :macro:`UID_DOMAIN`. HTCondor compares the submit
+    A further check attempts to assure that the submitting machine
+    cannot lie about its :macro:`UID_DOMAIN`. HTCondor compares the submit
     machine's claimed value for :macro:`UID_DOMAIN` to its fully qualified
     name. If the two do not end the same, then the access point is
     presumed to be lying about its :macro:`UID_DOMAIN`. In this case,

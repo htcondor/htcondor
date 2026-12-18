@@ -448,7 +448,7 @@ Query historical Job ClassAds from StartD:
 
     $ condor_history -startd
 
-Extract last 100 of user alice's jobs to use for quicker queries:
+Extract the last 100 of user alice's jobs to use for quicker queries:
 
 .. code-block:: console
 

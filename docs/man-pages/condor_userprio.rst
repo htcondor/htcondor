@@ -26,7 +26,7 @@ submitters whose usage was recorded in the last 24 hours).
     For the purposes of accounting and fair share, HTCondor "charges" usage
     to a submitter. A submitter, by default, is the same as the operating
     system user. This means one user of HTCondor, such as ``Taylor``, may have
-    multiple submitter accounts on different Access Points i.e. ``taylor@ap1.example.com``
+    multiple submitter accounts on different Access Points, e.g. ``taylor@ap1.example.com``
     and ``taylor@ap2.example.com``.
 
 Options
@@ -345,7 +345,7 @@ Set submitter ``taylor@ap1.example.com`` usage ceiling to ``50``
 
     $ condor_userprio -setceiling taylor@ap1.example.com 50
 
-Set submitter ``taylor@ap1.example.com`` usage floor floor to ``5``
+Set submitter ``taylor@ap1.example.com`` usage floor to ``5``
 
 .. code-block:: console
 

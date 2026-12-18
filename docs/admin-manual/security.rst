@@ -2159,9 +2159,9 @@ carry out a request that requires the ``WRITE`` access level from any
 machine in the example.com domain. Only the user called condor-admin may
 carry out a request that requires the ``ADMINISTRATOR`` access level
 from any machine in the example.com domain. The administrator, logged
-into any machine within the example.com domain is authorized at the
+into any machine within the example.com domain, is authorized at the
 ``CONFIG`` access level. Only the negotiator daemon, running as condor
-on the two central managers are authorized with the ``NEGOTIATOR``
+on the two central managers, is authorized with the ``NEGOTIATOR``
 access level. And, the last line of the example presumes that there is a
 user called condor, and that the daemons have all been started up as
 this user. It authorizes only programs (which will be the daemons)
@@ -2541,12 +2541,11 @@ this.
 -  Only allow machines in the physics department and at the partner
    site example.org to view the pool. Only physics machines and the
    machine ap1.example.org can join the pool. Note: the machine
-   ap1.example.org has the read
-   access it needs through the wild card setting in :macro:`ALLOW_READ`. This
-   example also shows how to use the continuation character, \\, to
-   continue a long list of machines onto multiple lines, making it more
-   readable. This works for all configuration file entries, not just
-   host access entries.
+   ap1.example.org has the read access it needs through the wild card
+   setting in :macro:`ALLOW_READ`. This example also shows how to use the
+   continuation character, \\, to continue a long list of machines onto
+   multiple lines, making it more readable. This works for all
+   configuration file entries, not just host access entries.
 
    .. code-block:: condor-config
 
