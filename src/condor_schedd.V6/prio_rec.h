@@ -42,7 +42,7 @@ public:
 	int         auto_cluster_id{0};
 	std::string submitter;
 	bool        not_runnable{false};
-	bool        matched{false};
+	bool        match_in_flight{false}; // job has an mrec, but is still idle (i.e. we have not yet started a shadow)
 };
 
 // prio rec lower bound by submitter
