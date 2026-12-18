@@ -217,7 +217,7 @@ These values can be overridden on the command-line:
 
 .. code-block:: console
 
-      $ condor_adstash --standalone --schedds=myschedd.localdomain
+      $ condor_adstash --standalone --schedds=ap1.example.com
 
 *condor_adstash* configuration variables can be also be named using custom
 prefixes, with the prefix passed in using ``-\-process_name=PREFIX``.

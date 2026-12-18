@@ -10,12 +10,12 @@ looks like the corresponding example.
 
 .. code-block:: console
 
-    Name                 OpSys      Arch   State     Activity     LoadAv Mem   Actv
+    Name                      OpSys      Arch   State     Activity     LoadAv Mem   Actv
 
-    slot1@azaphrael.org  LINUX      X86_64 Unclaimed Benchmarking  0.000 2011  0+00
-    slot2@azaphrael.org  LINUX      X86_64 Unclaimed Idle          0.000 2011  0+00
-    slot3@azaphrael.org  LINUX      X86_64 Unclaimed Idle          0.000 2011  0+00
-    slot4@azaphrael.org  LINUX      X86_64 Unclaimed Idle          0.000 2011  0+00
+    slot1@laptop.example.com  LINUX      X86_64 Unclaimed Benchmarking  0.000 2011  0+00
+    slot2@laptop.example.com  LINUX      X86_64 Unclaimed Idle          0.000 2011  0+00
+    slot3@laptop.example.com  LINUX      X86_64 Unclaimed Idle          0.000 2011  0+00
+    slot4@laptop.example.com  LINUX      X86_64 Unclaimed Idle          0.000 2011  0+00
 
                Total Owner Claimed Unclaimed Matched Preempting Backfill  Drain
 
@@ -28,7 +28,7 @@ looks like the corresponding example.
 
 .. code-block:: console
 
-    -- Schedd: azaphrael.org : <184.60.25.78:34585?... @ 11/11/20 14:44:06
+    -- Schedd: laptop.example.com : <192.0.2.200:34585?... @ 11/11/20 14:44:06
     OWNER BATCH_NAME      SUBMITTED   DONE   RUN    IDLE   HOLD  TOTAL JOB_IDS
 
     Total for query: 0 jobs; 0 completed, 0 removed, 0 idle, 0 running, 0 held, 0 suspended

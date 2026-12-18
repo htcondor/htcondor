@@ -153,7 +153,7 @@ A slot ad as a collector might return it, with non-empty type strings
 and a mix of value kinds:
 
 ```
-Name         = "slot1@worker-01.example.net"
+Name         = "slot1@ep1.example.com"
 OpSys        = "LINUX"
 Memory       = 2048
 Requirements = (Memory >= 1024) && (Cpus > 0)
@@ -164,7 +164,7 @@ serializes (plaintext channel) as:
 ```
 00 00 00 00 00 00 00 04                           numExprs = 4
 4E 61 6D 65 20 3D 20 22 73 6C 6F 74 31 40 …  22 00
-                    "Name = \"slot1@worker-01.example.net\"\0"
+                    "Name = \"slot1@ep1.example.com\"\0"
 4F 70 53 79 73 20 3D 20 22 4C 49 4E 55 58 22 00
                     "OpSys = \"LINUX\"\0"
 4D 65 6D 6F 72 79 20 3D 20 32 30 34 38 00
@@ -188,7 +188,7 @@ and, in place of the fifth attribute string:
 5A 4B 4D 00                                       marker string "ZKM"
 00 00 00 00 00 00 00 2C                           secret length = 44 (example)
 xx × 44                                           ciphertext of
-                                                  "ClaimId = \"<10.0.0.17:9618>#1719…#42…\"\0"
+                                                  "ClaimId = \"<192.0.2.101:9618>#1719…#42…\"\0"
 ```
 
 — i.e. the secret is a length-prefixed encrypted string (§1.3.4), and

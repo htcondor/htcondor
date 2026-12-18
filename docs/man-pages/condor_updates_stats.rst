@@ -83,9 +83,9 @@ interval is 5 minutes, *condor_updates_stats* displays:
 
 .. code-block:: console
 
-    $ condor_status -l host1 | condor_updates_stats -\-interval=300 
+    $ condor_status -l ep1 | condor_updates_stats -\-interval=300
     (Reading from stdin) 
-    *** Name/Machine = 'HOST1.cs.wisc.edu' MyType = 'Machine' *** 
+    *** Name/Machine = 'ep1.example.com' MyType = 'Machine' ***
      Type: Main 
        Stats: Total=2277, Seq=2276, Lost=3 (0.13%) 
          0 @ Mon Feb 16 12:55:38 2004: Ok 

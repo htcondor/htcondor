@@ -187,7 +187,7 @@ The job will contain (something like) the following:
 
 .. code-block:: console
 
-    000 (452.000.000) 10/06 13:40:45 Job submitted from host: <192.0.2.53:37317?addrs=192.0.2.53-37317+[2001-db8--1]-37317&noUDP&sock=19966_e869_5>
+    000 (452.000.000) 10/06 13:40:45 Job submitted from host: <192.0.2.43:37317?addrs=192.0.2.43-37317+[2001-db8--43]-37317&noUDP&sock=19966_e869_5>
         WARNING: Committed job submission into the queue with the following warning: As of <date>, the minimum requested memory will be 1024.
     ...
 
@@ -209,7 +209,7 @@ submitting with a command similar to:
 
 .. code-block:: console
 
-      $ condor_submit -remote condor@example.com myjob.submit
+      $ condor_submit -remote ap1.example.com myjob.submit
 
 This implies the identification of a single *condor_schedd* daemon,
 running on a single machine. With the high availability of the job

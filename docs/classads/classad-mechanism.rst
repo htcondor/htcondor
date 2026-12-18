@@ -18,7 +18,7 @@ ten attributes, a portion of an example ClassAd.
 
     MyType       = "Machine"
     TargetType   = "Job"
-    Machine      = "froth.cs.wisc.edu"
+    Machine      = "ep1.example.com"
     Arch         = "INTEL"
     OpSys        = "LINUX"
     Disk         = 35882
@@ -586,14 +586,14 @@ On a Unix platform, the command appears as
 
     $ condor_status -const 'KeyboardIdle > 60*60 && Memory > 4000'
 
-    Name               OpSys   Arch   State     Activity LoadAv Mem  ActvtyTime
+    Name                  OpSys   Arch   State     Activity LoadAv Mem  ActvtyTime
     100
-    slot1@altair.cs.wi LINUX   X86_64 Owner     Idle     0.000 8018 13+00:31:46
-    slot2@altair.cs.wi LINUX   X86_64 Owner     Idle     0.000 8018 13+00:31:47
+    slot1@ep1.example.com LINUX   X86_64 Owner     Idle     0.000 8018 13+00:31:46
+    slot2@ep1.example.com LINUX   X86_64 Owner     Idle     0.000 8018 13+00:31:47
     ...
     ...
-    slot1@athena.stat. LINUX   X86_64 Unclaimed Idle     0.000 7946  0+00:25:04
-    slot2@athena.stat. LINUX   X86_64 Unclaimed Idle     0.000 7946  0+00:25:05
+    slot1@ep2.example.com LINUX   X86_64 Unclaimed Idle     0.000 7946  0+00:25:04
+    slot2@ep2.example.com LINUX   X86_64 Unclaimed Idle     0.000 7946  0+00:25:05
     ...
     ...
 
@@ -615,8 +615,8 @@ expression that contains a ClassAd function.
     MyType = "Generic"
     FauxType = "DBMS"
     Name = "random-test"
-    Machine = "f05.cs.wisc.edu"
-    MyAddress = "<192.0.2.105:34000>"
+    Machine = "data.example.com"
+    MyAddress = "<192.0.2.80:34000>"
     DaemonStartTime = 1153192799
     UpdateSequenceNumber = 1
 

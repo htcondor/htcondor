@@ -407,9 +407,9 @@ and
 
 .. code-block:: condor-config
 
-    ADMIN_MACHINES = condor.cs.wisc.edu, raven.cs.wisc.edu, \
-    stork.cs.wisc.edu, ostrich.cs.wisc.edu, \
-    bigbird.cs.wisc.edu
+    ADMIN_MACHINES = cm.example.com, login.example.com, \
+    ap1.example.com, ap2.example.com, \
+    laptop.example.com
     ALLOW_ADMINISTRATOR = $(ADMIN_MACHINES)
 
 Where a line continuation character directly precedes a comment, the
@@ -920,11 +920,11 @@ as given in these definitions.
 
     .. code-block:: condor-config
 
-        FULL_HOSTNAME = host.DOMAIN
+        FULL_HOSTNAME = EP1.Example.COM
         LCFullHostname = toLower("$(FULL_HOSTNAME)")
 
-    -  ``$STRING(LCFullHostname)`` is ``host.domain``
-    -  ``$STRING(LCFullHostname,Name: %s)`` is ``Name: host.domain``
+    -  ``$STRING(LCFullHostname)`` is ``ep1.example.com``
+    -  ``$STRING(LCFullHostname,Name: %s)`` is ``Name: ep1.example.com``
 
 
 ``$EVAL(item-to-convert)``
