@@ -1123,6 +1123,26 @@ Condor_Auth_Passwd::setup_shared_keys(struct sk_buf *sk, const std::string &init
 			} else if (algo == "HS512") {
 				auto signer = jwt::algorithm::hs512{jwt_key_str};
 				signature = signer.sign(init_text, ec);
+			} else {
+				// Never fall through with an empty signature: K and K'
+				// are derived from it, so an unsupported algorithm (such
+				// as "none") must not result in keys that do not depend
+				// on the signing key.
+				dprintf(D_SECURITY, "TOKEN: Unsupported signature algorithm '%s' in token.\n", algo.c_str());
+				free(ka);
+				free(kb);
+				free(seed_ka);
+				free(seed_kb);
+				return false;
+			}
+			if (ec || signature.empty()) {
+				dprintf(D_SECURITY, "TOKEN: Failed to compute the token signature: %s\n",
+					ec ? ec.message().c_str() : "empty signature");
+				free(ka);
+				free(kb);
+				free(seed_ka);
+				free(seed_kb);
+				return false;
 			}
 		} catch (...) {
 			dprintf(D_SECURITY, "Failed to deserialize JWT.\n");
@@ -1732,6 +1752,14 @@ Condor_Auth_Passwd::hmac(unsigned char *sk, int sk_len,
 		// TODO: when stronger hashing functions are available, they
 		// should be substituted.
     HMAC(EVP_sha1(), key, key_len, sk, sk_len, result, result_len);
+}
+
+void
+Condor_Auth_Passwd::hmac_sha256(unsigned char *sk, int sk_len,
+          unsigned char *key, int key_len,
+          unsigned char *result, unsigned int *result_len)
+{
+    HMAC(EVP_sha256(), key, key_len, sk, sk_len, result, result_len);
 }
 
 int
@@ -3218,20 +3246,15 @@ Condor_Auth_Passwd::set_session_key(struct msg_t_buf *t_buf, struct sk_buf *sk)
 	if ( m_crypto_state ) delete m_crypto_state;
 	m_crypto_state = NULL;
 
-		// Calculate W based on K'
+		// Calculate W based on h'K'(rB)
+		// For version 2, use SHA-256 for h'
 	if (m_version == 1) {
 		hmac( t_buf->rb, AUTH_PW_KEY_LEN,
 			  sk->kb, sk->kb_len,
 			  key, &key_len );
 	} else {
-		if (hkdf( t_buf->rb, AUTH_PW_KEY_LEN,
-			(const unsigned char *)"session key", 11,
-			(const unsigned char *)"htcondor", 8,
-			key, key_strength_bytes()))
-		{
-			free(key);
-			return false;
-		}
+		// SHA-256 gives us our desired key length (32 bytes)
+		hmac_sha256(t_buf->rb, AUTH_PW_KEY_LEN, sk->kb, sk->kb_len, key, &key_len);
 	}
 
 	dprintf(D_SECURITY|D_VERBOSE, "Key length: %d\n", key_len);
