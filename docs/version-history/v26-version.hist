@@ -1,4 +1,4 @@
-*** 26.3.0 features
+*** 26.3.1 features
 
 - Set TCP socket option IP_BIND_ADDRESS_NO_PORT to allow for more shadows
   to run without *condor_shared_port* and to avoid problems with TIME_WAIT
@@ -21,7 +21,7 @@
   of job events, and has new **-alt-screen**/**-no-alt-screen** options.
   :jira:`4148`
 
-*** 26.3.0 bugs
+*** 26.3.1 bugs
 
 - Remote history queries are now answered as the condor user instead of root.
   :jira:`4006`
@@ -69,15 +69,52 @@
   value of ``True``.
   :jira:`4104`
 
-*** 26.3.0 bugs
-
 - Fixed a bug where if the *condor_schedd* crashed hard, any *condor_dagman*
   processes running would not notice their parent had gone away, and would
   keep running.  If the *condor_schedd* then restarted, it would try to
   start a new instance of *condor_dagman*, which would fail to start.
   :jira:`4139`
 
-*** 26.0.3 bugs
+- HTCondor now uses CCB streaming mode whenever the target's contact is
+  tunneled through more than one Connection Broker. This allows a public AP
+  to correctly connect to an EP behind a nested tunnel.
+  :jira:`4102`
+
+- Fixed several bugs in :py:meth:`htcondor2.Credd.check_user_service_creds`
+  that caused it to always raise an exception.  Also fixed the
+  :py:class:`htcondor2.CredCheck` it returns, whose ``present`` attribute
+  and truth value were inverted, so that they are now ``True`` when the
+  credentials are present.
+  :jira:`4112`
+
+- Fixed a bug with the python method :py:meth:`htcondor2.Schedd.get_claims` 
+  that returned no claims when given no constraint.  Now it correctly returns
+  all claims when given no constraint.
+  :jira:`4144`
+
+- Fixed a rare bug where a program reading a job event log, including
+  *condor_dagman*, :tool:`condor_wait`, and :py:class:`htcondor2.JobEventLog`,
+  could lose an event if it read the log while that event was being
+  written.  When *condor_dagman* lost a job's terminate or abort event,
+  the DAG could stop making progress until DAGMan's periodic queue check
+  aborted it with a rescue DAG, and resubmitting the rescue DAG would run
+  that node's job again.  This bug was introduced in HTCondor 23.5.2.
+  :jira:`4134`
+
+- Fixed a problem with handling of :subcom:`container_image` that can result
+  in the container being transferred twice if containers are treated as common files
+  but not all input files are common files.
+  :jira:`3968`
+
+- Fixed a bug where :tool:`condor_wait` would omit the ``ReturnValue`` when
+  echoing the terminate event for a job that terminated normally with a negative exit code.
+  :jira:`4130`
+
+- Fixed a bug where use of :subcom:`run_as_owner` would cause jobs to fail to materialize
+  when the submit was using late materialization in the *condor_schedd*.
+  :jira:`4156`
+
+*** 26.0.4 bugs
 
 - Fixed a bug when Hierarchical Group quotas are enabled in the
   negotiator, group surplus is enabled, and all groups are using
@@ -98,27 +135,6 @@
   to restart.
   :jira:`4096`
 
-*** 26.3.0 bugs
-
-- HTCondor now uses CCB streaming mode whenever the target's contact is
-  tunneled through more than one Connection Broker. This allows a public AP
-  to correctly connect to an EP behind a nested tunnel.
-  :jira:`4102`
-
-*** 26.2.0 features
-
-- Administrators can now cap the DAGMan throttles that users may set via
-  new configuration options such as :macro:`DAGMAN_MAX_JOBS_IDLE_CEILING`
-  and :macro:`DAGMAN_USER_LOG_SCAN_INTERVAL_FLOOR`. These options may only
-  be set in the HTCondor system configuration. DAGMan will exit with an error
-  if they are set via :macro:`USER_CONFIG_FILE` or ``_CONDOR_`` environment
-  variables, and ignores them in a DAG specific configuration file.
-  :jira:`3963`
-
-- The :tool:`htcondor annex` commands *create* and *add* are now treated
-  equivalently and can be issued before any jobs for the named annex have
-  been submitted.
-  :jira:`3931`
 *** 26.2.2 features
 
 - Added new submit commands :subcom:`organized_output`, :subcom:`organized_output_directory`
@@ -256,41 +272,6 @@
   being set to ``False``, and likewise for IPv6.
   :jira:`3970`
 
-- Fixed several bugs in :py:meth:`htcondor2.Credd.check_user_service_creds`
-  that caused it to always raise an exception.  Also fixed the
-  :py:class:`htcondor2.CredCheck` it returns, whose ``present`` attribute
-  and truth value were inverted, so that they are now ``True`` when the
-  credentials are present.
-  :jira:`4112`
-
-- Fixed a bug with the python method :py:meth:`htcondor2.Schedd.get_claims` 
-  that returned no claims when given no constraint.  Now it correctly returns
-  all claims when given no constraint.
-  :jira:`4144`
-
-- Fixed a rare bug where a program reading a job event log, including
-  *condor_dagman*, :tool:`condor_wait`, and :py:class:`htcondor2.JobEventLog`,
-  could lose an event if it read the log while that event was being
-  written.  When *condor_dagman* lost a job's terminate or abort event,
-  the DAG could stop making progress until DAGMan's periodic queue check
-  aborted it with a rescue DAG, and resubmitting the rescue DAG would run
-  that node's job again.  This bug was introduced in HTCondor 23.5.2.
-  :jira:`4134`
-
-- Fixed a problem with handling of :subcom:`container_image` that can result
-  in the container being transferred twice if containers are treated as common files
-  but not all input files are common files.
-  :jira:`3968`
-
-- Fixed a bug where :tool:`condor_wait` would omit the ``ReturnValue`` when
-  echoing the terminate event for a job that terminated normally with a negative exit code.
-  :jira:`4130`
-
-- Fixed a bug where use of :subcom:`run_as_owner` would cause jobs to fail to materialize
-  when the submit was using late materialization in the *condor_schedd*.
-  :jira:`4156`
-
-*** 26.0.2 bugs
 - Fix several bugs that causes :ad-attr:`CPUsUsage` to be incorrect
   while the job was running.  It was always correct in the history
   file.
@@ -306,12 +287,6 @@
   as soon as garbage collection finishes.
   :jira:`3943`
 
-- Fixed a bug in :macro:`ENVIRONMENT_FOR_Assigned<name>` where it did 
-  not replace the matched text. 
-  :jira:`4052`
-
-- Fixed several bugs that prevented OCU claims from being made.
-  :jira:`4073`
 *** 26.0.3 bugs
 
 - The kernel tuning script run by the :tool:`condor_master` (see
@@ -376,7 +351,7 @@
   specific follow-up commands to investigate them.
   :jira:`3892`
 
-- :tool:`condor_gpu_discovery` now advertises an :ad-attr:`<name>Integrated`
+- :tool:`condor_gpu_discovery` now advertises an :ad-attr:`Integrated`
   attribute that is true for NVIDIA GPUs that share their memory with the
   host, such as unified-memory devices like the NVIDIA DGX Spark.
   :jira:`3899`
