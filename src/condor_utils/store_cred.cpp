@@ -2667,6 +2667,16 @@ bool getTokenSigningKeyPath(const std::string &key_id, std::string &fullpath, Co
 
 	} else {
 
+		// The key id frequently comes straight from the network (the "kid"
+		// of a client's token, before authentication), so it must be the
+		// plain name of a file in the key directory and never a path.
+		if (key_id == "." || key_id == ".." ||
+			std::any_of(key_id.begin(), key_id.end(), [](char ch) { return IS_ANY_DIR_DELIM_CHAR(ch); }))
+		{
+			if (err) err->pushf("TOKEN", 1, "Invalid token signing key name '%s'", key_id.c_str());
+			return false;
+		}
+
 		// we get all other signing keys from the token key directory
 		auto_free_ptr dirpath(param("SEC_PASSWORD_DIRECTORY"));
 		if ( ! dirpath) {

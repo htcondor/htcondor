@@ -74,7 +74,7 @@ Licensed under the Apache License, Version 2.0.'
 # built documents.
 #
 # The full version, including alpha/beta/rc tags.
-release = '25.0.17'
+release = '25.0.18'
 
 rst_epilog = """
 .. |release_date| replace:: January 28, 2027

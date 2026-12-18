@@ -1,4 +1,4 @@
-*** 25.0.17 bugs
+*** 25.0.18 bugs
 
 - Fixed a bug where a *condor_schedd* with a very large number of users
   each with a large number of Unix supplementary groups could get into
@@ -22,23 +22,24 @@
   leave a stray empty directory at the top level of the job's sandbox.
   :jira:`4132`
 
-*** 25.0.16 bugs
+*** 25.0.17 bugs
+
+- Fixed a bug where :tool:`condor_watch_q` would show a self-checkpointing
+  job as stuck transferring output after a checkpoint was transferred, rather
+  than returning the job to the running state.
+  :jira:`4049`
 
 - Fixed a bug where multiple *condor_shadow* processes could rotate the
   :macro:`JOB_EPOCH_HISTORY` file at the same time, losing job epoch records.
   :jira:`3977`
 
-- Fixed a bug that could cause the *condor_schedd* to exit when ``$$()``
-  macro expansion in the job ad failed.
-  :jira:`3988`
-
 - Fixed a bug that could cause *condor_userprio* to print bogus values for
   a user's resoruce usage when they haven't used any resources.
   :jira:`4018`
 
-- Improve the validation rules when examining an X.509 host certificate
-  during SSL authentication.
-  :jira:`4074`
+- Fixed a bug that could cause the *condor_schedd* to exit when ``$$()``
+  macro expansion in the job ad failed.
+  :jira:`3988`
 
 - HTCondor daemons now close the job event log with the job owner's identity,
   matching the identity used to open it. Previously, the *condor_schedd* and
@@ -46,10 +47,9 @@
   to fail on the metadata server and leak open file handles.
   :jira:`4058`
 
-- Fixed a bug where :tool:`condor_watch_q` would show a self-checkpointing
-  job as stuck transferring output after a checkpoint was transferred, rather
-  than returning the job to the running state.
-  :jira:`4049`
+- Improve the validation rules when examining an X.509 host certificate
+  during SSL authentication.
+  :jira:`4074`
 
 - Fixed a bug where reading a JSON or XML formatted job event log could crash
   or read freed memory when an event contained structured submit notes or
