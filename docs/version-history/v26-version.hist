@@ -1,6 +1,6 @@
 *** 26.3.0 features
 
-- Set TCP socket option IP_ADDRESS_BIND_NO_PORT to allow for more shadows
+- Set TCP socket option IP_BIND_ADDRESS_NO_PORT to allow for more shadows
   to run without *condor_shared_port* and to avoid problems with TIME_WAIT
   sockets on restart.
   :jira:`4160`
