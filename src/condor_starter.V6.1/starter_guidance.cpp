@@ -257,6 +257,7 @@ Starter::requestGuidanceCommandJobSetup(
 	ClassAd request;
 	request.InsertAttr(ATTR_REQUEST_TYPE, RTYPE_JOB_SETUP);
 	request.InsertAttr(ATTR_HAS_COMMON_FILES_TRANSFER, CFT_VERSION);
+	request.InsertAttr(ATTR_CAN_MAP_AFTER_UNCOMMON_TRANSFER, true);
 
 	// ClassAds assume they own their attribute's value, so (a) you have
 	// to copy them to avoid changing them and (b) you can't copy them to
@@ -898,6 +899,7 @@ Starter::requestGuidanceSetupJobEnvironment( Starter * s, const ClassAd & contex
 	ClassAd request;
 	request.InsertAttr(ATTR_REQUEST_TYPE, RTYPE_JOB_SETUP);
 	request.InsertAttr(ATTR_HAS_COMMON_FILES_TRANSFER, CFT_VERSION);
+	request.InsertAttr(ATTR_CAN_MAP_AFTER_UNCOMMON_TRANSFER, true);
 
 	// ClassAds assume they own their attribute's value, so (a) you have
 	// to copy them to avoid changing them and (b) you can't copy them to

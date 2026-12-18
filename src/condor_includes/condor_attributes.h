@@ -77,6 +77,7 @@
 #define ATTR_BYTES_SENT  "BytesSent"
 #define ATTR_BYTES_RECVD  "BytesRecvd"
 #define ATTR_CAN_HIBERNATE  "CanHibernate"
+#define ATTR_CAN_MAP_AFTER_UNCOMMON_TRANSFER  "CanMapAfterUncommonTransfer"
 #define ATTR_CAPABILITY  "Capability"
 #define ATTR_CATALOG  "Catalog"
 #define ATTR_CATALOG_ID  "CatalogID"
