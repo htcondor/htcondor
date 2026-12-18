@@ -21,6 +21,16 @@
   of job events, and has new **-alt-screen**/**-no-alt-screen** options.
   :jira:`4148`
 
+- The new ``htcondor ep controller`` command designates an access point as the
+  *controller* of an execution point: the AP permitted to evict any claim on
+  that EP, regardless of which AP owns the claim. The EP advertises its
+  controller in the :ad-attr:`Controller` slot attribute, and the relationship
+  persists across an EP restart. The command also informs the controlling AP,
+  which lists the EPs it controls via the new ``htcondor ap controlled``
+  command. See :macro:`STARTD_CONTROLLER_NAME` and
+  :macro:`SCHEDD_CONTROLLER_IDENTITY`.
+  :jira:`3823`
+
 *** 26.3.1 bugs
 
 - Remote history queries are now answered as the condor user instead of root.
