@@ -550,20 +550,23 @@ int SafeSock::peek(char &c)
 int SafeSock::handle_incoming_packet()
 {
 
-	bool last;
-	int seqNo, length;
+	bool last = false;
+	int seqNo = 0;
+	int length = 0;
 	_condorMsgID mID;
-	void* data;
-	size_t index;
-	int received;
-	_condorInMsg *tempMsg, *delMsg, *prev = NULL;
-	time_t curTime;
+	void* data = nullptr;
+	size_t index = 0;
+	int received = 0;
+	_condorInMsg *tempMsg = nullptr;
+	_condorInMsg *delMsg = nullptr;
+	_condorInMsg *prev = nullptr;
+	time_t curTime = 0;
 
     addr_changed(); // Not yet, but it is about to
 
 	if( _msgReady ) {
-		char const *existing_msg_type;
-		bool existing_consumed;
+		char const *existing_msg_type = nullptr;
+		bool existing_consumed = false;
 		if( _longMsg ) {
 			existing_msg_type = "long";
 			existing_consumed = _longMsg->consumed();

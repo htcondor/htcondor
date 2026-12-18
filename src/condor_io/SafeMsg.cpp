@@ -1090,7 +1090,7 @@ bool _condorInMsg::addPacket(const bool last,
 		if(last)
 			lastNo = seq;
 		received++;
-		if (maxNo > lastNo) {
+		if (lastNo != 0 && maxNo > lastNo) {
 			// We saw a packet # larger than the "last" packet #, this message is invalid
 			return false;
 		} else if(lastNo + 1 == received) { // every packet has been received
