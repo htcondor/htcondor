@@ -279,13 +279,6 @@ class UniShadow : public BaseShadow
 
 	ClassAd handle_wiring_failure();
 
-	condor::cr::Piperator<ClassAd, ClassAd> start_common_input_conversation(
-		ClassAd request,
-		ListOfCatalogs common_file_catalogs,
-		bool print_waiting=true
-	);
-
-
 	// Use only with start_staging_only_conversation():
 	// 		co_return VACATE_REQEUEST_ABORT(...);
 	ClassAd vacate_requeue_abort(
