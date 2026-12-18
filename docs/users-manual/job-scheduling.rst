@@ -96,7 +96,7 @@ and suddenly a higher priority user submits jobs, HTCondor may
 vacate jobs belonging to the lower priority user. 
 
 User priorities are keyed on ``<username>@<domain>``, for example
-``johndoe@cs.wisc.edu``. The domain name to use, if any, is configured
+``johndoe@example.com``. The domain name to use, if any, is configured
 by the HTCondor site administrator. Thus, user priority and therefore
 resource allocation is not impacted by which machine the user submits
 from or even if the user submits jobs from multiple machines.
@@ -742,14 +742,14 @@ hit enter to see a summary similar to the following:
     $ condor_status
     Name               OpSys      Arch   State     Activity LoadAv Mem   ActvtyTime
 
-    amul.cs.wisc.edu   LINUX      INTEL  Claimed   Busy     0.990  1896  0+00:07:04
-    slot1@amundsen.cs. LINUX      INTEL  Owner     Idle     0.000  1456  0+00:21:58
-    slot2@amundsen.cs. LINUX      INTEL  Owner     Idle     0.110  1456  0+00:21:59
-    angus.cs.wisc.edu  LINUX      INTEL  Claimed   Busy     0.940   873  0+00:02:54
-    anhai.cs.wisc.edu  LINUX      INTEL  Claimed   Busy     1.400  1896  0+00:03:03
-    apollo.cs.wisc.edu LINUX      INTEL  Unclaimed Idle     1.000  3032  0+00:00:04
-    arragon.cs.wisc.ed LINUX      INTEL  Claimed   Busy     0.980   873  0+00:04:29
-    bamba.cs.wisc.edu  LINUX      INTEL  Owner     Idle     0.040  3032 15+20:10:19
+    ep1.example.com    LINUX      INTEL  Claimed   Busy     0.990  1896  0+00:07:04
+    slot1@ep2.example. LINUX      INTEL  Owner     Idle     0.000  1456  0+00:21:58
+    slot2@ep2.example. LINUX      INTEL  Owner     Idle     0.110  1456  0+00:21:59
+    ep3.example.com    LINUX      INTEL  Claimed   Busy     0.940   873  0+00:02:54
+    ep4.example.com    LINUX      INTEL  Claimed   Busy     1.400  1896  0+00:03:03
+    ep5.example.com    LINUX      INTEL  Unclaimed Idle     1.000  3032  0+00:00:04
+    ep6.example.com    LINUX      INTEL  Claimed   Busy     0.980   873  0+00:04:29
+    ep7.example.com    LINUX      INTEL  Owner     Idle     0.040  3032 15+20:10:19
     ...
 
 
@@ -765,7 +765,7 @@ variety of ways. For example,
 
 The following shows a portion of a machine ClassAd
 :index:`machine example<single: machine example; ClassAd>` :index:`machine ClassAd`
-for a single machine: turunmaa.cs.wisc.edu. Some of the listed
+for a single machine: ep1.example.com. Some of the listed
 attributes are used by HTCondor for scheduling. Other attributes are for
 information purposes. An important point is that any of the attributes
 in a machine ClassAd can be utilized at job submission time as part of a
@@ -775,8 +775,8 @@ location attribute to your machine ClassAds.
 
 .. code-block:: condor-classad
 
-    Machine = "turunmaa.cs.wisc.edu"
-    Name = "turunmaa.cs.wisc.edu"
+    Machine = "ep1.example.com"
+    Name = "ep1.example.com"
     CondorPlatform = "$CondorPlatform: X86_64-AlmaLinux_9 $"
     CondorVersion = "$CondorVersion: 24.0.5 Feb 14 2025 BuildID: 740101 $"
     Arch = "X86_64"
@@ -796,8 +796,8 @@ location attribute to your machine ClassAds.
     START = true
     EnteredCurrentActivity = 1739534400
     EnteredCurrentState = 1739534400
-    MyAddress = "<192.0.2.125:9618?addrs=192.0.2.125-9618>"
-    StartdIpAddr = "<192.0.2.125:9618?addrs=192.0.2.125-9618>"
-    UidDomain = "cs.wisc.edu"
-    FileSystemDomain = "cs.wisc.edu"
+    MyAddress = "<192.0.2.101:9618?addrs=192.0.2.101-9618>"
+    StartdIpAddr = "<192.0.2.101:9618?addrs=192.0.2.101-9618>"
+    UidDomain = "example.com"
+    FileSystemDomain = "example.com"
     MyType = "Machine"

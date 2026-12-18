@@ -447,7 +447,7 @@ Snake Verbs
     - The *central-manager* (**cm**) noun refers to every collector
       to which the local host reports as set in :macro:`COLLECTOR_HOST`.
       Although an HTCondor pool is normally defined by a single collector,
-      a pool may have more than one when utilizing :ref:`High Availability<Central Manager High Availability>`.
+      a pool may have more than one when utilizing :docman:`High Availability <ref:Central Manager High Availability>`.
 
 Server Verbs
 ------------

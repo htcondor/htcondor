@@ -75,8 +75,8 @@ will look like the following:
 
     MyType = "Query"
     TargetType = "Machine"
-    Name = "condor.example.com"
-    Requirements = Name == "condor.example.com"
+    Name = "ep1.example.com"
+    Requirements = Name == "ep1.example.com"
 
 The definition for :ad-attr:`MyType` is always ``Query``. :ad-attr:`TargetType` is set
 to the :ad-attr:`MyType` of the ad to be deleted. This :ad-attr:`MyType` is
@@ -141,7 +141,7 @@ automatically include the following attributes:
 Examples
 --------
 
-Assume that a machine called condor.example.com is turned off, yet its
+Assume that a machine called ep1.example.com is turned off, yet its
 *condor_startd* ClassAd does not expire for another 20 minutes. To
 avoid this machine being matched, an administrator chooses to delete the
 machine's *condor_startd* ClassAd. Create a file (called
@@ -151,8 +151,8 @@ machine's *condor_startd* ClassAd. Create a file (called
 
     MyType = "Query"
     TargetType = "Machine"
-    Name = "condor.example.com"
-    Requirements = Name == "condor.example.com"
+    Name = "ep1.example.com"
+    Requirements = Name == "ep1.example.com"
 
 This file is used with the command:
 

@@ -10,7 +10,7 @@ condor_status command with a direct query, such as
 
 .. code-block:: console
 
-    $ condor_status -direct somehostname.example.com -schedd -statistics DC:2 -l
+    $ condor_status -direct ap1.example.com -schedd -statistics DC:2 -l
 
 
 :classad-attribute-def:`DCUdpQueueDepth`

@@ -30,9 +30,9 @@ later will show the Hold Code and Hold Subcode, in the output of condor_q -hold:
 
 .. code-block:: console
 
-   -- Schedd: ap1000: <192.0.2.1:9618...>
+   -- Schedd: ap1.example.com : <192.0.2.43:9618...>
  ID      OWNER          HELD_SINCE  CODE/SUB HOLD_REASON
- 215.0   scientist      6/9  17:29    32/0   Error from slot1@ep: Job has gone over cgroup memory limit of 20096 megabytes
+ 215.0   scientist      6/9  17:29    32/0   Error from slot1@ep1.example.com: Job has gone over cgroup memory limit of 20096 megabytes
 
 The "CODE" field before the slash is the Hold Code and the "SUB" field after the slash
 is the Hold Subcode.  The Hold Code is a number that indicates the general
@@ -130,7 +130,7 @@ However, if you see repeated entries like
     001 (781.000.000) 2022-01-30 15:15:36 Job executing on host: <127.0.0.1:42089?addrs=127.0.0.1-42089>
     ...
     007 (781.000.000) 2022-01-30 15:15:37 Shadow exception!
-         Error from slot1_2@bat: FATAL:    executable file not found in $PATH
+         Error from slot1_2@ep1.example.com: FATAL:    executable file not found in $PATH
          0  -  Run Bytes Sent By Job
          0  -  Run Bytes Received By Job
      ...
@@ -241,7 +241,7 @@ When querying a GPU node with :tool:`condor_status`, you may occasionally see ``
 Targeting GPUs by Compute Capability
 ''''''''''''''''''''''''''''''''''''
 
-Hardcoding specific machine names (e.g., ``Machine == "gpu-node-1.example.com"``) is fragile. A more robust approach is to use the :subcom:`gpus_minimum_capability` submit command. For example, to target modern GPUs like the L40S (capability 8.9) or H100 (capability 9.0), you can use:
+Hardcoding specific machine names (e.g., ``Machine == "gpu-ep1.example.com"``) is fragile. A more robust approach is to use the :subcom:`gpus_minimum_capability` submit command. For example, to target modern GPUs like the L40S (capability 8.9) or H100 (capability 9.0), you can use:
 
 .. code-block:: condor-submit
 

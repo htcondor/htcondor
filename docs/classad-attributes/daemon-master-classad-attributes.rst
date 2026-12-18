@@ -64,8 +64,8 @@ DaemonMaster ClassAd Attributes
     administrator. On SMP machines, the *condor_startd* will divide the
     CPUs up into separate slots, each with a unique name. These
     names will be of the form "slot#@full.hostname", for example,
-    "slot1@vulture.cs.wisc.edu", which signifies slot number 1 from
-    vulture.cs.wisc.edu.
+    "slot1@ep1.example.com", which signifies slot number 1 from
+    ep1.example.com.
 
 :classad-attribute-def:`PublicNetworkIpAddr`
     Description is not yet written.

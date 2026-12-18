@@ -89,8 +89,8 @@ do authorization:
     ALLOW_READ_STARTD     = $(ALLOW_READ), $(FLOCK_FROM)
 
 Wild cards may be used when setting the ``FLOCK_FROM`` configuration
-variable. For example, \*.cs.wisc.edu specifies all hosts from the
-cs.wisc.edu domain.
+variable. For example, \*.example.org specifies all hosts from the
+example.org domain.
 
 Further, if using Kerberos or SSL authentication, then the setting
 becomes:

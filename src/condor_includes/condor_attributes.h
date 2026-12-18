@@ -411,6 +411,7 @@
 #define ATTR_OCU  "OCU"
 #define ATTR_OCU_BORROWER_ACTIVATIONS  "OCUBorrowerActivations"
 #define ATTR_OCU_BORROWER_ACTIVATION_TIME  "OCUBorrowerActivationTime"
+#define ATTR_OCU_BORROWER_REQUIREMENTS  "OCUBorrowerRequirements"
 #define ATTR_OCU_CLAIM      "OCUClaim"
 #define ATTR_OCU_CLAIMED_TIME      "OCUClaimedTime"
 #define ATTR_OCU_ACTIVATION_START_TIME      "OCUActivationStartTime"

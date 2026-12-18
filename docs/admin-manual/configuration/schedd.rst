@@ -1203,10 +1203,10 @@ These macros control the *condor_schedd*.
           SCHEDD_COLLECT_STATS_BY_Host = splitSlotName(RemoteHost)[1]
 
     a set of statistics attributes will be created and kept. If the
-    string expression were to evaluate to ``"storm.04.cs.wisc.edu"``,
+    string expression were to evaluate to ``"ep1.example.com"``,
     the names of two of these attributes will be
-    ``Host_storm_04_cs_wisc_edu_JobsCompleted`` and
-    ``Host_storm_04_cs_wisc_edu_JobsCoredumped``.
+    ``Host_ep1_example_com_JobsCompleted`` and
+    ``Host_ep1_example_com_JobsCoredumped``.
 
 :macro-def:`SCHEDD_EXPIRE_STATS_BY_<Name>`
     The number of seconds after which the *condor_schedd* daemon will
