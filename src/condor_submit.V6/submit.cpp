@@ -2809,3 +2809,6 @@ int DoUnitTests(int options)
 
 	return (options > 1) ? 1 : 0;
 }
+
+// unpoison time to allow unity builds to work
+#undef time
