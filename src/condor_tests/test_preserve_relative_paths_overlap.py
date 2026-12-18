@@ -40,6 +40,11 @@ TEST_CASES = {
 
 SCRIPT_NAME = "list_sandbox.sh"
 
+# Each test case gets its own initialdir under test_dir.
+def iwd_for(test_dir, name):
+    return test_dir / name.replace("/", "_").replace(",", "__")
+
+
 # Names the starter (or the job itself) puts in the sandbox's top level.
 def is_bookkeeping(top):
     return top.startswith(("_condor_", ".")) or top in ("tmp", "var", SCRIPT_NAME)
@@ -66,7 +71,7 @@ def the_job_handles(test_dir, the_condor, the_script):
     job_handles = {}
 
     for name, (input_files, _) in TEST_CASES.items():
-        iwd = test_dir / name.replace("/", "_").replace(",", "__")
+        iwd = iwd_for(test_dir, name)
         (iwd / "a/b/c/d").mkdir(parents=True)
         (iwd / "a/x").write_text("x\n")
         (iwd / "a/b/c/d/f").write_text("f\n")
@@ -97,24 +102,29 @@ def the_job_handles(test_dir, the_condor, the_script):
 
 
 @action(params={name: name for name in TEST_CASES})
-def a_test_case(request, the_job_handles):
+def a_test_case(request, test_dir, the_job_handles):
     name = request.param
-    return (name, TEST_CASES[name][1], the_job_handles[name])
+    return (iwd_for(test_dir, name), TEST_CASES[name][1], the_job_handles[name])
 
 
 @action
 def the_sandbox_listing(a_test_case):
-    _, _, job_handle = a_test_case
+    iwd, _, job_handle = a_test_case
 
-    job_handle.wait(
-        condition=ClusterState.all_terminal,
+    # Judge the outcome from the job event log, which is what wait() reads.
+    # Don't check JobStatus in the queue: the shadow writes the terminate
+    # event before the schedd has processed the shadow's exit, so a query
+    # right after the wait can still see JobStatus == 2.
+    completed = job_handle.wait(
+        condition=ClusterState.all_complete,
+        fail_condition=ClusterState.any_held,
         timeout=120,
     )
+    if not completed:
+        ads = job_handle.query(projection=["JobStatus", "HoldReason"])
+        assert False, f"Job did not complete: {ads}"
 
-    ad = job_handle.query(projection=["JobStatus", "HoldReason", "Iwd"])[0]
-    assert ad["JobStatus"] == 4, f"Job did not complete: {ad.get('HoldReason')}"
-
-    listing = (Path(ad["Iwd"]) / "out").read_text().split()
+    listing = (Path(iwd) / "out").read_text().split()
     return sorted(
         entry[2:] for entry in listing
         if not is_bookkeeping(entry[2:].split("/")[0])

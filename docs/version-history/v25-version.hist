@@ -1,6 +1,6 @@
-*** 25.15.17 bugs
+*** 25.15.18 bugs
 
-*** 25.0.17 bugs
+*** 25.0.18 bugs
 
 - Fixed a bug where a *condor_schedd* with a very large number of users
   each with a large number of Unix supplementary groups could get into
@@ -29,7 +29,7 @@
   leave a stray empty directory at the top level of the job's sandbox.
   :jira:`4132`
 
-*** 25.15.16 bugs
+*** 25.15.17 bugs
 
 - Fixed a bug where a large backlog of higher job priority jobs could
   exhaust the *condor_schedd*'s offer budget for a negotiation cycle and
@@ -41,6 +41,7 @@
   When more than nine records were returned by the *condor_negotiator*,
   multiple records would be merged into a single ClassAd.
   :jira:`4078`
+
 - Fixed a bug in the :macro:`HOLD_IF_DISK_EXCEEDED` policy that prevented
   it from ever evicting jobs.
   :jira:`4090`
