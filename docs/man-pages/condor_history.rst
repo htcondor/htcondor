@@ -76,7 +76,7 @@ than it might appear:
 
 The first three are written by the AP, and the fourth by each EP. All of them
 can also be pushed into Elasticsearch or OpenSearch with :tool:`condor_adstash`;
-see :ref:`admin-manual/monitoring:What is in the job archive`.
+see :docman:`What is in the job archive </admin-manual/monitoring:What is in the job archive>`.
 
 Separately, ``-daemon`` reads daemon rather than job ClassAds, and
 ``-userlog`` reads a job event log instead of any history file.
@@ -226,7 +226,7 @@ Options
 
 **-print-format** *filename*
     Read output formatting information from the given custom print format file.
-    See :doc:`/classads/print-formats` for more information about custom print format files.
+    See :docman:`Print Format Tables </classads/print-formats>` for more information about custom print format files.
 **-l/-long**
     Display ClassAds in long format.
 **-attributes** *Attribute[,Attribute,...]*

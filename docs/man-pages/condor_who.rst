@@ -203,11 +203,11 @@ Options
 
  **-print-format** *file*
     Read output formatting information from the given custom print format file.
-    see :doc:`/classads/print-formats` for more information about custom print format files.
+    see :docman:`Print Format Tables </classads/print-formats>` for more information about custom print format files.
 
  **-banner-format** *file*
     Read startd banner formatting information from the given custom print format file.
-    see :doc:`/classads/print-formats` for more information about custom print format files.
+    see :docman:`Print Format Tables </classads/print-formats>` for more information about custom print format files.
 
  **-ospool**
     Show ospool glide-in information in the output and banner.  

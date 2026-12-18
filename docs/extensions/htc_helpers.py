@@ -101,10 +101,10 @@ def custom_ext_parser(text, info_start="[", info_end="]"):
 
 def make_ref_and_index_nodes(html_class, name, index, ref_link, rawtext, inliner, lineno, options, alt_name=None):
     """Automatically handle reference creation and indexing of reference role"""
-    # Building Manpages create normal reference node to return
+    # Man pages have nothing to link to, and ref_link is an HTML attribute
+    # (href="...") rather than a URL, so display only the name
     if os.environ.get('MANPAGES') == 'True':
-        node = nodes.reference(rawtext, name, refuri=ref_link, **options)
-        return [node], []
+        return [nodes.Text(name)], []
 
     # Building documentation replace '<>' with html representation
     name_html = name.replace("<", "&lt;").replace(">", "&gt;")
