@@ -1368,11 +1368,57 @@ fi
 # configuration
 
 %changelog
-* Mon Nov 16 2026 Tim Theisen <tim@cs.wisc.edu> - 25.15.15-2
-- For EL10, depend on apptainer 1.5.4, 1.5.5 not in EPEL
+* Wed Dec 16 2026 Tim Theisen <tim@cs.wisc.edu> - 25.15.17-1
+- Fixes for security issues
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0003.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0004.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0005.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0006.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0007.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0008.html
+- Fix bug where lower priority jobs were not scheduled with slots available
+- Fix recent bug where the HOLD_IF_DISK_EXCEEDED policy never evicted jobs
 
-* Mon Nov 16 2026 Tim Theisen <tim@cs.wisc.edu> - 25.0.15-2
-- For EL10, depend on apptainer 1.5.4, 1.5.5 not in EPEL
+* Wed Dec 16 2026 Tim Theisen <tim@cs.wisc.edu> - 25.0.17-1
+- Fixes for security issues
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0003.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0004.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0005.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0006.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0007.html
+- Fix condor_watch_q bug to show the correct job state after a checkpoint
+- Fix condor_shadow job history rotation to not lose epoch records
+- Fix condor_userprio bug to not show bogus resource usage when none exists
+- Fix a bug that could cause the schedd to exit when $$() expansion fails
+- HTCondor now closes files as the job owner to work better with Lustre
+
+* Wed Dec 16 2026 Tim Theisen <tim@cs.wisc.edu> - 24.12.26-1
+- Fixes for security issues
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0003.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0004.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0005.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0006.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0007.html
+
+* Wed Dec 16 2026 Tim Theisen <tim@cs.wisc.edu> - 24.0.26-1
+- Fixes for security issues
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0003.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0004.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0005.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0006.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0007.html
+
+* Fri Nov 27 2026 Tim Theisen <tim@cs.wisc.edu> - 24.0.25-1
+- HTCONDOR-4110
+
+* Fri Nov 27 2026 Tim Theisen <tim@cs.wisc.edu> - 24.12.25-1
+- HTCONDOR-4110
+
+* Thu Nov 26 2026 Tim Theisen <tim@cs.wisc.edu> - 25.0.16-1
+- HTCONDOR-4110
+
+* Thu Nov 26 2026 Tim Theisen <tim@cs.wisc.edu> - 25.15.16-1
+- HTCONDOR-4110
 
 * Wed Nov 11 2026 Tim Theisen <tim@cs.wisc.edu> - 25.15.15-1
 - Initial implementation of the common files feature, where immutable files

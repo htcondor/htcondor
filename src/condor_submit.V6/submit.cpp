@@ -31,6 +31,7 @@
 #include "condor_attributes.h"
 #include "condor_adtypes.h"
 #include "condor_io.h"
+#include "MapFile.h" // for protectedUrlMap
 #include "condor_distribution.h"
 #include "condor_environ.h"
 #include "condor_ver_info.h"
@@ -44,7 +45,6 @@
 #include "domain_tools.h"
 #include "get_daemon_name.h"
 #include "sig_install.h"
-#include "access.h"
 #include "daemon.h"
 #include "match_prefix.h"
 
@@ -287,43 +287,6 @@ void set_factory_submit_info(int cluster, int num_procs)
 	SubmitInfo.back().cluster = cluster;
 	SubmitInfo.back().firstjob = 0;
 	SubmitInfo.back().lastjob = num_procs-1;
-}
-
-void TestFilePermissions( const char *scheddAddr = NULL )
-{
-#ifdef WIN32
-	// this isn't going to happen on Windows since:
-	// 1. this uid/gid stuff isn't portable to windows
-	// 2. The shadow runs as the user now anyways, so there's no
-	//    need for condor to waste time finding out if SYSTEM can
-	//    write to some path. The one exception is if the user
-	//    submits from AFS, but we're documenting that as unsupported.
-	
-#else
-	gid_t gid = getgid();
-	uid_t uid = getuid();
-
-	int result;
-	std::set<std::string>::iterator name;
-
-	for ( name = CheckFilesRead.begin(); name != CheckFilesRead.end(); name++ )
-	{
-		result = attempt_access(name->c_str(), ACCESS_READ, uid, gid, scheddAddr);
-		if( result == FALSE ) {
-			fprintf(stderr, "\nWARNING: File %s is not readable by condor.\n", 
-					name->c_str());
-		}
-	}
-
-	for ( name = CheckFilesWrite.begin(); name != CheckFilesWrite.end(); name++ )
-	{
-		result = attempt_access(name->c_str(), ACCESS_WRITE, uid, gid, scheddAddr );
-		if( result == FALSE ) {
-			fprintf(stderr, "\nWARNING: File %s is not writable by condor.\n",
-					name->c_str());
-		}
-	}
-#endif
 }
 
 static bool fnStoreWarning(void * pv, int code, const char * /*subsys*/, const char * message) {
@@ -1048,10 +1011,6 @@ main( int argc, const char *argv[] )
 	}
 
 	ActiveQueueConnection = FALSE; 
-
-	if ( MySchedd && !DisableFileChecks) {
-		TestFilePermissions( MySchedd->addr() );
-	}
 
 	// we don't want to spool jobs if we are simply writing the ClassAds to 
 	// a file, so we just skip this block entirely if we are doing this...
