@@ -2,29 +2,9 @@
 
 *** 24.0.26 bugs
 
-- *Security Items*: This release of HTCondor fixes security-related bugs described at
-
-  - `http://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0003 <http://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0003>`_.
-
-  - `http://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0004 <http://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0004>`_.
-
-  - `http://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0005 <http://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0005>`_.
-
-  - `http://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0006 <http://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0006>`_.
-
-  - `http://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0007 <http://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0007>`_.
-
-  :jira:`4124`
-
 *** 24.12.24 bugs
 
 *** 24.0.24 bugs
-
-- *Security Item*: This release of HTCondor fixes a security-related bug described at
-
-  - `http://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0002 <http://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0002>`_.
-
-  :jira:`3889`
 
 *** 24.12.23 bugs
 
@@ -72,12 +52,6 @@
 - HTCondor tarballs now contain `Apptainer 1.5.2 <https://github.com/apptainer/apptainer/releases/tag/v1.5.2>`_
 
 *** 24.0.22 bugs
-
-- *Security Item*: This release of HTCondor fixes a security-related bug described at
-
-  - `http://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0001 <http://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0001>`_.
-
-  :jira:`3808`
 
 - Fixed a bug that can cause the *arc_gahp* to crash.
   :jira:`3789`
