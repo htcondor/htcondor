@@ -588,7 +588,8 @@ export FFLAGS="${FFLAGS} -march=x86-64-v2"
 export FCFLAGS="${FCFLAGS} -march=x86-64-v2"
 %endif
 
-# build man files
+# build man files, leaving out the '.. hidden::' sections
+export SPHINX_HIDE_HIDDEN_SECTIONS=True
 %if 0%{?amzn}
 # if this environment variable is set, sphinx-build cannot import markupsafe
 env -u RPM_BUILD_ROOT make -C docs man
