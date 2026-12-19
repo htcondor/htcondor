@@ -1074,6 +1074,10 @@ class Schedd():
             from each match. If not specified the full match is returned.
         """
         projection_string = ",".join(projection)
+        # str(None) is "None", a bare attribute reference that matches
+        # nothing, so convert to the empty string, which means "all claims".
+        if constraint is None:
+            constraint = ""
         return _schedd_get_claims(self._addr, str(constraint), projection_string)
 
 

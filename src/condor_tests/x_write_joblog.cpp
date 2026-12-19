@@ -143,8 +143,7 @@ int writeJobEvictedEvent(WriteUserLog &logFile)
 	jobevicted.sent_bytes = 1;
 	jobevicted.recvd_bytes = 2;
 	jobevicted.terminate_and_requeued = true;
-	jobevicted.normal = true;
-	jobevicted.checkpointed = false;
+	jobevicted.set_abnormal_sig();
 	if ( !logFile.writeEvent(&jobevicted) ) {
 	        printf("Complain about bad jobevicted write\n");
 			exit(1);
@@ -158,9 +157,7 @@ int writeJobTerminatedEvent(WriteUserLog &logFile)
 	simulateUsage(ru);
 
 	JobTerminatedEvent jobterminated;
-	jobterminated.normal = false;
-	jobterminated.signalNumber = 9;
-	jobterminated.returnValue = 4;
+	jobterminated.set_abnormal_sig(9);
 	jobterminated.run_remote_rusage = ru;
 	jobterminated.total_remote_rusage = ru;
 	// Should local usage always be 0?
@@ -171,7 +168,6 @@ int writeJobTerminatedEvent(WriteUserLog &logFile)
 	jobterminated.total_recvd_bytes = 800000;
 	jobterminated.total_sent_bytes = 900000;
 	jobterminated.core_file = "badfilecore";
-	jobterminated.normal = false;
 	if ( !logFile.writeEvent(&jobterminated) ) {
 	        printf("Complain about bad jobterminated write\n");
 			exit(1);
@@ -196,9 +192,7 @@ int writeNodeTerminatedEvent(WriteUserLog &logFile)
 
 	NodeTerminatedEvent nodeterminated;
 	nodeterminated.node = 44;
-	nodeterminated.normal = false;
-	nodeterminated.signalNumber = 9;
-	nodeterminated.returnValue = 4;
+	nodeterminated.set_abnormal_sig(9);
 	nodeterminated.run_remote_rusage = ru;
 	nodeterminated.total_remote_rusage = ru;
 	// Should local usage always be 0?

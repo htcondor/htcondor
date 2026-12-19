@@ -79,6 +79,10 @@ printClassAds(	const std::map< std::string, std::string > & instances,
 		return;
 	}
 	unsigned char * md = mmc.computeMD();
+	if (! md) {
+		fprintf( stderr, "Failed to hash the access (public) key file, aborting.\n" );
+		return;
+	}
 	std::string md5;
 	for( int i = 0; i < MAC_SIZE; ++i ) {
 		formatstr_cat( md5, "%02x", (int)(md[i]) );

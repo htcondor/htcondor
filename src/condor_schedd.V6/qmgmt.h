@@ -984,16 +984,16 @@ void UserRecFixupDefaultsAd(ClassAd & defaultsAd);
   extern std::deque<prio_rec> PrioRec;
 #endif
 
-extern void	FindRunnableJob(PROC_ID & jobid, ClassAd* my_match_ad, char const * user, const char* pool=nullptr, bool is_ocu=false, bool is_new_match=true);
-//extern bool Runnable(PROC_ID*);
+prio_rec * FindRunnableJob(ClassAd* my_match_ad, const char * user, const char* pool, bool is_ocu, bool is_new_match);
+
 enum class runnable_reason_code : int {
 	IsRunnable=0,
 	NotFound,
 	IsNoopJob,
 	NotIdle,
 	UniverseNotInService,
-//	IsOCUClaimer,    // job is an OCU claimer, not a real job (obsolete)
 	InLongCooldown,  // cooldown > 5min
+	// codes below this point are transient not-runnable reasons
 	InShortCooldown, // cooldown <= 5min
 	AlreadyMatched,
 	MaxRunningAlready,

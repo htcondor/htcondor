@@ -735,38 +735,35 @@ bool InitializeTerminateEvent( TerminatedEvent *event, classad::ClassAd const &j
 	event->total_sent_bytes = 0;
 	event->total_recvd_bytes = 0;
 
-	bool exited_by_signal;
+	bool exited_by_signal = false;
+	int int_val = INT_MIN;
 	if( job_ad.EvaluateAttrBool(ATTR_ON_EXIT_BY_SIGNAL, exited_by_signal) ) {
-		int int_val;
 		if( exited_by_signal ) {
 			if( job_ad.EvaluateAttrInt(ATTR_ON_EXIT_SIGNAL, int_val) ) {
-				event->signalNumber = int_val;
-				event->normal = false;
+				event->set_abnormal_sig(int_val);
 			} else {
 				dprintf( D_ALWAYS, "(%d.%d) Job ad lacks %s.  "
 						 "Signal code unknown.\n", cluster, proc, 
 						 ATTR_ON_EXIT_SIGNAL);
-				event->normal = false;
-					// TODO What about event->signalNumber?
+				event->set_abnormal_sig();
 			}
 		} else {
 			if( job_ad.EvaluateAttrInt(ATTR_ON_EXIT_CODE, int_val) ) {
-				event->normal = true;
-				event->returnValue = int_val;
+				event->set_normal_term(int_val);
 			} else {
 				dprintf( D_ALWAYS, "(%d.%d) Job ad lacks %s.  "
 						 "Return code unknown.\n", cluster, proc, 
 						 ATTR_ON_EXIT_CODE);
-				event->normal = false;
-					// TODO What about event->signalNumber?
+				event->set_abnormal_sig();
 			}
 		}
+	} else if (job_ad.EvaluateAttrInt(ATTR_ON_EXIT_CODE, int_val)) {
+		event->set_normal_term(int_val);
 	} else {
 		dprintf( D_ALWAYS,
-				 "(%d.%d) Job ad lacks %s.  Final state unknown.\n",
-				 cluster, proc, ATTR_ON_EXIT_BY_SIGNAL);
-		event->normal = false;
-			// TODO What about event->signalNumber?
+				 "(%d.%d) Job ad lacks " ATTR_ON_EXIT_CODE " and " ATTR_ON_EXIT_CODE " Final state unknown.\n",
+				 cluster, proc);
+		event->set_abnormal_sig();
 	}
 
 	double real_val = 0;

@@ -92,6 +92,9 @@ SingleProviderSyndicate::SingleProviderSyndicate( const std::string & k ) : key(
     // Make sure that replace_extension() acts like add_extension().
     std::replace( key.begin(), key.end(), '.', '_' );
 
+    std::replace( key.begin(), key.end(), '/', '_' );
+    std::replace( key.begin(), key.end(), DIR_DELIM_CHAR, '_' );
+
 
     TemporaryPrivSentry tps(PRIV_CONDOR);
 

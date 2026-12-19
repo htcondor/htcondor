@@ -110,9 +110,7 @@ int writeJobTerminatedEvent(WriteUserLog *log)
 	memset(&ru, 0, sizeof(ru));
 
 	JobTerminatedEvent jobterminated;
-	jobterminated.normal = true;
-	jobterminated.signalNumber = 0;
-	jobterminated.returnValue = 0;
+	jobterminated.set_normal_term(0);
 	jobterminated.run_remote_rusage = ru;
 	jobterminated.total_remote_rusage = ru;
 	jobterminated.recvd_bytes = 200000;

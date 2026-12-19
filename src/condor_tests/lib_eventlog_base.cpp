@@ -169,9 +169,7 @@ WriteEventLog( const char *event_log, int &num_events )
 	struct rusage ru;
 	memset( &ru, 0, sizeof(ru) );
 	JobTerminatedEvent jobterminated;
-	jobterminated.normal = false;
-	jobterminated.signalNumber = 9;
-	jobterminated.returnValue = 4;
+	jobterminated.set_abnormal_sig(9);
 	jobterminated.run_remote_rusage = ru;
 	jobterminated.total_remote_rusage = ru;
 	jobterminated.recvd_bytes = 200000;

@@ -3156,6 +3156,16 @@ handle_config(int cmd, Stream *stream )
 		free(admin); free(config);
 		rval = -1;
 		failed = true;
+	} else if ( ! is_valid_param_name(admin + is_meta) || (config && strpbrk(config, "\r\n"))) {
+			// The value is parsed a line at a time, but CheckConfigSecurity()
+			// only sees the name assigned on the first line, so a newline
+			// would let the peer set knobs it is not allowed to set.  The
+			// admin name is written into the persistent config file and
+			// used in its file name, so it must be a plain name too.
+		dprintf( D_ALWAYS, "Rejecting attempt to set param %s with an invalid name or a multi-line value\n", to_check );
+		free(admin); free(config);
+		rval = -1;
+		failed = true;
 	} else if( ! daemonCore->CheckConfigSecurity(to_check, (Sock*)stream) ) {
 			// This request is insecure, so don't try to do anything
 			// with it.  We can't return yet, since we want to send

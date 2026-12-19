@@ -278,7 +278,12 @@ PWD_STORE_CRED(const char *username, const unsigned char * rawbuf, const int raw
 
 bool
 okay_for_oauth_filename(const std::string & s) {
-	for (char c: s) {
+	if (s.empty() || s == "." || s == "..") {
+		dprintf(D_SECURITY | D_VERBOSE, "ERROR: \"%s\" is not a usable file name\n", s.c_str());
+		return false;
+	}
+	for (char ch: s) {
+		unsigned char c = static_cast<unsigned char>(ch);
 		if (
 			!isalpha(c) &&
 			!isdigit(c) &&
@@ -362,8 +367,8 @@ OAUTH_STORE_CRED(const char *username, const unsigned char *cred, const int cred
 	// lookup and validate handle name
 	std::string handle;
 	if (ad && ad->LookupString("Handle", handle)) {
-		// this is user input so validate
-		if (!okay_for_oauth_filename(handle)) {
+		// this is user input so validate.  an empty handle means "no handle".
+		if (!handle.empty() && !okay_for_oauth_filename(handle)) {
 			dprintf(D_ALWAYS, "OAUTH store cred ERROR - Illegal char in Handle name.\n");
 			return FAILURE_BAD_ARGS;
 		}
@@ -757,6 +762,15 @@ UNIX_GET_CRED(const char *user, const char *domain, size_t & len)
 	dprintf(D_ALWAYS, "Unix get cred user %s domain %s\n", user, domain);
 	len = 0;
 
+	// The user name comes from the peer (CREDD_GET_PASSWD), so it must
+	// name a file directly in the credential directory.
+	if (!user || !user[0] || MATCH == strcmp(user, ".") || MATCH == strcmp(user, "..") ||
+		strchr(user, '/') || strchr(user, DIR_DELIM_CHAR))
+	{
+		dprintf(D_ALWAYS, "ERROR: got GET_CRED for invalid user name '%s'\n", user ? user : "");
+		return NULL;
+	}
+
 	auto_free_ptr cred_dir( param("SEC_CREDENTIAL_DIRECTORY") );
 	if(!cred_dir) {
 		dprintf(D_ALWAYS, "ERROR: got GET_CRED but SEC_CREDENTIAL_DIRECTORY not defined!\n");
@@ -874,7 +888,20 @@ char* getStoredPassword(const char *username, const char *domain)
 		dprintf(D_ALWAYS, "GOT UNIX GET CRED\n");
 		size_t len = 0;
 #if 1
-		return (char*)UNIX_GET_CRED(username, domain, len);
+		// Callers treat the result as a C string, but the file contents
+		// are not NUL-terminated; copy them into a terminated buffer.
+		unsigned char * buf = UNIX_GET_CRED(username, domain, len);
+		if ( ! buf) {
+			return NULL;
+		}
+		char * pw = (char *)malloc(len + 1);
+		if (pw) {
+			memcpy(pw, buf, len);
+			pw[len] = '\0';
+		}
+		SecureZeroMemory(buf, len);
+		free(buf);
+		return pw;
 #else
 		unsigned char * buf = UNIX_GET_CRED(username, domain, len);
 		if (buf) {
@@ -2644,6 +2671,16 @@ bool getTokenSigningKeyPath(const std::string &key_id, std::string &fullpath, Co
 		is_pool = true;
 
 	} else {
+
+		// The key id frequently comes straight from the network (the "kid"
+		// of a client's token, before authentication), so it must be the
+		// plain name of a file in the key directory and never a path.
+		if (key_id == "." || key_id == ".." ||
+			std::any_of(key_id.begin(), key_id.end(), [](char ch) { return IS_ANY_DIR_DELIM_CHAR(ch); }))
+		{
+			if (err) err->pushf("TOKEN", 1, "Invalid token signing key name '%s'", key_id.c_str());
+			return false;
+		}
 
 		// we get all other signing keys from the token key directory
 		auto_free_ptr dirpath(param("SEC_PASSWORD_DIRECTORY"));

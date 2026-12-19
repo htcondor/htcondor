@@ -88,6 +88,7 @@ SharedPortEndpoint::SharedPortEndpoint(char const *sock_name):
 	m_listening(false),
 	m_registered_listener(false),
 	m_retry_remote_addr_timer(-1),
+	m_quick_retry_done(false),
 	m_max_accepts(8),
 #ifdef WIN32
 	thread_should_exit(0),
@@ -869,6 +870,7 @@ SharedPortEndpoint::InitRemoteAddress()
 void
 SharedPortEndpoint::RetryInitRemoteAddress(int /* timerID */)
 {
+	const int remote_addr_quick_retry_time = 1;
 	const int remote_addr_retry_time = 60;
 	const int remote_addr_refresh_time = 300;
 
@@ -886,6 +888,8 @@ SharedPortEndpoint::RetryInitRemoteAddress(int /* timerID */)
 	}
 
 	if( inited ) {
+		m_quick_retry_done = false;
+
 			// Now set up a timer to periodically check for changes
 			// in SharedPortServer's address.
 
@@ -914,12 +918,22 @@ SharedPortEndpoint::RetryInitRemoteAddress(int /* timerID */)
 	}
 
 	if( daemonCore ) {
+			// A failure just after SharedPortServer writes its ad file is
+			// often transient (e.g. on Windows the file cannot be opened
+			// while it is being renamed into place), so retry once soon
+			// before falling back to the slow retry interval.
+		int retry_time = remote_addr_retry_time;
+		if( !m_quick_retry_done ) {
+			m_quick_retry_done = true;
+			retry_time = remote_addr_quick_retry_time;
+		}
+
 		dprintf(D_ALWAYS,
 			"SharedPortEndpoint: did not successfully find SharedPortServer address."
-			" Will retry in %ds.\n",remote_addr_retry_time);
+			" Will retry in %ds.\n",retry_time);
 
 		m_retry_remote_addr_timer = daemonCore->Register_Timer(
-			remote_addr_retry_time,
+			retry_time,
 			(TimerHandlercpp)&SharedPortEndpoint::RetryInitRemoteAddress,
 			"SharedPortEndpoint::RetryInitRemoteAddress",
 			this );
@@ -945,6 +959,9 @@ SharedPortEndpoint::ReloadSharedPortServerAddr()
 			m_retry_remote_addr_timer = -1;
 		}
 	}
+		// An explicit reload means the caller expects the ad file to be
+		// there now, so allow a fresh quick retry if this read fails.
+	m_quick_retry_done = false;
 	RetryInitRemoteAddress();
 }
 
@@ -1065,6 +1082,34 @@ SharedPortEndpoint::DoListenerAccept(ReliSock *return_remote_sock)
 				m_full_name.c_str());
 		return;
 	}
+
+#ifdef USE_ABSTRACT_DOMAIN_SOCKET
+		// An abstract socket has no owner or mode, and its name is
+		// visible to every user of this machine (e.g. in /proc/net/unix),
+		// so anybody can connect to it.  Only take sockets from those
+		// who have reason to pass us one: the shared port server and
+		// daemons making a local connection, which connect as root or
+		// under our own id.  Check before reading anything, so that
+		// nobody else can keep us waiting for a command either.
+	if( !m_is_file_socket ) {
+		struct ucred cred;
+		socklen_t cred_len = sizeof(cred);
+		if( getsockopt(accepted_sock->get_file_desc(), SOL_SOCKET, SO_PEERCRED, &cred, &cred_len) != 0 ) {
+			dprintf(D_ERROR,
+					"SharedPortEndpoint: refusing connection on named socket %s: failed to get peer credentials: %s\n",
+					m_local_id.c_str(), strerror(errno));
+			delete accepted_sock;
+			return;
+		}
+		if( cred.uid != 0 && cred.uid != getuid() && cred.uid != get_condor_uid() ) {
+			dprintf(D_ERROR,
+					"SharedPortEndpoint: refusing connection on named socket %s from pid %d: uid %d may not pass sockets to us\n",
+					m_local_id.c_str(), (int)cred.pid, (int)cred.uid);
+			delete accepted_sock;
+			return;
+		}
+	}
+#endif
 
 		// Currently, instead of having daemonCore handle the command
 		// for us, we read it here.  This means we only support the raw

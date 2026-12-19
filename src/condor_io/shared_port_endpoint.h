@@ -144,6 +144,9 @@ class SharedPortEndpoint: Service {
 	std::vector<Sinful> m_remote_addrs;
 	std::string m_local_addr;
 	int m_retry_remote_addr_timer;
+		// true once the single quick retry after a failure has been scheduled;
+		// cleared on success or on an explicit reload
+	bool m_quick_retry_done;
 	int m_max_accepts;
 #ifdef WIN32
 	//Lock for accessing the queue that holds onto the received data structures.

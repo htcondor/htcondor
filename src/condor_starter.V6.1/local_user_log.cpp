@@ -278,18 +278,16 @@ LocalUserLog::logTerminate( ClassAd* ad )
 	}
 
     if( exited_by_signal ) {
-        event.normal = false;
 		if( ad->LookupInteger(ATTR_ON_EXIT_SIGNAL, int_value) ) {
-			event.signalNumber = int_value;
+			event.set_abnormal_sig(int_value);
 		} else {
 			EXCEPT( "in LocalUserLog::logTerminate() "
 					"ERROR: ClassAd does not define %s!",
 					ATTR_ON_EXIT_SIGNAL );
 		}
     } else {
-        event.normal = true;
 		if( ad->LookupInteger(ATTR_ON_EXIT_CODE, int_value) ) {
-			event.returnValue = int_value;
+			event.set_normal_term(int_value);
 		} else {
 			EXCEPT( "in LocalUserLog::logTerminate() "
 					"ERROR: ClassAd does not define %s!",
@@ -376,18 +374,16 @@ LocalUserLog::logRequeueEvent( ClassAd* ad, bool checkpointed )
 	}
 
     if( exited_by_signal ) {
-        event.normal = false;
 		if( ad->LookupInteger(ATTR_ON_EXIT_SIGNAL, int_value) ) {
-			event.signal_number = int_value;
+			event.set_abnormal_sig(int_value);
 		} else {
 			EXCEPT( "in LocalUserLog::logTerminate() "
 					"ERROR: ClassAd does not define %s!",
 					ATTR_ON_EXIT_SIGNAL );
 		}
     } else {
-        event.normal = true;
 		if( ad->LookupInteger(ATTR_ON_EXIT_CODE, int_value) ) {
-			event.return_value = int_value;
+			event.set_normal_term(int_value);
 		} else {
 			EXCEPT( "in LocalUserLog::logTerminate() "
 					"ERROR: ClassAd does not define %s!",

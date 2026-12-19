@@ -23,14 +23,14 @@ if("${OS_NAME}" MATCHES "^WIN")
 	set(WINDOWS ON)
 
 	# The following is necessary for sdk/ddk version to compile against.
-	# lowest common denominator is Windows 7.
-	add_definitions(-D_WIN32_WINNT=_WIN32_WINNT_WIN7)
-	add_definitions(-DWINVER=_WIN32_WINNT_WIN7)
+	# lowest common denominator is Windows 10 1607.
+	add_definitions(-D_WIN32_WINNT=_WIN32_WINNT_WIN10)
+	add_definitions(-DWINVER=_WIN32_WINNT_WIN10)
+	add_definitions(-DNTDDI_VERSION=NTDDI_WIN10_RS1)
 
 	# Turn on coroutine support
 	add_compile_options($<$<COMPILE_LANGUAGE:CXX>:/await:strict>)
 
-	add_definitions(-DNTDDI_VERSION=NTDDI_WIN7)
 	add_definitions(-D_CRT_SECURE_NO_WARNINGS)
 
 	set(CMD_TERM \r\n)
@@ -704,7 +704,7 @@ else ()
 endif()
 
 # Common externals
-add_subdirectory(${CONDOR_EXTERNAL_DIR}/bundles/pcre2/10.46)
+add_subdirectory(${CONDOR_EXTERNAL_DIR}/bundles/pcre2/10.49)
 add_subdirectory(${CONDOR_EXTERNAL_DIR}/bundles/krb5/1.22.2)
 add_subdirectory(${CONDOR_EXTERNAL_DIR}/bundles/curl/8.4.0)
 

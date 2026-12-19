@@ -7,14 +7,45 @@ These are Long Term Support (LTS) versions of HTCondor. As usual, only bug fixes
 
 The details of each version are described below.
 
+Version 26.0.4
+--------------
+
+Release Notes:
+
+.. HTCondor version 26.0.4 released on January 28, 2027.
+
+- HTCondor version 26.0.4 planned release date is January 28, 2027.
+
+New Features:
+
+.. include-history:: features 26.0.4 25.15.18 25.0.18
+
+Bugs Fixed:
+
+.. include-history:: bugs 26.0.4 25.15.18 25.0.18
+
 Version 26.0.3
 --------------
 
 Release Notes:
 
-.. HTCondor version 26.0.3 released on January 7, 2027.
+- HTCondor version 26.0.3 released on December 17, 2026.
 
-- HTCondor version 26.0.3 planned release date is January 7, 2027.
+- *Security Items*: This release of HTCondor fixes security-related bugs described at
+
+  - `https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0003 <https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0003>`_.
+
+  - `https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0004 <https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0004>`_.
+
+  - `https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0005 <https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0005>`_.
+
+  - `https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0006 <https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0006>`_.
+
+  - `https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0007 <https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0007>`_.
+
+  - `https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0008 <https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0008>`_.
+
+  :jira:`4124`
 
 New Features:
 
@@ -23,23 +54,6 @@ New Features:
 Bugs Fixed:
 
 .. include-history:: bugs 26.0.3 25.15.17 25.0.17
-
-Version 26.0.2
---------------
-
-Release Notes:
-
-.. HTCondor version 26.0.2 released on December 10, 2026.
-
-- HTCondor version 26.0.2 planned release date is December 10, 2026.
-
-New Features:
-
-.. include-history:: features 26.0.2 25.15.16 25.0.16
-
-Bugs Fixed:
-
-.. include-history:: bugs 26.0.2 25.15.16 25.0.16
 
 Version 26.0.1
 --------------

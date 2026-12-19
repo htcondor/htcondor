@@ -126,6 +126,15 @@ makeCIFName(
         MAX_BASE_NAME_LENGTH, baseName.c_str(),
         scheddName.c_str(), scope.c_str(), addressHash.c_str(), contentHash.c_str()
     );
+
+
+    // Presently, we could check both `baseName` and `scheddName` to generate
+    // a more-specific error message, but by checking the return as late as
+    // possible, we protect against future code changes.
+    if(! isValidCatalogDirectoryName(fullCIFName)) {
+        dprintf( D_ERROR, "makeCIFName(%s): base name is not a valid catalog directory name\n", fullCIFName.c_str() );
+        return std::nullopt;
+    }
     return fullCIFName;
 }
 
@@ -162,4 +171,16 @@ computeCatalogID(
 	AWSv4Impl::convertMessageDigestToLowercaseHex( messageDigest, mdLength, catalogID );
 
 	return catalogID;
+}
+
+
+//
+// Each catalog is stored in its own subdirectory of the staging directory,
+// and must therefore be a single path component.
+//
+bool
+isValidCatalogDirectoryName( const std::string & name ) {
+    // The empty name may be safe, but it's not valid.
+    if( name.empty() || name == "." || name == ".." ) { return false; }
+    return name.find_first_of( "/\\" ) == std::string::npos;
 }

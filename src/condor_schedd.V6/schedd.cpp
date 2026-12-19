@@ -37,7 +37,6 @@
 #include "condor_uid.h"
 #include "get_daemon_name.h"
 #include "write_user_log.h"
-#include "access.h"
 #include "internet.h"
 #include "spooled_job_files.h"
 #include "generic_query.h"
@@ -3963,11 +3962,19 @@ Scheduler::calcSlotWeight(match_rec *mrec) const {
 				job_weight = 1.0; // or fall back to one if CPUS isn't in the startds
 			}
 		} else if (scheduler.m_use_slot_weights) {
-			// machine == NULL, this happens on schedd restart and reconnect
-			// calculate using request_* attributes, as we do with idle
+			// machine == NULL, this happens on schedd restart and reconnect.
+			// Prefer the SlotWeight of the slot we matched, which the schedd
+			// copied into the job ad when the shadow started (via
+			// SYSTEM_JOB_MACHINE_ATTRS).  Otherwise calculate using request_*
+			// attributes, as we do with idle.  That guess undercounts when the
+			// startd's SLOT_WEIGHT depends on GPUs or other custom resources,
+			// so WeightedRunningJobs would drop below the accountant's usage.
 			JobQueueJob *job = GetJobAd(mrec->jid);
 			if (job) {
-				if (scheduler.slotWeightOfJob) {
+				double matched_weight = 0;
+				if (job->LookupFloat(ATTR_JOB_MACHINE_ATTR_SLOT_WEIGHT0, matched_weight) && matched_weight > 0) {
+					job_weight = matched_weight;
+				} else if (scheduler.slotWeightOfJob) {
 					classad::Value result;
 					int rval = EvalExprToNumber( scheduler.slotWeightOfJob, job, NULL, result );
 
@@ -6191,11 +6198,9 @@ Scheduler::WriteTerminateToUserLog(const JobQueueJob* job, int status)
 
 	if( WIFEXITED(status) ) {
 			// Normal termination
-		event.normal = true;
-		event.returnValue = WEXITSTATUS(status);
+		event.set_normal_term(WEXITSTATUS(status));
 	} else {
-		event.normal = false;
-		event.signalNumber = WTERMSIG(status);
+		event.set_abnormal_sig(WTERMSIG(status));
 	}
 	bool rval = ULog->writeEvent(&event, job);
 	delete ULog;
@@ -6233,11 +6238,9 @@ Scheduler::WriteRequeueToUserLog(const JobQueueJob* job, int status, const char 
 
 	if( WIFEXITED(status) ) {
 			// Normal termination
-		event.normal = true;
-		event.return_value = WEXITSTATUS(status);
+		event.set_normal_term(WEXITSTATUS(status));
 	} else {
-		event.normal = false;
-		event.signal_number = WTERMSIG(status);
+		event.set_abnormal_sig(WTERMSIG(status));
 	}
 	if (reason && reason[0]) {
 		event.setReason(reason);
@@ -7212,7 +7215,13 @@ Scheduler::updateGSICred(int cmd, Stream* s)
 			proxy_path = strdup(iwd.c_str());
 		}
 	}
-	if ( !proxy_path || strncmp(SpoolSpace.c_str(),proxy_path,SpoolSpace.length()) ) {
+		// The proxy must be a file directly in the job's spool directory
+		// (rewriteSpooledJobAd() leaves just the file name in the job ad).
+		// Comparing the beginning of the path is not enough: the job owner
+		// can edit the attribute, and SPOOLDIR/../.. begins with SPOOLDIR too.
+	const char *proxy_name = condor_basename(proxy_path);
+	if ( !proxy_path || condor_dirname(proxy_path) != SpoolSpace ||
+		 !proxy_name[0] || !strcmp(proxy_name,".") || !strcmp(proxy_name,"..") ) {
 		dprintf( D_AUDIT | D_ERROR_ALSO, *rsock, "updateGSICred(%d): failed, "
 			 "job %d.%d does not contain a gsi credential in SPOOL\n", 
 			 cmd, jobid.cluster, jobid.proc );
@@ -8688,22 +8697,24 @@ bool MainScheddNegotiate::scheduler_getRequestConstraints(PROC_ID job_id, ClassA
 
 
 // match_ad will be null when this is called from ScheddNegotiate::nextJob
+// this can get called with a null job when the job has been removed, or when doing direct attach
 bool MainScheddNegotiate::scheduler_skipJob(JobQueueJob * job, ClassAd *match_ad, bool & skip_all_such, const char * &because)
 {
-	int universe = CONDOR_UNIVERSE_MIN;
 	skip_all_such = false;
-	because = "job was removed";
-	if ( ! job || ! job->LookupInteger(ATTR_JOB_UNIVERSE, universe)) {
-		// this can happen if the job was removed while the negotiator was considering it.
-		return true;
-	}
-
 	// If we need to spawn a shadow and can't, then we can't use this match
-	if ((universe != CONDOR_UNIVERSE_GRID) && ! scheduler.canSpawnShadow()) {
+	if ( ! scheduler.canSpawnShadow()) {
 		because = "no more shadows";
 		skip_all_such = true;
 		return true;
 	}
+
+	because = "job was removed";
+	if ( ! job ) {
+		// this can happen if the job was removed while the negotiator was considering it.
+		// it can also happen when direct attach has no specific job to attach for.
+		return true;
+	}
+	int universe = job->Universe();
 
 	runnable_reason_code runnable_code;
 	if( ! Runnable(job, runnable_code) ) {
@@ -8807,27 +8818,18 @@ MainScheddNegotiate::scheduler_handleMatch(PROC_ID job_id,char const *claim_id, 
 	bool is_ocu_request = false;
 	if (job == nullptr) {
 		is_ocu_request = job_id.proc == OCU_qkey2;
-	} 
+	}
 
 	if (!is_ocu_request && scheduler_skipJob(job, &match_ad, skip_all_such, because) && ! skip_all_such) {
-		// See if it is a real match for us
 
-		FindRunnableJob(job_id, &match_ad, getMatchUser(), getRemotePool(), /*is_ocu=*/false, /*is_new_match=*/true);
-
-		// we may have found a new job. but FindRunnableJob doesn't check to see
-		// if we hit the shadow limit, so we need to do that here.
-		if( job_id.cluster != -1 && job_id.proc != -1 ) {
-			int universe = CONDOR_UNIVERSE_MIN;
-			const OwnerInfo * powni = NULL;
-			GetJobAndInfo(job_id, universe, powni);
-			// If we need to spawn a shadow and can't, then we can't use this match
-			if ((universe != CONDOR_UNIVERSE_GRID) && ! scheduler.canSpawnShadow()) {
-				skip_all_such = true;
-				because = "no more shadows";
-			} else {
-				dprintf(D_MATCH,"%s %s to job %d.%d\n", for_a_job ? "Rematched" : "Matched",
-					slot_name, job_id.cluster, job_id.proc );
-			}
+		// can't use the passed-in job id, look for a new job for this match record
+		job_id = {-1,-1};
+		prio_rec * priorec = FindRunnableJob(&match_ad, getMatchUser(), getRemotePool(), /*is_ocu*/false, /*is_new_match*/true);
+		if (priorec) {
+			// assign the new jobid, and remember in the prio_rec that we have a tentative match for this job
+			job_id = priorec->id;
+			priorec->match_in_flight = true;
+			dprintf(D_MATCH,"%s %s to job %d.%d\n", for_a_job ? "Rematched" : "Matched", slot_name, job_id.cluster, job_id.proc );
 		}
 	}
 	if (skip_all_such) {
@@ -9376,8 +9378,7 @@ Scheduler::negotiate(int /*command*/, Stream* s)
 	for (auto prec = firstRec; prec != endRec && ! skip_negotiation; ++prec) {
 
 		// make sure job isn't flagged as not needing matching
-		if (prec->not_runnable || prec->matched)
-		{
+		if (prec->not_runnable) {
 			continue;
 		}
 
@@ -9393,6 +9394,16 @@ Scheduler::negotiate(int /*command*/, Stream* s)
 			 prec->job_prio > consider_jobprio_max )
 		{
 			continue;
+		}
+
+		// If job is flagged as having a match_in_flight, double check.
+		// If still true, skip it. Once a job actually enters the RUN state
+		// it will leave the prio_rec array or be not_runnable==true
+		if (prec->match_in_flight) {
+			prec->match_in_flight = scheduler.FindMrecByJobID(prec->id);
+			if (prec->match_in_flight) {
+				continue;
+			}
 		}
 
 		int auto_cluster_id;
@@ -9794,15 +9805,15 @@ Scheduler::contactStartd( ContactStartdArgs* args )
 
 		// We need an expanded job ad here so that the startd can see
 		// NegotiatorMatchExpr values.
-	ClassAd *jobAd;
+	std::unique_ptr<ClassAd> jobAd(nullptr);
 	if( mrec->is_dedicated ) {
-		jobAd = dedicated_scheduler.GetMatchRequestAd( mrec );
+		jobAd.reset(dedicated_scheduler.GetMatchRequestAd( mrec ));
 	}
 	else {
-		jobAd = GetExpandedJobAd(mrec->jid, false);
+		jobAd.reset(GetExpandedJobAd(mrec->jid, false));
 	}
 
-	if (! jobAd ) {
+	if ( ! jobAd) {
 		// if this request is an OCU, get the OCU request ad.
 		// not really a job ad, but close enough for claiming purposes
 
@@ -9810,7 +9821,7 @@ Scheduler::contactStartd( ContactStartdArgs* args )
 		OwnerInfo *ocu_owner = nullptr;
 		OCU *ocu = scheduler.getOCU(mrec->jid.cluster, &ocu_owner);
 		if (ocu) {
-			jobAd = new ClassAd(ocu->ad);
+			jobAd.reset(new ClassAd(ocu->ad));
 			// The startd takes the claim's user from the request.  Without
 			// it, the claimed slot has no RemoteUser, and the negotiator
 			// treats it as unclaimed: any job can match it, and the startd
@@ -9821,7 +9832,7 @@ Scheduler::contactStartd( ContactStartdArgs* args )
 		}
 	}
 
-	if( ! jobAd ) {
+	if( ! jobAd) {
 			// The match rec may have been deleted by now if the job
 			// was put on hold in GetJobAd().  Capture the job id before
 			// we forget the match rec, so we can still describe it below.
@@ -9866,23 +9877,21 @@ Scheduler::contactStartd( ContactStartdArgs* args )
 					"StartupLimit blocked initially matched job %d.%d user=%s pool=%s blocked=%zu; searching fallback\n",
 					mrec->jid.cluster, mrec->jid.proc, mrec->user ? mrec->user : "<any>",
 					mrec->pool ? mrec->pool : "<none>", blocked.size());
-				PROC_ID replacement{-1, -1};
-				FindRunnableJob(replacement, mrec->my_match_ad, mrec->user, mrec->pool, mrec->is_ocu, /*is_new_match=*/true);
 
-				if ( ! JobQueueBase::IsJobId(replacement)) {
+				prio_rec * priorec = FindRunnableJob(mrec->my_match_ad, mrec->user, mrec->pool, mrec->is_ocu, /*is_new_match=*/true);
+				if ( ! priorec) {
 					dprintf(D_FULLDEBUG, "StartupLimit fallback search found no alternate job; releasing match %s\n", description.c_str());
-					delete jobAd;
 					DelMrec(mrec);
 					return;
 				}
+				PROC_ID replacement = priorec->id;
 
 				if (replacement != mrec->jid) {
 					dprintf(D_FULLDEBUG, "StartupLimit replacing job %d.%d with %d.%d for match %s\n",
 						mrec->jid.cluster, mrec->jid.proc, replacement.cluster, replacement.proc, description.c_str());
 					mrec->jid = replacement;
-					delete jobAd;
-					jobAd = GetExpandedJobAd(mrec->jid, false);
-					if (!jobAd) {
+					jobAd.reset(GetExpandedJobAd(mrec->jid, false));
+					if ( ! jobAd) {
 						dprintf(D_FULLDEBUG, "StartupLimit failed to load replacement job ad %d.%d; releasing match\n",
 							replacement.cluster, replacement.proc);
 						DelMrec(mrec);
@@ -9890,6 +9899,12 @@ Scheduler::contactStartd( ContactStartdArgs* args )
 					}
 					formatstr(description, "%s %d.%d", mrec->description(), mrec->jid.cluster, mrec->jid.proc);
 				}
+
+				// mark the prio_rec entry for this job as having a match_in_flight
+				// this tells ::negotiate to check for a match record and skip the entry
+				// when sending resource requests.  match_in_flight will stay true until
+				// the prio-rec array is rebuilt or FindRunnableJob checks it or ::negotiate checks it.
+				if (priorec) { priorec->match_in_flight = true; }
 			}
 		}
 	}
@@ -9903,14 +9918,13 @@ Scheduler::contactStartd( ContactStartdArgs* args )
 		// here as well.
 	if ( jobAd && mrec && mrec->my_match_ad )
 	{
-		if ( !ScheddNegotiate::fixupPartitionableSlot(jobAd,mrec->my_match_ad) ) {
+		if ( !ScheddNegotiate::fixupPartitionableSlot(jobAd.get(),mrec->my_match_ad) ) {
 			// The job classad does not have required attributes (such as 
 			// requested memory) to enable the startd to create a dynamic slot.
 			// Since this claim request is simply going to fail, lets throw
 			// this match away now (seems like we could do something better?) - 
 			// while it is not ideal to throw away the match in this instance,
 			// it is consistent with what we current do during negotiation.
-			delete jobAd;
 			DelMrec ( mrec );
 			return;
 		}
@@ -9968,15 +9982,13 @@ Scheduler::contactStartd( ContactStartdArgs* args )
 	}
 
 	startd->asyncRequestOpportunisticClaim(
-		jobAd,
+		jobAd.get(),
 		description.c_str(),
 		daemonCore->publicNetworkIpAddr(),
 		scheduler.aliveInterval(), opts,
 		STARTD_CONTACT_TIMEOUT, // timeout on individual network ops
 		deadline_timeout,       // overall timeout on completing claim request
 		cb );
-
-	delete jobAd;
 
 		// Now wait for callback...
 }
@@ -10009,20 +10021,6 @@ Scheduler::claimedStartd( DCMsgCallback *cb ) {
 	match->claim_requester = NULL;
 
 	if( !msg->claimed_startd_success() ) {
-		// Re-enable the job for matching in the PrioRec array
-		// TODO: remove the PrioRec matched field and use the one in the JobQueueJob instead
-		auto * rec = findInPrioRec(match->jid);
-		if (rec) {
-			rec->matched = false;
-		} else if (JobQueueBase::IsJobId(match->jid)) {
-			// The PrioRec array was rebuilt while this claim request was
-			// in flight, and the rebuild left the job out because it had
-			// a match record.  Nothing else will put it back until some
-			// unrelated job change dirties the array (or the periodic
-			// twenty-minute rebuild), so the job would sit idle and
-			// unmatched.  Force a rebuild instead.
-			DirtyPrioRecArray();
-		}
 		scheduler.DelMrec(match);
 		return;
 	}
@@ -10850,14 +10848,16 @@ Scheduler::FindRunnableJobForClaim(match_rec* mrec, PROC_ID & new_job_id)
 {
 	ASSERT( mrec );
 
-	new_job_id.cluster = -1;
-	new_job_id.proc = -1;
-
+	prio_rec * priorec = nullptr;
 	if( mrec->my_match_ad && !ExitWhenDone ) {
-		FindRunnableJob(new_job_id,mrec->my_match_ad,mrec->user,mrec->pool, mrec->is_ocu, /*is_new_match=*/false);
+		priorec = FindRunnableJob(mrec->my_match_ad,mrec->user,mrec->pool,mrec->is_ocu, /*is_new_match=*/false);
 	}
 
-	if (new_job_id.proc == -1) {
+	if (priorec) {
+		new_job_id = priorec->id;
+		priorec->match_in_flight = true;
+	} else {
+		new_job_id = {-1,-1};
 		if (mrec->is_ocu) {
 			// If this is an OCU holder, we don't want to run a job, but
 			// we do want to keep the match record around so that we can
@@ -12088,25 +12088,6 @@ Scheduler::spawnJobHandlerRaw( shadow_rec* srec, const char* path,
 	}
 	env = &extra_env;
 
-	// Now add USERID_MAP to the environment so the child process does
-	// not have to look up stuff we already know.  In some
-	// environments (e.g. where NSS is used), we have observed cases
-	// where about half of the shadow's private memory was consumed by
-	// junk allocated inside of the first call to getpwuid(), so this
-	// is worth optimizing.  This may also reduce load on the ldap
-	// server.
-
-#ifndef WIN32
-	passwd_cache *p = pcache();
-	if( p ) {
-		std::string usermap;
-		p->getUseridMap(usermap);
-		if( !usermap.empty() ) {
-			extra_env.SetEnv("_condor_USERID_MAP",usermap.c_str());
-		}
-	}
-#endif
-
         /* Get the handler's nice increment.  For now, we just use the
 		   same config attribute for all handlers. */
     int niceness = param_integer( "SHADOW_RENICE_INCREMENT",0 );
@@ -12169,6 +12150,55 @@ Scheduler::spawnJobHandlerRaw( shadow_rec* srec, const char* path,
 			// as appropriate...
 		return false;
 	}
+#ifndef WIN32
+	// Add USERID_MAP to the environment so the child process does
+	// not have to look up stuff we already know.  In some
+	// environments (e.g. where NSS is used), we have observed cases
+	// where about half of the shadow's private memory was consumed by
+	// junk allocated inside of the first call to getpwuid(), so this
+	// is worth optimizing.  This may also reduce load on the ldap
+	// server.
+	//
+	// Pass only the entries this shadow will look up: the job's OS
+	// user (stripped of any domain, as init_user_ids_from_ad() does)
+	// and the condor user.  A recycled shadow only gets jobs of the
+	// same user.  The schedd's cache holds every user it has ever
+	// seen, with their supplementary groups.  Passing all of it once
+	// put one environment string over the kernel's MAX_ARG_STRLEN
+	// (128 KiB), and every shadow spawn then failed with E2BIG.
+	if (passwd_cache *p = pcache()) {
+		std::vector<std::string> users;
+		JobQueueJob *jq_job = GetJobAd(real_job_id);
+		if (jq_job && jq_job->ownerinfo && jq_job->ownerinfo->OsUser()) {
+			std::string buf;
+			const char *owner = name_of_user(jq_job->ownerinfo->OsUser(), buf);
+			if (owner && *owner) {
+				users.emplace_back(owner);
+			}
+		}
+		const char *condor_user = get_condor_username();
+		if (condor_user && *condor_user && std::ranges::find(users, condor_user) == users.end()) {
+			users.emplace_back(condor_user);
+		}
+
+		std::string usermap;
+		p->getUseridMap(usermap, users);
+			// A user in thousands of groups could still produce a
+			// string too long for execve().  The map is only an
+			// optimization, so if it is too long, leave it out and
+			// let the shadow do its own lookups.
+		const size_t max_usermap_len = 64 * 1024;
+		if (usermap.size() > max_usermap_len) {
+			dprintf(D_ALWAYS, "Not passing USERID_MAP to %s for job %d.%d: "
+					"it is %zu bytes, over the %zu byte limit\n",
+					name, real_job_id.cluster, real_job_id.proc,
+					usermap.size(), max_usermap_len);
+		} else if (!usermap.empty()) {
+			extra_env.SetEnv("_condor_USERID_MAP", usermap);
+		}
+	}
+#endif
+
 	std::string secret;
 	if (GetPrivateAttributeString(real_job_id.cluster, real_job_id.proc, ATTR_CLAIM_ID, secret) == 0) {
 		job_ad->Assign(ATTR_CLAIM_ID, secret);
@@ -17229,11 +17259,9 @@ Scheduler::Register()
 			(CommandHandlercpp)&Scheduler::receive_startd_alive,
 			"receive_startd_alive", this, READ);
 
-	// Command handler for testing file access.  I set this as WRITE as we
-	// don't want people snooping the permissions on our machine.
-	daemonCore->Register_CommandWithPayload( ATTEMPT_ACCESS, "ATTEMPT_ACCESS",
-								  &attempt_access_handler,
-								  "attempt_access_handler", WRITE );
+	// Command handler for testing file access: ATTEMPT_ACCESS was removed
+	// Not a good use of the schedd's time (was a new connection for each file...<sigh>)
+
 #ifdef WIN32
 	// Command handler for stashing credentials.
 	daemonCore->Register_CommandWithPayload( STORE_CRED, "STORE_CRED",
@@ -17980,9 +18008,16 @@ Scheduler::AddMrec(
 		ASSERT(success);
 		job_ad = GetJobAd(jid);
 		if (job_ad) cluster_ad = job_ad->Cluster();
+
+		// Mark the job as matched so that when we try and claim leftovers
+		// we don't try and bind them to this job. The prio_rec array entry
+		// for this job will still exist until the job leaves IDLE state and the
+		// array is rebuilt, so we set this to tell FindRunnableJob to double-check
+		if (job_ad) { job_ad->run = JobRunnableState::Matched; }
 	} else if (JobQueueBase::IsClusterId(jid)) {
 		cluster_ad = GetClusterAd(jid.cluster);
 	}
+
 
 		// Update CurrentRank in the startd ad.  Why?  Because when we
 		// reuse this match for a different job (in
@@ -18309,6 +18344,8 @@ Scheduler::SetMrecJobID(match_rec *match, PROC_ID job_id) {
 		if(! success) {
 			dprintf( D_ALWAYS | D_BACKTRACE, "SetMrecJobID() called for job ID %d.%d, which could not be emplaced.\n", job_id.cluster, job_id.proc );
 		}
+		JobQueueJob* job = GetJobAd(match->jid);
+		if (job) { job->run = JobRunnableState::Matched; }
 		ASSERT(success);
 	}
 }
@@ -20359,7 +20396,6 @@ Scheduler::claimLocalStartd()
 	int number_of_claims = 0;
 	char claim_id[155];	
 	std::string slot_state;
-	char job_owner[200];
 
 	if ( NegotiationRequestTime==0 ) {
 		// We aren't expecting any negotiation cycle
@@ -20445,23 +20481,19 @@ Scheduler::claimLocalStartd()
 		}
 
 		PROC_ID matching_jobid;
-		matching_jobid.proc = -1;
-
-		FindRunnableJob(matching_jobid,&machine_ad,NULL, /*pool=*/nullptr, /*is_ocu=*/false, /*is_new_match=*/true);
-		if( matching_jobid.proc < 0 ) {
-				// out of jobs.  start over w/ the next startd ad.
+		prio_rec * priorec = FindRunnableJob(&machine_ad, /*user*/nullptr, /*pool*/nullptr, /*is_ocu*/false, /*is_new_match*/true);
+		if ( ! priorec) {
+			// out of jobs.  start over w/ the next startd ad.
 			continue;
 		}
-		ClassAd *jobad = GetJobAd( matching_jobid.cluster, matching_jobid.proc );
-		ASSERT( jobad );
-
-		job_owner[0]='\0';
-		jobad->LookupString(attr_JobUser,job_owner,sizeof(job_owner));
-		ASSERT(job_owner[0]);
+		priorec->match_in_flight = true;
+		matching_jobid = priorec->id;
+		JobQueueJob *job = GetJobAd( matching_jobid.cluster, matching_jobid.proc );
+		ASSERT( job );
 
 		match_rec* mrec = AddMrec( claim_id, startd_addr, matching_jobid, &machine_ad,
-						job_owner,	// special Owner name
-						NULL			// optional negotiator name
+						job->ownerinfo->Name(),	// Owner/User name
+						nullptr // optional negotiator (pool) name, null for local pool
 						);
 
 		if( mrec ) {		

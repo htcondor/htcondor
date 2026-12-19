@@ -360,7 +360,7 @@ _collector_query_hack_for_demo_purposes( PyObject *, PyObject * ) {
 		if( rv == -1 ) {
 			// PyList_Append() has already set an exception for us.
 			delete collector_list;
-			Py_DECREF(result);
+			Py_DecRef(result);
 			return NULL;
 		}
 	}

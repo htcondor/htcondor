@@ -1474,9 +1474,7 @@ EventInfo::GenEventTerminate( void )
 	SetName( "Terminate" );
 
 	JobTerminatedEvent *e = new JobTerminatedEvent;
-	e->normal = true;
-	e->returnValue = 0;
-	e->signalNumber = 0;
+	e->set_normal_term(0);
 	e->sent_bytes = GetSize( );
 	e->recvd_bytes = GetSize( );
 	e->total_sent_bytes = GetSize( );

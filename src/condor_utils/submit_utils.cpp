@@ -3527,7 +3527,7 @@ int SubmitHash::ReportCommonMistakes()
 		} else {
 			RunAsOwnerCredD.set(param("CREDD_HOST"));
 		}
-		if (! RunAsOwnerCredD) {
+		if (! RunAsOwnerCredD && ! clusterAd) {
 			push_error(stderr, "run_as_owner requires a valid CREDD_HOST configuration macro\n");
 			ABORT_AND_RETURN(1);
 		}
@@ -6974,10 +6974,17 @@ int SubmitHash::process_container_input_files(std::vector<std::string> & input_f
 	} else {
 		// we get here for late-mat when the digest does not have container_image (it's a constant)
 		// but if we are building an input transfer list, we still need to add the full path of
-		// the container to it.
-		std::string container_path;
-		if (clusterAd && clusterAd->LookupString(ATTR_CONTAINER_IMAGE "FullPath", container_path)) {
-			input_files.emplace_back(container_path);
+		// the container to it when the container is not in a common transfer catalog
+		// When the container is in a catalog, ContainerImageFullPath will reference the catalog
+		// otherwise it will be a string literal.
+		if (clusterAd) {
+			std::string container_path;
+			auto * expr = clusterAd->Lookup(ATTR_CONTAINER_IMAGE "FullPath");
+			if ( ! expr || ExprTreeIsAttrRef(expr, container_path)) {
+				// no need to add it to the transfer list
+			} else if (clusterAd->LookupString(ATTR_CONTAINER_IMAGE "FullPath", container_path)) {
+				input_files.emplace_back(container_path);
+			}
 			// when there is a clusterAd, accumulate_size_kb will be a nullptr
 		}
 		return 0;
@@ -7025,6 +7032,7 @@ int SubmitHash::process_container_input_files(std::vector<std::string> & input_f
 			container_is_common = submit_param_bool(SUBMIT_KEY_ContainerIsCommon, NULL, container_is_common);
 		}
 
+		std::string commonContainerCatalogAttr; // set if the container_image ends up in a catalog
 
 		if(! container_is_common) {
 			input_files.emplace_back(container_image.ptr());
@@ -7063,10 +7071,8 @@ int SubmitHash::process_container_input_files(std::vector<std::string> & input_f
 			AWSv4Impl::convertMessageDigestToLowercaseHex( messageDigest, mdLength, containerHash );
 			formatstr( catalogName, "container_%s", containerHash.substr(0, 8).c_str() );
 
-
-			std::string attributeName;
-			formatstr( attributeName, "_x_catalog_%s", catalogName.c_str() );
-			AssignJobString( attributeName.c_str(), container_image.ptr() );
+			formatstr( commonContainerCatalogAttr, "_x_catalog_%s", catalogName.c_str() );
+			AssignJobString( commonContainerCatalogAttr.c_str(), container_image.ptr() );
 
 			std::string xcip;
 			// if the attribute is absent, xcip stays empty (handled below)
@@ -7091,9 +7097,16 @@ int SubmitHash::process_container_input_files(std::vector<std::string> & input_f
 		}
 		job->Assign(ATTR_CONTAINER_IMAGE, condor_basename(container_tmp.c_str()));
 
-		// if we are going to change ContainerImage, we need to store the full pathname
-		// for use by late-materialization when late-mat will be building a per-job transfer input list
-		job->Assign(ATTR_CONTAINER_IMAGE "FullPath", container_image.ptr());
+		// if we are going to change ContainerImage to a bare filename, we need to store the original value
+		// in the ad somewhere (late-materialization may need it, but it should also just be in the job)
+		// We store the path as a literal in the normal case, and as an attribute reference to a catalog
+		// when the container is a common file catalog. Late-mat will want to know if there is a catalog.
+		if ( ! commonContainerCatalogAttr.empty()) {
+			auto * attrref = classad::AttributeReference::MakeAttributeReference(nullptr, commonContainerCatalogAttr);
+			job->Insert(ATTR_CONTAINER_IMAGE "FullPath", attrref);
+		} else {
+			job->Assign(ATTR_CONTAINER_IMAGE "FullPath", container_image.ptr());
+		}
 
 		size_t pos = container_tmp.find(':');
 		if (pos == std::string::npos) {
