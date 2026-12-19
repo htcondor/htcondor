@@ -13,6 +13,20 @@ Release Notes:
 
 - HTCondor version 24.12.26 released on December 17, 2026.
 
+- *Security Items*: This release of HTCondor fixes security-related bugs described at
+
+  - `https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0003 <https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0003>`_.
+
+  - `https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0004 <https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0004>`_.
+
+  - `https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0005 <https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0005>`_.
+
+  - `https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0006 <https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0006>`_.
+
+  - `https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0007 <https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0007>`_.
+
+  :jira:`4124`
+
 New Features:
 
 .. include-history:: features 24.12.26 24.0.26
@@ -27,6 +41,12 @@ Version 24.12.24
 Release Notes:
 
 - HTCondor version 24.12.24 released on September 22, 2026.
+
+- *Security Item*: This release of HTCondor fixes a security-related bug described at
+
+  - `https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0002 <https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0002>`_.
+
+  :jira:`3889`
 
 New Features:
 
@@ -330,18 +350,18 @@ Release Notes:
 
 - HTCondor version 24.6.1 released on March 27, 2025.
 
+- *Security Item*: This release of HTCondor fixes a security-related bug
+  described at
+
+  - `https://htcondor.org/security/vulnerabilities/HTCONDOR-2025-0001 <https://htcondor.org/security/vulnerabilities/HTCONDOR-2025-0001>`_.
+
+  :jira:`2900`
+
 New Features:
 
 - None.
 
 Bugs Fixed:
-
-- *Security Item*: This release of HTCondor fixes a security-related bug
-  described at
-
-  - `http://htcondor.org/security/vulnerabilities/HTCONDOR-2025-0001 <http://htcondor.org/security/vulnerabilities/HTCONDOR-2025-0001>`_.
-
-  :jira:`2900`
 
 Version 24.5.2
 --------------
