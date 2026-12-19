@@ -34,7 +34,7 @@ New Features:
 
 Bugs Fixed:
 
-.. include-history:: bugs 24.0.26 26.2.2 26.0.3 25.15.17 25.0.17
+.. include-history:: bugs 26.2.2 26.0.3 25.15.17 25.0.17
 
 Version 26.1.2
 --------------
@@ -43,13 +43,29 @@ Release Notes:
 
 - HTCondor version 26.1.2 released on December 17, 2026.
 
+- *Security Items*: This release of HTCondor fixes security-related bugs described at
+
+  - `https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0003 <https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0003>`_.
+
+  - `https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0004 <https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0004>`_.
+
+  - `https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0005 <https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0005>`_.
+
+  - `https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0006 <https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0006>`_.
+
+  - `https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0007 <https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0007>`_.
+
+  - `https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0008 <https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0008>`_.
+
+  :jira:`4124`
+
 New Features:
 
 .. include-history:: features 26.1.2
 
 Bugs Fixed:
 
-.. include-history:: bugs 24.0.26 26.1.2
+.. include-history:: bugs 26.1.2
 
 Version 26.1.0
 --------------
