@@ -1260,6 +1260,7 @@ BaseShadow::logTerminateEvent( int exitReason, update_style_t kind )
 			getJobAdExitCode(jobAd, exit_code);
 			event.set_normal_term(exit_code);
 		}
+		event.has_tasks = jobAd->LookupInteger(ATTR_NUM_TASKS_STARTED, event.num_tasks);
 
 		/* grab usage information out of job ad */
 		double real_value;
@@ -1324,6 +1325,7 @@ BaseShadow::logTerminateEvent( int exitReason, update_style_t kind )
 	} else {
 		event.set_normal_term(exitCode());
 	}
+	event.has_tasks = jobAd->LookupInteger(ATTR_NUM_TASKS_STARTED, event.num_tasks);
 
 		// TODO: fill in local/total rusage
 		// event.run_local_rusage = r;
@@ -1347,6 +1349,12 @@ BaseShadow::logTerminateEvent( int exitReason, update_style_t kind )
 	}
 
 	setEventUsageAd(*jobAd, &event.pusageAd);
+
+	// TODO: make task exit codes visible.  we need a proper way to add these to the execute event
+	// This hack is not it, but you can uncomment it if you need to see them for testing.
+	//if (event.pusageAd) {
+	//	CopyAttribute(ATTR_TASK_EXIT_CODES "Usage", *event.pusageAd, ATTR_TASK_EXIT_CODES, *jobAd);
+	//}
 
 	if (!uLog.writeEvent (&event,jobAd)) {
 		dprintf (D_ALWAYS,"Unable to log "
@@ -1423,7 +1431,7 @@ BaseShadow::logRequeueEvent( const char* reason )
 	} else {
 		event.set_normal_term(exitCode());
 	}
-			
+
 	if( exit_reason == JOB_COREDUMPED && core_file_name ) {
 		event.core_file = core_file_name;
 	}

@@ -248,16 +248,11 @@ JICLocal::notifyJobPreSpawn( void )
 
 
 bool
-JICLocal::notifyJobExit( int /*exit_status*/, int reason, UserProc*
-						  user_proc )
+JICLocal::notifyJobExit(int /*exit_status*/, int reason, UserProc* /*user_proc*/ )
 {
 	ClassAd ad;
 
-		// TODO: this is a hack.  we need a better way to get the
-		// pre/post info back to the right places...
-	starter->publishPreScriptUpdateAd( &ad );
-	user_proc->PublishUpdateAd( &ad );
-	starter->publishPostScriptUpdateAd( &ad );
+	starter->publishJobExitAd(&ad);
 
 		// depending on the exit reason, we want a different event. 
 	u_log->logJobExit( &ad, reason );

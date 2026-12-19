@@ -668,6 +668,7 @@ VMProc::StartJob()
 	// If there is no such process like in Xen, PIDofVM will return 0.
 	int vm_pid = PIDofVM();
 	setVMPID(vm_pid);
+	condor_gettimestamp( pid_start_time );
 
 	m_vmstatus_tid = daemonCore->Register_Timer(m_vmstatus_interval, 
 			m_vmstatus_interval, 
@@ -675,7 +676,6 @@ VMProc::StartJob()
 			"VMProc::CheckStatus", this);
 
 	// Set job_start_time in user_proc.h
-	condor_gettimestamp( job_start_time );
 	dprintf( D_ALWAYS, "StartJob for VM succeeded\n");
 
 	// If we do manage to launch, clear the FTL attributes.

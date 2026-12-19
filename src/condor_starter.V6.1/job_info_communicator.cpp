@@ -305,7 +305,7 @@ JobInfoCommunicator::allJobsDone( void )
 	cancelUpdateTimer();
 
 #if HAVE_JOB_HOOKS
-	if (m_hook_mgr) {
+	if (m_hook_mgr && m_hook_mgr->hasHookJobExit()) {
 		static ClassAd* job_exit_ad = NULL;
 		if (!job_exit_ad) {
 			job_exit_ad = new ClassAd(*job_ad);
