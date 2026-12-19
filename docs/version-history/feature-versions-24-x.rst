@@ -78,6 +78,12 @@ Release Notes:
 
 - HTCondor version 24.12.22 released on July 21, 2026.
 
+- *Security Item*: This release of HTCondor fixes a security-related bug described at
+
+  - `https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0001 <https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0001>`_.
+
+  :jira:`3808`
+
 New Features:
 
 .. include-history:: features 24.12.22 24.0.22
