@@ -34,7 +34,7 @@ New Features:
 
 Bugs Fixed:
 
-.. include-history:: bugs 24.0.26 25.0.17
+.. include-history:: bugs 25.0.17
 
 Version 25.0.15
 ---------------
