@@ -88,6 +88,12 @@
   to correctly connect to an EP behind a nested tunnel.
   :jira:`4102`
 
+- Fixed a bug in :tool:`condor_adstash` where stuck history subprocesses
+  would keep adstash from exiting even when a timeout was set. Adstash
+  now escalates its attempts to stop timed out processes and logs any
+  processes that remain stuck (i.e. are in uninterruptible sleep).
+  :jira:`3909`
+
 - Fixed several bugs in :py:meth:`htcondor2.Credd.check_user_service_creds`
   that caused it to always raise an exception.  Also fixed the
   :py:class:`htcondor2.CredCheck` it returns, whose ``present`` attribute
