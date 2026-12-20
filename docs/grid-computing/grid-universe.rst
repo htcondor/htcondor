@@ -114,7 +114,7 @@ The following represents a minimal submit description file for a job.
     error = myerror
     log = mylog
 
-    grid_resource = condor joe@remotemachine.example.com remotecentralmanager.example.com
+    grid_resource = condor joe@ap1.example.org cm.example.org
     +remote_jobuniverse = 5
     +remote_requirements = True
     +remote_ShouldTransferFiles = "YES"
@@ -162,13 +162,13 @@ Similarly, the command
 
 .. code-block:: condor-submit
 
-    +remote_gridresource = "condor schedd.example.com cm.example.com"
+    +remote_gridresource = "condor ap1.example.org cm.example.org"
 
 may be given as
 
 .. code-block:: condor-submit
 
-    remote_grid_resource = condor schedd.example.com cm.example.com
+    remote_grid_resource = condor ap1.example.org cm.example.org
 
 For the given example, the job is to be run as a **vanilla**
 **universe** job at the remote pool. The (remote pool's)
@@ -197,14 +197,14 @@ example of this submit command is
 
 .. code-block:: condor-submit
 
-    grid_resource = condor schedd.example.com machine1.example.com
+    grid_resource = condor ap1.example.org cm.example.org
 
 If the remote *condor_collector* is not listening on the standard port
 (9618), then the port it is listening on needs to be specified:
 
 .. code-block:: condor-submit
 
-    grid_resource = condor schedd.example.com machine1.example.com:12345
+    grid_resource = condor ap1.example.org cm.example.org:12345
 
 File transfer of a job's executable, ``stdin``, ``stdout``, and
 ``stderr`` are automatic. When other files need to be transferred using
@@ -250,7 +250,7 @@ command specifies the name of the ARC CE service as follows:
 
 .. code-block:: condor-submit
 
-    grid_resource = arc https://arc.example.com:443/arex/rest/1.0
+    grid_resource = arc https://ce1.example.com:443/arex/rest/1.0
 
 Only the hostname portion of the URL is required.
 Appropriate defaults will be used for the other components.
@@ -403,7 +403,7 @@ the command line.
 
 .. code-block:: console
 
-    $ condor_remote_cluster --add alice@login.example.edu slurm
+    $ condor_remote_cluster --add alice@login.example.com slurm
 
 Once this setup command finishes successfully, you can submit jobs for the
 remote batch system by including the username and hostname in the
@@ -411,7 +411,7 @@ remote batch system by including the username and hostname in the
 
 .. code-block:: condor-submit
 
-    grid_resource = batch slurm alice@login.example.edu
+    grid_resource = batch slurm alice@login.example.com
 
 Remote batch Job Submission via Reverse SSH
 '''''''''''''''''''''''''''''''''''''''''''
@@ -436,7 +436,7 @@ remote SSH setup.
 
 .. code-block:: console
 
-    $ condor_remote_cluster --add alice@login.example.edu slurm
+    $ condor_remote_cluster --add alice@login.example.com slurm
 
 Second, create an ssh key that's authorized to login to your account on
 your local machine and save the private key on the remote machine.
@@ -457,7 +457,7 @@ shell script like this:
 .. code-block:: bash
 
     #!/bin/bash
-    exec ssh -o "ServerAliveInterval 60" -o "BatchMode yes" -i ~/.ssh/id_rsa_rvgahp alice@submithost "/usr/sbin/rvgahp_proxy /tmp/alice.rvgahp.sock"
+    exec ssh -o "ServerAliveInterval 60" -o "BatchMode yes" -i ~/.ssh/id_rsa_rvgahp alice@ap1.example.com "/usr/sbin/rvgahp_proxy /tmp/alice.rvgahp.sock"
 
 Run this script manually to ensure it works.
 It should print a couple messages from the *rvgahp_proxy* started on your
@@ -483,7 +483,7 @@ command tells HTCondor to use the Reverse GAHP for the SSH connection.
 
 .. code-block:: condor-submit
 
-    grid_resource = batch slurm alice@login.example.edu --rvgahp-socket /tmp/alice.rvgahp.sock
+    grid_resource = batch slurm alice@login.example.com --rvgahp-socket /tmp/alice.rvgahp.sock
 
 Remote Submission to NERSC's Perlmutter HPC System
 ''''''''''''''''''''''''''''''''''''''''''''''''''

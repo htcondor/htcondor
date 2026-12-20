@@ -266,7 +266,7 @@ be set for tokens to be valid.
 
 .. code-block:: condor-config
 
-    LOCAL_CREDMON_TOKEN_AUDIENCE = https://example.com https://anotherserver.edu
+    LOCAL_CREDMON_TOKEN_AUDIENCE = https://example.com https://example.org
 
 Next, HTCondor must know the "issuer URL" that contains the pointer
 (``.well-known/openid-configuration``) to the public key file and the key id to
@@ -332,7 +332,7 @@ including the name in the configuration parameters:
 
 .. code-block:: condor-config
 
-    LOCAL_CREDMON_CHEMISTRY_ISSUER = https://chemistry.org/scitokens
+    LOCAL_CREDMON_CHEMISTRY_ISSUER = https://chemistry.example.com/scitokens
     LOCAL_CREDMON_CHEMISTRY_KEY_ID = xyz
 
 

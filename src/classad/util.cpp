@@ -29,6 +29,8 @@ using std::string;
 
 namespace classad {
 
+const int MAX_PARSER_DEPTH = 500;
+
 #ifdef WIN32
 #define BIGGEST_RANDOM_INT RAND_MAX
 int get_random_integer(void)

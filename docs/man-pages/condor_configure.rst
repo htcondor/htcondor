@@ -224,8 +224,8 @@ success, and it will exit with a nonzero value upon failure.
 Examples
 --------
 
-Install HTCondor on the machine (machine1@cs.wisc.edu) to be the pool's
-central manager. On machine1, within the directory that contains the
+Install HTCondor on the machine (cm.example.com) to be the pool's
+central manager. On cm.example.com, within the directory that contains the
 unzipped HTCondor distribution directories:
 
 .. code-block:: console
@@ -235,15 +235,15 @@ unzipped HTCondor distribution directories:
 This will allow the machine to submit and execute HTCondor jobs, in
 addition to being the central manager of the pool.
 
-To change the configuration such that machine2@cs.wisc.edu is an
+To change the configuration such that ep1.example.com is an
 execute-only machine (that is, a dedicated computing node) within a pool
-with central manager on machine1@cs.wisc.edu, issue the command on that
-machine2@cs.wisc.edu from within the directory where HTCondor is
+with central manager on cm.example.com, issue the command on that
+ep1.example.com from within the directory where HTCondor is
 installed:
 
 .. code-block:: console
 
-    $ condor_configure --central-manager=machine1@cs.wisc.edu --type=execute
+    $ condor_configure --central-manager=cm.example.com --type=execute
 
 To change the location of the :macro:`LOCAL_DIR` directory in the
 configuration file, do (from the directory where HTCondor is installed):

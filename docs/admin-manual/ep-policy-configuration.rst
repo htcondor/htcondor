@@ -980,12 +980,12 @@ disk. Something is likely wrong if the disk column says ``0.0B``.
 
     HOST                   DEVICE              PROVISION     DISK  LOOPBACK
 
-    ep1.chtc.wisc.edu      condor_vg           thick        0.0 B     false
-    ep2.chtc.wisc.edu      condor_vg           thick        1.2 TB    false
-    ep3.chtc.wisc.edu      condor_vg           thick        1.2 TB    false
-    ep4.chtc.wisc.edu      condor_vg/condor_lv thin         1.2 TB    false
-    ep5.chtc.wisc.edu      condor_vg/condor_lv thin         1.2 TB    false
-    ep6.chtc.wisc.edu      condor_vg/condor_lv thin         1.2 TB    false
+    ep1.example.com        condor_vg           thick        0.0 B     false
+    ep2.example.com        condor_vg           thick        1.2 TB    false
+    ep3.example.com        condor_vg           thick        1.2 TB    false
+    ep4.example.com        condor_vg/condor_lv thin         1.2 TB    false
+    ep5.example.com        condor_vg/condor_lv thin         1.2 TB    false
+    ep6.example.com        condor_vg/condor_lv thin         1.2 TB    false
 
 A misconfigured Execution Point may also result in broken resources which can
 be seen with the following :tool:`condor_status` query
@@ -4495,7 +4495,7 @@ the *condor_startd* finds the AP.  For example:
 .. code-block:: condor-config
 
     # Offer this machine's unclaimed slots to one specific AP.
-    STARTD_DIRECT_ATTACH_SCHEDD_NAME = submit.example.com
+    STARTD_DIRECT_ATTACH_SCHEDD_NAME = ap1.example.com
     STARTD_DIRECT_ATTACH_SCHEDD_POOL = cm.example.com
 
     # Offer slots soon after they become free.  The direct attach interval

@@ -150,6 +150,14 @@ StagingDirectoryFactory::make(
 	const std::filesystem::path & directory,
 	const std::string & catalogName
 ) const {
+	// We neglected to protect `CommonInputCatalogs` (or `RequestedCatalogs`),
+	// so a submitter may specify it.  We must therefore check for names which
+	// traverse the filesystem and reject them.
+	if(! isValidCatalogDirectoryName( catalogName )) {
+		dprintf( D_ERROR, "StagingDirectoryFactory::make() called with invalid catalog directory name (%s); aborting.\n", catalogName.c_str() );
+		return nullptr;
+	}
+
 	switch( this->typeToUse ) {
 		case StagingDirectoryType::Hardlink: {
 			auto * p = new HardlinkStagingDirectory( directory, catalogName );
@@ -247,15 +255,40 @@ StagingDirectoryFactory::type() const {
 const std::error_code ec_true =  std::error_code(0, std::system_category());
 const std::error_code ec_false = std::error_code(1, std::system_category());
 
+//
+// On Linux (and MacOS):
+//
+// This function (presently) creates
+// 		$(EXECUTE)/dir_<pid>/staging/<internal_catalog_name>
+// where  $(EXECUTE)/dir_<pid> is expected to already exist and be owned
+// the user we'll run the job as.  The directories `staging` and
+// `<internal_catalog_name> will be 0700 and owned by the user we'll run
+// the job as.  This permissions/ownership pair protects the common files
+// from snooping by other jobs in the same way we protect the job's
+// uncommon files.  The directory `staging` must be traversable by that
+// user so that file transfer works.
+//
+// (This function presently creates the staging directory in the "working
+// directory" because at some point we'd like to be able to store common
+// files in an LV, and that's where the LV is mounted.)
+//
+// See convertToStagingDirectory() for what we do after file tansfer
+// completes but before we run the job; note that we may transfer multiple
+// catalogs in the same starter.  Since we no longer chown `staging`,
+// this function can run entirely at user privilege.
+//
+// On Windows, this function creates the same directory, but the permissions
+// changes are no-ops and we skip the ownership changes.  This is consistent
+// with our treatment of uncommon files on Windows.
+//
 std::error_code
-createStagingDirectory( const std::filesystem::path & parentDir, const std::filesystem::path & stagingDir ) {
-	using std::filesystem::perms;
+createStagingDirectory( const std::filesystem::path & stagingDir ) {
+	TemporaryPrivSentry tps(PRIV_USER);
 
-	// We could check STARTER_NESTED_SCRATCH to see if we needed
-	// to create this directory as PRIV_CONDOR instead of PRIV_USER,
-	// but since we'd need to escalate to root to chown afterwards
-	// anyway, let's not duplicate code for now.
-	TemporaryPrivSentry tps(PRIV_ROOT);
+	using std::filesystem::perms;
+	// FIXME: We ignore this problem in a lot of places, but the parent_path()
+	// of `a/b/` is `a/b`, not `a`.
+	const std::filesystem::path & parentDir = stagingDir.parent_path();
 
 	std::error_code errorCode;
 	std::filesystem::create_directories( stagingDir, errorCode );
@@ -284,41 +317,17 @@ createStagingDirectory( const std::filesystem::path & parentDir, const std::file
 		return errorCode;
 	}
 
-#ifdef WINDOWS
-  	// On Linux, the purpose of this function is to prevent jobs which
-  	// didn't ask for this catalog from being able to see it.  On Windows,
-  	// execute directories aren't protected against this kind of snooping,
-  	// so there's no point in protecting the staging directory.
-  	//
-  	// Likewise, note that the preceding std::filesystem:permissions() calls
-  	// above seem to do nothing.
-#else
-	int rv = chown( parentDir.string().c_str(), get_user_uid(), get_user_gid() );
-	if( rv != 0 ) {
-		dprintf( D_ALWAYS, "Unable to change owner of directory %s, aborting: %s (%d)\n", parentDir.string().c_str(), strerror(errno), errno );
-		return std::error_code(errno, std::system_category());
-	}
-
-	rv = chown( stagingDir.string().c_str(), get_user_uid(), get_user_gid() );
-	if( rv != 0 ) {
-		dprintf( D_ALWAYS, "Unable to change owner of directory %s, aborting: %s (%d)\n", stagingDir.string().c_str(), strerror(errno), errno );
-		return std::error_code(errno, std::system_category());
-	}
-#endif
-
 	return ec_true;
 }
 
 
 //
-// Make each file 0444 and each directory (including the root) 0500.
-//
-// This allows root to hardlink each file into place (root can traverse
-// the directory tree even if the starters are running as different OS
-// accounts).  Since the file permisisons are 0444, they can be read, but
-// the source hardlink can not be deleted (because of ownership or that
-// the source directory isn't writable).  Simultaneously, the starter
-// will be able to clean up the destination hardlinks as normal.
+// Make each file 0444 and each directory (including the root) 0500.  This
+// prevents jobs running as any user other than the one the transfer job ran
+// as from accessing the files (because they don't have traversal permission),
+// but means anyone who does can create readable hardlinks.  That doesn't
+// prevent malfeasance if the transfer job user is re-used by another job,
+// but it's not any worse than the situation for uncommon files.
 //
 std::error_code
 convertToStagingDirectory(
@@ -390,22 +399,6 @@ convertToStagingDirectory(
 	#endif
 	}
 
-
-#ifdef WINDOWS
-	// See comment in createStagingDirectory().
-#else
-	{
-		TemporaryPrivSentry tpt(PRIV_ROOT);
-
-		auto parentDir = location.parent_path();
-		int rv = chown( parentDir.string().c_str(), get_condor_uid(), get_condor_gid() );
-		if( rv != 0 ) {
-			dprintf( D_ALWAYS, "Unable to change owner of directory %s, aborting: %s (%d)\n", parentDir.string().c_str(), strerror(errno), errno );
-			return std::error_code(errno, std::system_category());
-		}
-	}
-#endif
-
 	dprintf( D_ZKM, "convertToStagingDirectory(): end.\n" );
 	return ec_true;
 }
@@ -447,7 +440,7 @@ StagingDirectory::map_impl(
 
 	// We must be root (or the user the common files were transferred by) to
 	// traverse into the staging directory, which includes listing its
-	// contents, checking the permissions on its files, readin from those
+	// contents, checking the permissions on its files, reading from those
 	// files, or even seeing if the directory exists all (if we're
 	// not running in STARTER_NESTED_SCRATCH mode).
 	TemporaryPrivSentry tps(PRIV_ROOT);
@@ -799,7 +792,7 @@ bindMountContentsOfDirectoryInto(
 
 std::error_code
 StagingDirectory::create() {
-	return createStagingDirectory( this->parentDir, this->path() );
+	return createStagingDirectory( this->path() );
 }
 
 

@@ -77,7 +77,7 @@ than it might appear:
 
 The first three are written by the AP, and the fourth by each EP. All of them
 can also be pushed into Elasticsearch or OpenSearch with :tool:`condor_adstash`;
-see :ref:`admin-manual/monitoring:What is in the job archive`.
+see :docman:`What is in the job archive </admin-manual/monitoring:What is in the job archive>`.
 
 Separately, ``-daemon`` reads daemon rather than job ClassAds, and
 ``-userlog`` reads a job event log instead of any history file.
@@ -235,7 +235,7 @@ Options
 
 **-print-format** *filename*
     Read output formatting information from the given custom print format file.
-    See :doc:`/classads/print-formats` for more information about custom print format files.
+    See :docman:`Print Format Tables </classads/print-formats>` for more information about custom print format files.
 **-l/-long**
     Display ClassAds in long format.
 **-attributes** *Attribute[,Attribute,...]*
@@ -434,7 +434,7 @@ Query historical Job ClassAds from remote Schedd:
 
 .. code-block:: console
 
-    $ condor_history -name ap2.chtc.wisc.edu
+    $ condor_history -name ap2.example.com
 
 Query per run instance (epoch) historical Job ClassAds:
 
@@ -460,11 +460,11 @@ Query historical Job ClassAds from StartD:
 
     $ condor_history -startd
 
-Extract last 100 of user Greg's jobs to use for quicker queries:
+Extract the last 100 of user alice's jobs to use for quicker queries:
 
 .. code-block:: console
 
-    $ condor_history -extract subset.hist greg -limit 100
+    $ condor_history -extract subset.hist alice -limit 100
     $ condor_history -file subset.hist
 
 Query historical Schedd ClassAds:
@@ -477,7 +477,7 @@ Query historical Schedd ClassAds from a remote Schedd:
 
 .. code-block:: console
 
-    $ condor_history -name ap2.chtc.wisc.edu -daemon
+    $ condor_history -name ap2.example.com -daemon
 
 See Also
 --------

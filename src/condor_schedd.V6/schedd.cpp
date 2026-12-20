@@ -37,7 +37,6 @@
 #include "condor_uid.h"
 #include "get_daemon_name.h"
 #include "write_user_log.h"
-#include "access.h"
 #include "internet.h"
 #include "spooled_job_files.h"
 #include "generic_query.h"
@@ -3473,6 +3472,20 @@ Scheduler::act_on_ocu_create(const ClassAd &request) {
 		if ( ! request.LookupInteger(ATTR_OCU_TIME_LIMIT, time_limit) || time_limit <= 0) {
 			result.Assign(ATTR_RESULT, -1);
 			result.Assign(ATTR_ERROR_STRING, ATTR_OCU_TIME_LIMIT " must be a positive integer number of seconds");
+			return result;
+		}
+	}
+
+	// Optional: which jobs of other users may borrow this OCU's claim when
+	// its owner has nothing to run on it.  Evaluated with the claimed slot
+	// as MY and the borrowing job as TARGET; defaults to TARGET.OCUWilling.
+	// A string literal is almost certainly a quoting mistake (it could never
+	// evaluate to true), so refuse it rather than silently allow no borrowers.
+	if (ExprTree *borrower_reqs = request.Lookup(ATTR_OCU_BORROWER_REQUIREMENTS)) {
+		classad::Value val;
+		if (ExprTreeIsLiteral(borrower_reqs, val) && val.IsStringValue()) {
+			result.Assign(ATTR_RESULT, -1);
+			result.Assign(ATTR_ERROR_STRING, ATTR_OCU_BORROWER_REQUIREMENTS " must be a ClassAd expression, not a string");
 			return result;
 		}
 	}
@@ -7698,7 +7711,13 @@ Scheduler::updateGSICred(int cmd, Stream* s)
 			proxy_path = strdup(iwd.c_str());
 		}
 	}
-	if ( !proxy_path || strncmp(SpoolSpace.c_str(),proxy_path,SpoolSpace.length()) ) {
+		// The proxy must be a file directly in the job's spool directory
+		// (rewriteSpooledJobAd() leaves just the file name in the job ad).
+		// Comparing the beginning of the path is not enough: the job owner
+		// can edit the attribute, and SPOOLDIR/../.. begins with SPOOLDIR too.
+	const char *proxy_name = condor_basename(proxy_path);
+	if ( !proxy_path || condor_dirname(proxy_path) != SpoolSpace ||
+		 !proxy_name[0] || !strcmp(proxy_name,".") || !strcmp(proxy_name,"..") ) {
 		dprintf( D_AUDIT | D_ERROR_ALSO, *rsock, "updateGSICred(%d): failed, "
 			 "job %d.%d does not contain a gsi credential in SPOOL\n", 
 			 cmd, jobid.cluster, jobid.proc );
@@ -9144,22 +9163,24 @@ bool MainScheddNegotiate::scheduler_getRequestConstraints(PROC_ID job_id, ClassA
 
 
 // match_ad will be null when this is called from ScheddNegotiate::nextJob
+// this can get called with a null job when the job has been removed, or when doing direct attach
 bool MainScheddNegotiate::scheduler_skipJob(JobQueueJob * job, ClassAd *match_ad, bool & skip_all_such, const char * &because)
 {
-	int universe = CONDOR_UNIVERSE_MIN;
 	skip_all_such = false;
-	because = "job was removed";
-	if ( ! job || ! job->LookupInteger(ATTR_JOB_UNIVERSE, universe)) {
-		// this can happen if the job was removed while the negotiator was considering it.
-		return true;
-	}
-
 	// If we need to spawn a shadow and can't, then we can't use this match
-	if ((universe != CONDOR_UNIVERSE_GRID) && ! scheduler.canSpawnShadow()) {
+	if ( ! scheduler.canSpawnShadow()) {
 		because = "no more shadows";
 		skip_all_such = true;
 		return true;
 	}
+
+	because = "job was removed";
+	if ( ! job ) {
+		// this can happen if the job was removed while the negotiator was considering it.
+		// it can also happen when direct attach has no specific job to attach for.
+		return true;
+	}
+	int universe = job->Universe();
 
 	runnable_reason_code runnable_code;
 	if( ! Runnable(job, runnable_code) ) {
@@ -9268,24 +9289,15 @@ MainScheddNegotiate::scheduler_handleMatch(PROC_ID job_id,char const *claim_id, 
 	}
 
 	if (!is_ocu_request && !is_bundle_request && scheduler_skipJob(job, &match_ad, skip_all_such, because) && ! skip_all_such) {
-		// See if it is a real match for us
 
-		FindRunnableJob(job_id, &match_ad, getMatchUser(), getRemotePool(), /*is_ocu=*/false, /*is_new_match=*/true);
-
-		// we may have found a new job. but FindRunnableJob doesn't check to see
-		// if we hit the shadow limit, so we need to do that here.
-		if( job_id.cluster != -1 && job_id.proc != -1 ) {
-			int universe = CONDOR_UNIVERSE_MIN;
-			const OwnerInfo * powni = NULL;
-			GetJobAndInfo(job_id, universe, powni);
-			// If we need to spawn a shadow and can't, then we can't use this match
-			if ((universe != CONDOR_UNIVERSE_GRID) && ! scheduler.canSpawnShadow()) {
-				skip_all_such = true;
-				because = "no more shadows";
-			} else {
-				dprintf(D_MATCH,"%s %s to job %d.%d\n", for_a_job ? "Rematched" : "Matched",
-					slot_name, job_id.cluster, job_id.proc );
-			}
+		// can't use the passed-in job id, look for a new job for this match record
+		job_id = {-1,-1};
+		prio_rec * priorec = FindRunnableJob(&match_ad, getMatchUser(), getRemotePool(), /*is_ocu*/false, /*is_new_match*/true);
+		if (priorec) {
+			// assign the new jobid, and remember in the prio_rec that we have a tentative match for this job
+			job_id = priorec->id;
+			priorec->match_in_flight = true;
+			dprintf(D_MATCH,"%s %s to job %d.%d\n", for_a_job ? "Rematched" : "Matched", slot_name, job_id.cluster, job_id.proc );
 		}
 	}
 	if (skip_all_such) {
@@ -9865,8 +9877,7 @@ Scheduler::negotiate(int /*command*/, Stream* s)
 	for (auto prec = firstRec; prec != endRec && ! skip_negotiation; ++prec) {
 
 		// make sure job isn't flagged as not needing matching
-		if (prec->not_runnable || prec->matched)
-		{
+		if (prec->not_runnable) {
 			continue;
 		}
 
@@ -9882,6 +9893,16 @@ Scheduler::negotiate(int /*command*/, Stream* s)
 			 prec->job_prio > consider_jobprio_max )
 		{
 			continue;
+		}
+
+		// If job is flagged as having a match_in_flight, double check.
+		// If still true, skip it. Once a job actually enters the RUN state
+		// it will leave the prio_rec array or be not_runnable==true
+		if (prec->match_in_flight) {
+			prec->match_in_flight = scheduler.FindMrecByJobID(prec->id);
+			if (prec->match_in_flight) {
+				continue;
+			}
 		}
 
 		int auto_cluster_id;
@@ -10283,15 +10304,15 @@ Scheduler::contactStartd( ContactStartdArgs* args )
 
 		// We need an expanded job ad here so that the startd can see
 		// NegotiatorMatchExpr values.
-	ClassAd *jobAd;
+	std::unique_ptr<ClassAd> jobAd(nullptr);
 	if( mrec->is_dedicated ) {
-		jobAd = dedicated_scheduler.GetMatchRequestAd( mrec );
+		jobAd.reset(dedicated_scheduler.GetMatchRequestAd( mrec ));
 	}
 	else {
-		jobAd = GetExpandedJobAd(mrec->jid, false);
+		jobAd.reset(GetExpandedJobAd(mrec->jid, false));
 	}
 
-	if (! jobAd ) {
+	if ( ! jobAd) {
 		// if this request is an OCU, get the OCU request ad.
 		// not really a job ad, but close enough for claiming purposes
 
@@ -10299,7 +10320,7 @@ Scheduler::contactStartd( ContactStartdArgs* args )
 		OwnerInfo *ocu_owner = nullptr;
 		OCU *ocu = scheduler.getOCU(mrec->jid.cluster, &ocu_owner);
 		if (ocu) {
-			jobAd = new ClassAd(ocu->ad);
+			jobAd.reset(new ClassAd(ocu->ad));
 			// The startd takes the claim's user from the request.  Without
 			// it, the claimed slot has no RemoteUser, and the negotiator
 			// treats it as unclaimed: any job can match it, and the startd
@@ -10310,18 +10331,18 @@ Scheduler::contactStartd( ContactStartdArgs* args )
 		}
 	}
 
-	if (! jobAd && mrec->is_bundle ) {
+	if ( ! jobAd && mrec->is_bundle) {
 		// Likewise, if this claim is being held for a slot bundle, there is no
 		// job on it yet -- claim with the bundle's resource-request template,
 		// which is just one of the bundle's jobs.
 		BundleRequest *bundle = scheduler.getBundle(mrec->bundle_cluster);
 		if (bundle) {
-			jobAd = GetExpandedJobAd(bundle->rep_jid, false);
+			jobAd.reset(GetExpandedJobAd(bundle->rep_jid, false));
 			if (jobAd) { scheduler.stampBundleRequestAd(*jobAd, *bundle); }
 		}
 	}
 
-	if( ! jobAd ) {
+	if( ! jobAd) {
 			// The match rec may have been deleted by now if the job
 			// was put on hold in GetJobAd().  Capture the job id before
 			// we forget the match rec, so we can still describe it below.
@@ -10366,23 +10387,21 @@ Scheduler::contactStartd( ContactStartdArgs* args )
 					"StartupLimit blocked initially matched job %d.%d user=%s pool=%s blocked=%zu; searching fallback\n",
 					mrec->jid.cluster, mrec->jid.proc, mrec->user ? mrec->user : "<any>",
 					mrec->pool ? mrec->pool : "<none>", blocked.size());
-				PROC_ID replacement{-1, -1};
-				FindRunnableJob(replacement, mrec->my_match_ad, mrec->user, mrec->pool, mrec->is_ocu, /*is_new_match=*/true);
 
-				if ( ! JobQueueBase::IsJobId(replacement)) {
+				prio_rec * priorec = FindRunnableJob(mrec->my_match_ad, mrec->user, mrec->pool, mrec->is_ocu, /*is_new_match=*/true);
+				if ( ! priorec) {
 					dprintf(D_FULLDEBUG, "StartupLimit fallback search found no alternate job; releasing match %s\n", description.c_str());
-					delete jobAd;
 					DelMrec(mrec);
 					return;
 				}
+				PROC_ID replacement = priorec->id;
 
 				if (replacement != mrec->jid) {
 					dprintf(D_FULLDEBUG, "StartupLimit replacing job %d.%d with %d.%d for match %s\n",
 						mrec->jid.cluster, mrec->jid.proc, replacement.cluster, replacement.proc, description.c_str());
 					SetMrecJobID(mrec, replacement);
-					delete jobAd;
-					jobAd = GetExpandedJobAd(mrec->jid, false);
-					if (!jobAd) {
+					jobAd.reset(GetExpandedJobAd(mrec->jid, false));
+					if ( ! jobAd) {
 						dprintf(D_FULLDEBUG, "StartupLimit failed to load replacement job ad %d.%d; releasing match\n",
 							replacement.cluster, replacement.proc);
 						DelMrec(mrec);
@@ -10390,6 +10409,12 @@ Scheduler::contactStartd( ContactStartdArgs* args )
 					}
 					formatstr(description, "%s %d.%d", mrec->description(), mrec->jid.cluster, mrec->jid.proc);
 				}
+
+				// mark the prio_rec entry for this job as having a match_in_flight
+				// this tells ::negotiate to check for a match record and skip the entry
+				// when sending resource requests.  match_in_flight will stay true until
+				// the prio-rec array is rebuilt or FindRunnableJob checks it or ::negotiate checks it.
+				if (priorec) { priorec->match_in_flight = true; }
 			}
 		}
 	}
@@ -10403,14 +10428,13 @@ Scheduler::contactStartd( ContactStartdArgs* args )
 		// here as well.
 	if ( jobAd && mrec && mrec->my_match_ad )
 	{
-		if ( !ScheddNegotiate::fixupPartitionableSlot(jobAd,mrec->my_match_ad) ) {
+		if ( !ScheddNegotiate::fixupPartitionableSlot(jobAd.get(),mrec->my_match_ad) ) {
 			// The job classad does not have required attributes (such as 
 			// requested memory) to enable the startd to create a dynamic slot.
 			// Since this claim request is simply going to fail, lets throw
 			// this match away now (seems like we could do something better?) - 
 			// while it is not ideal to throw away the match in this instance,
 			// it is consistent with what we current do during negotiation.
-			delete jobAd;
 			DelMrec ( mrec );
 			return;
 		}
@@ -10468,15 +10492,13 @@ Scheduler::contactStartd( ContactStartdArgs* args )
 	}
 
 	startd->asyncRequestOpportunisticClaim(
-		jobAd,
+		jobAd.get(),
 		description.c_str(),
 		daemonCore->publicNetworkIpAddr(),
 		scheduler.aliveInterval(), opts,
 		STARTD_CONTACT_TIMEOUT, // timeout on individual network ops
 		deadline_timeout,       // overall timeout on completing claim request
 		cb );
-
-	delete jobAd;
 
 		// Now wait for callback...
 }
@@ -10509,20 +10531,6 @@ Scheduler::claimedStartd( DCMsgCallback *cb ) {
 	match->claim_requester = NULL;
 
 	if( !msg->claimed_startd_success() ) {
-		// Re-enable the job for matching in the PrioRec array
-		// TODO: remove the PrioRec matched field and use the one in the JobQueueJob instead
-		auto * rec = findInPrioRec(match->jid);
-		if (rec) {
-			rec->matched = false;
-		} else if (JobQueueBase::IsJobId(match->jid)) {
-			// The PrioRec array was rebuilt while this claim request was
-			// in flight, and the rebuild left the job out because it had
-			// a match record.  Nothing else will put it back until some
-			// unrelated job change dirties the array (or the periodic
-			// twenty-minute rebuild), so the job would sit idle and
-			// unmatched.  Force a rebuild instead.
-			DirtyPrioRecArray();
-		}
 		scheduler.DelMrec(match);
 		return;
 	}
@@ -10741,6 +10749,10 @@ Scheduler::claimedStartd( DCMsgCallback *cb ) {
 				if (ocu->ad.LookupString(ATTR_PROJECT_NAME, ocu_project) && ! ocu_project.empty()) {
 					const JobQueueProjectRec * pjrec = scheduler.find_projectinfo(ocu_project.c_str());
 					slot->m_added_attrs.Assign(ATTR_OCU_PROJECT, pjrec ? pjrec->Name() : ocu_project.c_str());
+				}
+				// And which other users' jobs may borrow it.
+				if (const ExprTree *borrower_reqs = ocu->ad.Lookup(ATTR_OCU_BORROWER_REQUIREMENTS)) {
+					slot->m_added_attrs.Insert(ATTR_OCU_BORROWER_REQUIREMENTS, borrower_reqs->Copy());
 				}
 				// m_added_attrs is reapplied whenever the match ad is refreshed
 				// from a new slot ad, so these survive that.
@@ -11313,11 +11325,16 @@ Scheduler::FindRunnableJobForClaim(match_rec* mrec, PROC_ID & new_job_id)
 		return findBundleJobForClaim(mrec, new_job_id);
 	}
 
+	prio_rec * priorec = nullptr;
 	if( mrec->my_match_ad && !ExitWhenDone ) {
-		FindRunnableJob(new_job_id,mrec->my_match_ad,mrec->user,mrec->pool, mrec->is_ocu, /*is_new_match=*/false);
+		priorec = FindRunnableJob(mrec->my_match_ad,mrec->user,mrec->pool,mrec->is_ocu, /*is_new_match=*/false);
 	}
 
-	if (new_job_id.proc == -1) {
+	if (priorec) {
+		new_job_id = priorec->id;
+		priorec->match_in_flight = true;
+	} else {
+		new_job_id = {-1,-1};
 		if (mrec->is_ocu) {
 			// If this is an OCU holder, we don't want to run a job, but
 			// we do want to keep the match record around so that we can
@@ -14651,14 +14668,15 @@ mark_job_running(const PROC_ID & job_id)
 	if (mrec && mrec->is_ocu) {
 		int ocu_cluster = mrec->ocu_originator.cluster;
 		bool ocu_wanted = false;
-		bool ocu_willing = false;
-		GetAttributeBool(job_id.cluster, job_id.proc, "OCUWanted",&ocu_wanted);
-		GetAttributeBool(job_id.cluster, job_id.proc, "OCUWilling", &ocu_willing);
+		GetAttributeBool(job_id.cluster, job_id.proc, ATTR_OCU_WANTED, &ocu_wanted);
 
+		// Any job on an OCU claim that doesn't want the OCU got there by
+		// satisfying the OCU's borrower requirements, which need not
+		// mention OCUWilling.
 		std::string ocu_attr_name;
 		if (ocu_wanted) {
 			ocu_attr_name = ATTR_OCU_OWNER_ACTIVATIONS;
-		} else if (ocu_willing) {
+		} else {
 			ocu_attr_name = ATTR_OCU_BORROWER_ACTIVATIONS;
 		}
 		
@@ -15230,15 +15248,14 @@ Scheduler::child_exit(int pid, int status)
 			int ocu_cluster = srec->match->ocu_originator.cluster;
 			int ocu_proc = srec->match->ocu_originator.proc;
 			bool ocu_wanted = false;
-			bool ocu_willing = false;
-			GetAttributeBool(srec->job_id.cluster, srec->job_id.proc, "OCUWanted",&ocu_wanted);
-			GetAttributeBool(srec->job_id.cluster, srec->job_id.proc, "OCUWilling", &ocu_willing);
+			GetAttributeBool(srec->job_id.cluster, srec->job_id.proc, ATTR_OCU_WANTED, &ocu_wanted);
 
+			// As at activation: anything but the owner's OCUWanted job is a borrower.
 			std::string ocu_attr_name;
 			if (ocu_wanted) {
-				ocu_attr_name = "OCUOwnerActivationTime";
-			} else if (ocu_willing) {
-				ocu_attr_name = "OCUBorrowerActivationTime";
+				ocu_attr_name = ATTR_OCU_OWNER_ACTIVATION_TIME;
+			} else {
+				ocu_attr_name = ATTR_OCU_BORROWER_ACTIVATION_TIME;
 			}
 			time_t ocu_start_time = 0;
 			time_t now = time(nullptr);
@@ -17684,11 +17701,9 @@ Scheduler::Register()
 			(CommandHandlercpp)&Scheduler::receive_startd_alive,
 			"receive_startd_alive", this, READ);
 
-	// Command handler for testing file access.  I set this as WRITE as we
-	// don't want people snooping the permissions on our machine.
-	daemonCore->Register_CommandWithPayload( ATTEMPT_ACCESS, "ATTEMPT_ACCESS",
-								  &attempt_access_handler,
-								  "attempt_access_handler", WRITE );
+	// Command handler for testing file access: ATTEMPT_ACCESS was removed
+	// Not a good use of the schedd's time (was a new connection for each file...<sigh>)
+
 #ifdef WIN32
 	// Command handler for stashing credentials.
 	daemonCore->Register_CommandWithPayload( STORE_CRED, "STORE_CRED",
@@ -18435,9 +18450,16 @@ Scheduler::AddMrec(
 		ASSERT(success);
 		job_ad = GetJobAd(jid);
 		if (job_ad) cluster_ad = job_ad->Cluster();
+
+		// Mark the job as matched so that when we try and claim leftovers
+		// we don't try and bind them to this job. The prio_rec array entry
+		// for this job will still exist until the job leaves IDLE state and the
+		// array is rebuilt, so we set this to tell FindRunnableJob to double-check
+		if (job_ad) { job_ad->run = JobRunnableState::Matched; }
 	} else if (JobQueueBase::IsClusterId(jid)) {
 		cluster_ad = GetClusterAd(jid.cluster);
 	}
+
 
 		// Update CurrentRank in the startd ad.  Why?  Because when we
 		// reuse this match for a different job (in
@@ -18776,6 +18798,8 @@ Scheduler::SetMrecJobID(match_rec *match, PROC_ID job_id) {
 		if(! success) {
 			dprintf( D_ALWAYS | D_BACKTRACE, "SetMrecJobID() called for job ID %d.%d, which could not be emplaced.\n", job_id.cluster, job_id.proc );
 		}
+		JobQueueJob* job = GetJobAd(match->jid);
+		if (job) { job->run = JobRunnableState::Matched; }
 		ASSERT(success);
 	}
 }
@@ -20818,7 +20842,6 @@ Scheduler::claimLocalStartd()
 	int number_of_claims = 0;
 	char claim_id[155];	
 	std::string slot_state;
-	char job_owner[200];
 
 	if ( NegotiationRequestTime==0 ) {
 		// We aren't expecting any negotiation cycle
@@ -20904,23 +20927,19 @@ Scheduler::claimLocalStartd()
 		}
 
 		PROC_ID matching_jobid;
-		matching_jobid.proc = -1;
-
-		FindRunnableJob(matching_jobid,&machine_ad,NULL, /*pool=*/nullptr, /*is_ocu=*/false, /*is_new_match=*/true);
-		if( matching_jobid.proc < 0 ) {
-				// out of jobs.  start over w/ the next startd ad.
+		prio_rec * priorec = FindRunnableJob(&machine_ad, /*user*/nullptr, /*pool*/nullptr, /*is_ocu*/false, /*is_new_match*/true);
+		if ( ! priorec) {
+			// out of jobs.  start over w/ the next startd ad.
 			continue;
 		}
-		ClassAd *jobad = GetJobAd( matching_jobid.cluster, matching_jobid.proc );
-		ASSERT( jobad );
-
-		job_owner[0]='\0';
-		jobad->LookupString(attr_JobUser,job_owner,sizeof(job_owner));
-		ASSERT(job_owner[0]);
+		priorec->match_in_flight = true;
+		matching_jobid = priorec->id;
+		JobQueueJob *job = GetJobAd( matching_jobid.cluster, matching_jobid.proc );
+		ASSERT( job );
 
 		match_rec* mrec = AddMrec( claim_id, startd_addr, matching_jobid, &machine_ad,
-						job_owner,	// special Owner name
-						NULL			// optional negotiator name
+						job->ownerinfo->Name(),	// Owner/User name
+						nullptr // optional negotiator (pool) name, null for local pool
 						);
 
 		if( mrec ) {		

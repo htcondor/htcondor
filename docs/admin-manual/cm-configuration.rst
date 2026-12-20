@@ -653,7 +653,7 @@ and match it on the central manager:
 
 .. code-block:: condor-config
 
-    NEGOTIATOR_PRIORITY_SUBMITTER_CONSTRAINT = ScheddName == "physics-ap.example.com"
+    NEGOTIATOR_PRIORITY_SUBMITTER_CONSTRAINT = ScheddName == "ap2.example.com"
     NEGOTIATOR_PRIORITY_SLOT_CONSTRAINT = Partition == "physics"
 
 With a slot constraint, the priority round's fair share is figured over
@@ -699,7 +699,7 @@ Interactions with Other Policies
   .. code-block:: condor-config
 
       PREEMPTION_REQUIREMENTS = ($(PREEMPTION_REQUIREMENTS)) && \
-          (MY.RemoteScheddName =!= "physics-ap.example.com")
+          (MY.RemoteScheddName =!= "ap2.example.com")
 
 Monitoring the Priority Round
 """""""""""""""""""""""""""""
@@ -1578,8 +1578,8 @@ machines.
 
     ## THE FOLLOWING MUST BE IDENTICAL ON ALL CENTRAL MANAGERS
 
-    CENTRAL_MANAGER1 = cm1.domain.name
-    CENTRAL_MANAGER2 = cm2.domain.name
+    CENTRAL_MANAGER1 = cm1.example.com
+    CENTRAL_MANAGER2 = cm2.example.com
     CONDOR_HOST = $(CENTRAL_MANAGER1), $(CENTRAL_MANAGER2)
 
     # Since we're using shared port, we set the port number to the shared
@@ -1624,8 +1624,8 @@ The following shared-port configuration is for the machines that will not be cen
 
 .. code-block:: condor-config
 
-    CENTRAL_MANAGER1 = cm1.domain.name
-    CENTRAL_MANAGER2 = cm2.domain.name
+    CENTRAL_MANAGER1 = cm1.example.com
+    CENTRAL_MANAGER2 = cm2.example.com
     CONDOR_HOST = $(CENTRAL_MANAGER1), $(CENTRAL_MANAGER2)
 
 The following configuration sets fixed port numbers for the central
@@ -1644,8 +1644,8 @@ manager machines.
     ## For simplicity in writing other expressions, define a variable
     ## for each potential central manager in the pool.
     ## These are samples.
-    CENTRAL_MANAGER1 = cm1.domain.name
-    CENTRAL_MANAGER2 = cm2.domain.name
+    CENTRAL_MANAGER1 = cm1.example.com
+    CENTRAL_MANAGER2 = cm2.example.com
     ## A list of all potential central managers in the pool.
     CONDOR_HOST = $(CENTRAL_MANAGER1),$(CENTRAL_MANAGER2)
 
@@ -1750,8 +1750,8 @@ identical for the fixed- and shared- port cases.
 
     ## For simplicity define a variable for each potential central manager
     ## in the pool.
-    CENTRAL_MANAGER1 = cm1.domain.name
-    CENTRAL_MANAGER2 = cm2.domain.name
+    CENTRAL_MANAGER1 = cm1.example.com
+    CENTRAL_MANAGER2 = cm2.example.com
     ## List of all potential central managers in the pool
     CONDOR_HOST = $(CENTRAL_MANAGER1),$(CENTRAL_MANAGER2)
 

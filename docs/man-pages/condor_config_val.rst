@@ -57,7 +57,7 @@ In general, modifying a host's configuration with *condor_config_val*
 requires the ``CONFIG`` access level, which is disabled on all hosts by
 default. Administrators have more fine-grained control over which access
 levels can modify which settings. See
-the :doc:`/admin-manual/security` section for more details on
+the :docman:`Security </admin-manual/security>` section for more details on
 security settings. Further, security considerations require proper
 settings of configuration variables :macro:`SETTABLE_ATTRS_<PERMISSION-LEVEL>`,
 :macro:`ENABLE_PERSISTENT_CONFIG`, and :macro:`ALLOW_CONFIG`
@@ -190,7 +190,7 @@ Options
     files; it is ignored when querying a daemon.
  **use** *category* [*:set name* ] [**-expand** ]
     Display information about configuration templates (see
-    :ref:`admin-manual/introduction-to-configuration:configuration templates`).
+    :docman:`Configuration Templates </admin-manual/introduction-to-configuration:configuration templates>`).
     Specifying only a *category* will list the *template_names*
     available for that category. Specifying a *category* and a
     *template_name* will display the definition of that configuration
@@ -211,37 +211,37 @@ Examples
 
 Here is a set of examples to show a sequence of operations using
 *condor_config_val*. To request the *condor_schedd* daemon on host
-perdita to display the value of the :macro:`MAX_JOBS_RUNNING` configuration
+ap1 to display the value of the :macro:`MAX_JOBS_RUNNING` configuration
 variable:
 
 .. code-block:: console
 
-       $ condor_config_val -name perdita -schedd MAX_JOBS_RUNNING 
+       $ condor_config_val -name ap1 -schedd MAX_JOBS_RUNNING
        500
 
-To request the *condor_schedd* daemon on host perdita to set the value
+To request the *condor_schedd* daemon on host ap1 to set the value
 of the :macro:`MAX_JOBS_RUNNING` configuration variable to the value 10.
 
 .. code-block:: console
 
-       $ condor_config_val -name perdita -schedd -set "MAX_JOBS_RUNNING = 10" 
+       $ condor_config_val -name ap1 -schedd -set "MAX_JOBS_RUNNING = 10"
        Successfully set configuration "MAX_JOBS_RUNNING = 10" on 
-       schedd perdita.cs.wisc.edu <192.0.2.32:52067>.
+       schedd ap1.example.com <192.0.2.43:52067>.
 
 A command that will implement the change just set in the previous
 example.
 
 .. code-block:: console
 
-       $ condor_reconfig -schedd perdita 
-       Sent "Reconfig" command to schedd perdita.cs.wisc.edu
+       $ condor_reconfig -schedd ap1
+       Sent "Reconfig" command to schedd ap1.example.com
 
 A re-check of the configuration variable reflects the change
 implemented:
 
 .. code-block:: console
 
-       $ condor_config_val -name perdita -schedd MAX_JOBS_RUNNING 
+       $ condor_config_val -name ap1 -schedd MAX_JOBS_RUNNING
        10
 
 To set the configuration variable :macro:`MAX_JOBS_RUNNING` back to what it
@@ -249,24 +249,24 @@ was before the command to set it to 10:
 
 .. code-block:: console
 
-       $ condor_config_val -name perdita -schedd -unset MAX_JOBS_RUNNING 
+       $ condor_config_val -name ap1 -schedd -unset MAX_JOBS_RUNNING
        Successfully unset configuration "MAX_JOBS_RUNNING" on 
-       schedd perdita.cs.wisc.edu <192.0.2.32:52067>.
+       schedd ap1.example.com <192.0.2.43:52067>.
 
 A command that will implement the change just set in the previous
 example.
 
 .. code-block:: console
 
-       $ condor_reconfig -schedd perdita 
-       Sent "Reconfig" command to schedd perdita.cs.wisc.edu
+       $ condor_reconfig -schedd ap1
+       Sent "Reconfig" command to schedd ap1.example.com
 
 A re-check of the configuration variable reflects that variable has gone
-back to is value before initial set of the variable:
+back to its value before the initial set of the variable:
 
 .. code-block:: console
 
-       $ condor_config_val -name perdita -schedd MAX_JOBS_RUNNING 
+       $ condor_config_val -name ap1 -schedd MAX_JOBS_RUNNING
        500
 
 Getting a list of template_names for the **role** configuration

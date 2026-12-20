@@ -203,7 +203,7 @@ For earlier versions, something like the following will work.
 
 
     c = htcondor2.Collector()
-    query = "'Machine == 'ep.condor.example'"
+    query = "'Machine == 'ep1.example.com'"
     # The current locate projection.
     projection = ['Name', 'Machine', 'AddressV1', 'MyAddress', 'CondorVersion', 'CondorPlatform']
     r = c.query( htcondor2.AdType.Startd, query, projection )

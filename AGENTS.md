@@ -278,6 +278,7 @@ HTCondor manual lives in `docs/` (Sphinx RST format).
 - `docs/apis/` - API documentation (Python, etc.)
 - `docs/man-pages/` - Command-line tool manpages
 -- New man-pages in docs/man-pages should follow the template in docs/man-pages/man-page.template
+- Do not edit the Jupyter notebooks (`.ipynb`) in `docs/apis/python-bindings/tutorials/`. They are produced elsewhere, so changes made here are lost; leave them out of docs-wide changes, even ones that would otherwise apply to them (such as replacing real hostnames or IP addresses).
 
 ### IP Addresses and Hostnames in Examples
 
@@ -292,6 +293,42 @@ Use made-up hostnames rather than real machine names, based on the reserved docu
 Avoid `example.edu` (not reserved). Keep real names for services readers need, such as `htcondor.org`.
 
 Make a best effort to keep hostname/IP pairings consistent: always within an example, and across the docs where an existing pairing is easy to find. Don't get hung up on this or rewrite unrelated examples to achieve it.
+
+Current pairings used in the docs (reuse these instead of searching the docs; when you add a new host or give one an address, add it here). IPv6 addresses reuse the last IPv4 octet: `2001:db8::` for `example.com` (i.e. `ap1.example.com` is `2001:db8::43`, `[2001-db8--43]` in a sinful string), `2001:db8:1::` for `example.org`, and `2001:db8:2::` for `example.net`.
+
+| Host | IPv4 | Use |
+|------|------|-----|
+| `ccb.example.com` | `192.0.2.5` | Connection broker |
+| `cm.example.com` | `192.0.2.10` | Central manager |
+| `cm1.example.com`, `cm2.example.com` | `192.0.2.11`, `192.0.2.12` | High availability central managers |
+| `credd.example.com` | `192.0.2.15` | *condor_credd* host |
+| `ce1.example.com` | `192.0.2.20` | HTCondor-CE / grid entry point |
+| `login.example.com` | `192.0.2.30` | Login node |
+| `ap1.example.com` ... `ap4.example.com` | `192.0.2.43` ... `192.0.2.46` | Access Points |
+| `data.example.com` | `192.0.2.80` | File transfer / web / object storage |
+| `cloudboxdrive.example.com` | `192.0.2.81` | Cloud storage service (OAuth examples) |
+| `chemistry.example.com` | `192.0.2.82` | Token issuer of a department |
+| `www.example.com` | `192.0.2.85` | Generic web server |
+| `epN.example.com` | `192.0.2.(100+N)` | Execution Points (`ep1` is `192.0.2.101`) |
+| `gpu-ep1.example.com` | `192.0.2.110` | EP with GPUs |
+| `bigcheese.physics.example.com` | `192.0.2.150` | Admin workstation (ALLOW/DENY examples) |
+| `biggercheese.example.com` | `192.0.2.151` | Admin workstation (ALLOW/DENY examples) |
+| `laptop.example.com` | `192.0.2.200` | A user's own machine |
+| `desktop.example.com` | `192.0.2.201` | A user's desktop machine |
+| `cm.example.org` | `198.51.100.10` | Second pool's central manager |
+| `ce1.example.org` | `198.51.100.20` | Second pool's CE |
+| `login.example.org` | `198.51.100.30` | Partner site's login node |
+| `ap1.example.org` | `198.51.100.43` | Second pool's / partner's AP |
+| `www.example.org` | `198.51.100.80` | Outside web server (transfer examples) |
+| `ep1.example.org` | `198.51.100.101` | Second pool's / partner's EP |
+| `missing.example.org` | none | A host that does not resolve |
+| `issuer.example.net` | `203.0.113.30` | Outside token issuer |
+| `untrusted.example.net` | `203.0.113.66` | Host to deny in security examples |
+| `s3.example.net` | `203.0.113.80` | Outside S3 provider |
+
+Department or site domains used as `UID_DOMAIN`, Kerberos realms, or ALLOW/DENY patterns: `physics.example.com`, `math.example.com`, `lab.example.com`, `cs.example.com`, `ee.example.com`, `engr.example.com`, `site1.example.net`, `site2.example.net`.
+
+Examples about private networks or NAT use a separate range for the private side (e.g. `198.51.100.3` behind a NAT at `192.0.2.1` in `docs/admin-manual/networking.rst`; the CCB example in `docs/dev/cedar-rfc/03-transport.md` puts the broker at `203.0.113.5`).
 
 See `docs/STYLE.md` for the full list of suggested hostnames and their uses.
 

@@ -198,7 +198,7 @@ properties necessary for an unattended install.
     set ARGS=%ARGS% RUNJOBS="C"
     set ARGS=%ARGS% VACATEJOBS="Y"
     set ARGS=%ARGS% SUBMITJOBS="Y"
-    set ARGS=%ARGS% CONDOREMAIL="you@yours.com"
+    set ARGS=%ARGS% CONDOREMAIL="admin@example.com"
     set ARGS=%ARGS% SMTPSERVER="smtp.localhost"
     set ARGS=%ARGS% ALLOWREAD="*"
     set ARGS=%ARGS% ALLOWWRITE="*"
@@ -211,7 +211,7 @@ properties necessary for an unattended install.
     set ARGS=%ARGS% VMMEMORY="128"
     set ARGS=%ARGS% VMMAXNUMBER="$(NUM_CPUS)"
     set ARGS=%ARGS% VMNETWORKING="N"
-    REM set ARGS=%ARGS% LOCALCONFIG="http://my.example.com/condor_config.$(FULL_HOSTNAME)"
+    REM set ARGS=%ARGS% LOCALCONFIG="http://data.example.com/condor_config.$(FULL_HOSTNAME)"
 
     msiexec /qb /l* condor-install-log.txt /i condor-8.0.0-133173-Windows-x86.msi %ARGS%
 

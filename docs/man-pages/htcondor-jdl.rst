@@ -15,12 +15,12 @@ Submit Description File Commands
 --------------------------------
 
 Note: more information on submitting HTCondor jobs can be found here:
-:doc:`/users-manual/submitting-a-job`.
+:docman:`Submitting a Job </users-manual/submitting-a-job>`.
 
 The *condor_submit* language supports multi-line
 values in commands. The syntax is the same as the configuration language
 (see more details here: 
-:ref:`admin-manual/introduction-to-configuration:multi-line values`).
+:docman:`Multi-Line Values </admin-manual/introduction-to-configuration:multi-line values>`).
 
 Each submit description file describes one or more clusters of jobs to
 be placed in the HTCondor execution pool. All jobs in a cluster must
@@ -448,7 +448,7 @@ BASIC COMMANDS
     Note that the priority setting in an HTCondor submit file will be
     overridden by *condor_dagman* if the submit file is used for a node
     in a DAG, and the priority of the node within the DAG is non-zero
-    (see  :ref:`DAG Node Priorities` for more details).
+    (see  :docman:`DAG Node Priorities <ref:DAG Node Priorities>` for more details).
 
  :subcom-def:`queue` [**<int expr>** ]
     Places zero or more copies of the job into the HTCondor queue.
@@ -606,7 +606,7 @@ BASIC COMMANDS
     it must evaluate to a constant at submit time.  A limit less than 1 will be treated
     as unlimited.  The *condor_schedd* can be configured to
     have a materialization limit as well, the lower of the two limits will be used.
-    (see  :ref:`users-manual/submitting-a-job:submitting lots of jobs` for more details).
+    (see  :docman:`Submitting Lots of Jobs </users-manual/submitting-a-job:submitting lots of jobs>` for more details).
 
  :subcom-def:`max_idle` = <limit>
     Submit jobs as a late materialization factory and instruct the *condor_schedd*
@@ -615,7 +615,7 @@ BASIC COMMANDS
     it must evaluate to a constant at submit time.  Jobs in the Held state are
     considered to be Idle for this limit.  A limit of less than 1 will prevent jobs from being materialized
     although the factory will still be submitted to the *condor_schedd*.
-    (see  :ref:`users-manual/submitting-a-job:submitting lots of jobs` for more details).
+    (see  :docman:`Submitting Lots of Jobs </users-manual/submitting-a-job:submitting lots of jobs>` for more details).
 
 COMMANDS FOR MATCHMAKING
 
@@ -896,7 +896,7 @@ COMMANDS FOR MATCHMAKING
 
     View the requirements of a job which has already been submitted
     (along with everything else about the job ClassAd) with the command
-    *condor_q -l*; see the command reference for :doc:`/man-pages/condor_q`.
+    *condor_q -l*; see the command reference for :docman:`condor_q`.
     Also, see the HTCondor Users Manual for complete information on the syntax
     and available attributes that can be used in the ClassAd expression.
 
@@ -1141,7 +1141,7 @@ FILE TRANSFER COMMANDS
 
  :subcom-def:`skip_if_dataflow` = <True | False>
     A boolean value that defaults to ``False``.  When ``True``,
-    marks this job as a :ref:`dataflow` job.  Dataflow jobs are
+    marks this job as a :docman:`dataflow <ref:dataflow>` job.  Dataflow jobs are
     marked as completed and skipped if all of their output files
     exist and have newer modification dates than all of the input files,
     similar to how the "make" program works.
@@ -1278,7 +1278,7 @@ FILE TRANSFER COMMANDS
 
  :subcom-def:`transfer_common_input` = < file1,file2,file... >
     As :subcom:`transfer_input_files`, except that the specified files or URLS
-    are common across more than one job.  See :ref:`common_file_transfer`.
+    are common across more than one job.  See :docman:`Common Files <ref:common_file_transfer>`.
 
  :subcom-def:`require_common_files` = <True | False>
     When ``True`` and the job uses :subcom:`transfer_common_input`, the job
@@ -1405,7 +1405,7 @@ FILE TRANSFER COMMANDS
 
  :subcom-def:`transfer_plugins` = < tag=plugin ; tag2,tag3=plugin2 ... >
     Specifies the file transfer plugins
-    (see :doc:`../admin-manual/file-and-cred-transfer`)
+    (see :docman:`Third Party/Delegated file, credential and checkpoint transfer </admin-manual/file-and-cred-transfer>`)
     that should be transferred along with
     the input files prior to invoking file transfer plugins for files specified in
     *transfer_input_files*. *tag* should be a URL prefix that is used in *transfer_input_files*,
@@ -1472,7 +1472,7 @@ POLICY COMMANDS
  :subcom-def:`allowed_execute_duration` = <integer>
     The longest time for which a job may be executing in seconds. Jobs which
     exceed this duration will go on hold, with hold code 47.
-    (see :ref:`codes-other-values/hold-reason-codes:Hold Reason Codes` )
+    (see :docman:`Hold Reason Codes </codes-other-values/hold-reason-codes:Hold Reason Codes>` )
 
     This time does not include file-transfer time.  Jobs which self-checkpoint 
     have this long to write out each checkpoint.
@@ -1484,7 +1484,7 @@ POLICY COMMANDS
     The longest time for which a job may continuously be in the running state,
     in seconds. Jobs which exceed this duration will go on hold, with hold
     code 46.
-    (see :ref:`codes-other-values/hold-reason-codes:Hold Reason Codes` )
+    (see :docman:`Hold Reason Codes </codes-other-values/hold-reason-codes:Hold Reason Codes>` )
     Exiting the running state resets the job duration used by this command.
 
     This command is intended to help minimize the time wasted by jobs
@@ -1543,7 +1543,7 @@ POLICY COMMANDS
     The exit code which indicates that the executable has exited after
     successfully taking a checkpoint.  The checkpoint will transferred
     and the executable restarted.  See
-    :ref:`users-manual/self-checkpointing-applications:Self-Checkpointing Applications` for details.
+    :docman:`Self-Checkpointing Applications </users-manual/self-checkpointing-applications:Self-Checkpointing Applications>` for details.
 
  :subcom-def:`hold` = <True | False>
     If **hold** is set to ``True``, then the submitted job will be
@@ -2794,7 +2794,7 @@ ADVANCED COMMANDS
     allows the job to use :tool:`condor_chirp` to access files on the access
     point and to read and write the job ClassAd. Sets job ClassAd attribute
     ``WantIOProxy``. The default is ``False``. See
-    :doc:`../users-manual/chirp`.
+    :docman:`Chirp: custom updates to the AP </users-manual/chirp>`.
 
  :subcom-def:`run_as_owner` = <True | False>
     A boolean value that causes the job to be run under the login of the
@@ -2802,7 +2802,7 @@ ADVANCED COMMANDS
     execute machines. On Unix platforms, this defaults to ``True``, and
     on Windows platforms, it defaults to ``False``. May not be used with
     **load_profile**.
-    See the :doc:`../platform-specific/microsoft-windows`-specific
+    See the :docman:`Microsoft Windows </platform-specific/microsoft-windows>`-specific
     documentation for administrative details to support this option on
     that platform.
 
@@ -2886,7 +2886,7 @@ ADVANCED COMMANDS
     above. Often, the command name does not directly correspond to an
     attribute name; furthermore, many submit commands result in actions
     more complex than simply setting an attribute or attributes. See
-    :doc:`/classad-attributes/job-classad-attributes`
+    :docman:`Job ClassAd Attributes </classad-attributes/job-classad-attributes>`
     for a list of HTCondor job attributes.
 
 MACROS AND COMMENTS

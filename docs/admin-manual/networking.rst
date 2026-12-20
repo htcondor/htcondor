@@ -103,14 +103,14 @@ variables that tell HTCondor where to listen. Instead of
 
 .. code-block:: condor-config
 
-    CONDOR_HOST = machX.cs.wisc.edu
+    CONDOR_HOST = cm.example.com
     COLLECTOR_HOST = $(CONDOR_HOST)
 
 the configuration might be
 
 .. code-block:: condor-config
 
-    CONDOR_HOST = machX.cs.wisc.edu
+    CONDOR_HOST = cm.example.com
     COLLECTOR_HOST = $(CONDOR_HOST):9650
 
 If a non standard port is defined, the same value of :macro:`COLLECTOR_HOST`
@@ -126,7 +126,7 @@ argument can optionally be given a port number. For example:
 
 .. code-block:: console
 
-            $ condor_status -pool foo.bar.org:1234
+            $ condor_status -pool cm.example.org:1234
 
 Using a Dynamically Assigned Port for the *condor_collector*
 '''''''''''''''''''''''''''''''''''''''''''''''''''''''''''''
@@ -280,10 +280,10 @@ case the network topology might look something like this:
     NAT --> Condor
 
     subgraph Firewall
-    Condor[Condor\nDaemon\n@10.1.2.3]
+    Condor[Condor\nDaemon\n@198.51.100.3]
     end
 
-Thus, our HTCondor daemon has an address of 10.1.2.3, but in order
+Thus, our HTCondor daemon has an address of 198.51.100.3, but in order
 to route IP traffic to it, we need to send packets to address 192.0.2.1
 The configuration parameter :macro:`TCP_FORWARDING_HOST` does just this.
 In this case, on the HTCondor daemon side, setting
@@ -514,18 +514,18 @@ Given that the interfaces are up and functioning, and they have good
 host/domain names associated with them here is how to configure
 HTCondor:
 
-In this example, ``farm-server.farm.org`` maps to the private interface.
+In this example, ``cm.example.com`` maps to the private interface.
 In the central manager's global (to the cluster) configuration file:
 
 .. code-block:: condor-config
 
-    CONDOR_HOST = farm-server.farm.org
+    CONDOR_HOST = cm.example.com
 
 In the central manager's local configuration file:
 
 .. code-block:: condor-config
 
-    NETWORK_INTERFACE = <IP address of farm-server.farm.org>
+    NETWORK_INTERFACE = <IP address of cm.example.com>
     NEGOTIATOR = $(SBIN)/condor_negotiator
     COLLECTOR = $(SBIN)/condor_collector
     DAEMON_LIST = MASTER, COLLECTOR, NEGOTIATOR, SCHEDD, STARTD
@@ -677,7 +677,7 @@ network causes registration with the CCB server as in the example:
 .. code-block:: condor-config
 
       CCB_ADDRESS = $(COLLECTOR_HOST)
-      PRIVATE_NETWORK_NAME = cs.wisc.edu
+      PRIVATE_NETWORK_NAME = example.com
 
 The definition of :macro:`PRIVATE_NETWORK_NAME` ensures that all
 communication between nodes within the private network continues to

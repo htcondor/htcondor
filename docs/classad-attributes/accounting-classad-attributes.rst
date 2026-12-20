@@ -37,7 +37,7 @@ to see the full set of raw accounting ads, run the command:
 
 :classad-attribute-def:`Name`
     The fully qualified name of the user or accounting group. It will be
-    of the form ``name@submit.domain``.
+    of the form ``user@domain``, for example ``alice@example.com``.
 
 :classad-attribute-def:`Priority`
     The current effective priority of this user.

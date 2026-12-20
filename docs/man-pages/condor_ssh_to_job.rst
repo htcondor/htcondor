@@ -179,20 +179,20 @@ Examples
 .. code-block:: console
 
     $ condor_ssh_to_job 32.0 
-    Welcome to slot2@tonic.cs.wisc.edu! 
+    Welcome to slot2@ep1.example.com!
     Your condor job is running with pid(s) 65881. 
     $ gdb -p 65881
     (gdb) where 
     ... 
     $ logout
-    Connection to condor-job.tonic.cs.wisc.edu closed.
+    Connection to condor-job.ep1.example.com closed.
 
 To upload or download files interactively with *sftp*:
 
 .. code-block:: console
 
     $ condor_ssh_to_job -ssh sftp 32.0 
-    Connecting to condor-job.tonic.cs.wisc.edu... 
+    Connecting to condor-job.ep1.example.com...
     sftp> ls 
     ... 
     sftp> get outputfile.dat

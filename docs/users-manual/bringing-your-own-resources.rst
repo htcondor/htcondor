@@ -96,7 +96,7 @@ the ``scp`` command:
 
 .. code-block:: console
 
-    $ scp annex-example.tar login.hpc.org:
+    $ scp annex-example.tar login.example.org:
 
 3. Lease the Resources
 ''''''''''''''''''''''
@@ -189,7 +189,7 @@ itself what resources it is running on.
 .. code-block:: console
 
 	$ htcondor job resources 123
-	Job is using annex 'example', resource slot1_1@br011.ib.bridges2.psc.edu.
+	Job is using annex 'example', resource slot1_1@ep1.example.org.
 
 6. Terminate the Resource Lease
 '''''''''''''''''''''''''''''''
