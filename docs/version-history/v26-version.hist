@@ -59,6 +59,10 @@
   when the submit was using late materialization in the *condor_schedd*.
   :jira:`4156`
 
+- Fixed a bug where the *condor_starter* could crash on Windows when a common files transfer was
+  used on a file with a filename that had non ANSI characters.
+  :jira:`4161`
+
 *** 26.0.3 bugs
 
 - The kernel tuning script run by the :tool:`condor_master` (see
