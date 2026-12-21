@@ -1,4 +1,4 @@
-*** 26.0.3 bugs
+*** 26.0.4 bugs
 
 - Fixed a bug when Hierarchical Group quotas are enabled in the
   negotiator, group surplus is enabled, and all groups are using
@@ -18,6 +18,12 @@
   immediately at job exit time, instead of waiting for the *condor_schedd*
   to restart.
   :jira:`4096`
+
+- Fixed a bug in :tool:`condor_adstash` where stuck history subprocesses
+  would keep adstash from exiting even when a timeout was set. Adstash
+  now escalates its attempts to stop timed out processes and logs any
+  processes that remain stuck (i.e. are in uninterruptible sleep).
+  :jira:`3909`
 
 - Fixed several bugs in :py:meth:`htcondor2.Credd.check_user_service_creds`
   that caused it to always raise an exception.  Also fixed the
@@ -57,17 +63,7 @@
   used on a file with a filename that had non ANSI characters.
   :jira:`4161`
 
-*** 26.0.2 bugs
-
-- :tool:`condor_tail` should now work on files larger than 2 Gb in size.
-  :jira:`4008`
-
-- Fixed a bug in :macro:`ENVIRONMENT_FOR_Assigned<name>` where it did 
-  not replace the matched text. 
-  :jira:`4052`
-
-- Fixed several bugs that prevented OCU claims from being made.
-  :jira:`4073
+*** 26.0.3 bugs
 
 - The kernel tuning script run by the :tool:`condor_master` (see
   :macro:`ENABLE_KERNEL_TUNING`) now sets ``/proc/sys/vm/dirty_bytes``
