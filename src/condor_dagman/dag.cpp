@@ -29,6 +29,7 @@
 
 // Local DAGMan includes
 #include "condor_common.h"
+#include <algorithm>
 #include "condor_attributes.h"
 #include "dag.h"
 #include "debug.h"
@@ -2409,11 +2410,11 @@ Dag::DFSVisit(Node * node, int depth)
 
 	// the height of a node is the minumum recursion depth at which we first visited it
 	// the height of the graph is the maximum of the node depths
-	_graph_height = MAX(_graph_height, depth);
+	_graph_height = std::max(_graph_height, depth);
 
 	// with width is the sum of nodes at a given depth, the overall width is the max of those
 	_graph_widths[depth] += 1;
-	_graph_width = MAX(_graph_width, _graph_widths[depth] += 1);
+	_graph_width = std::max(_graph_width, _graph_widths[depth]);
 	
 	// visit the children of the current node, marking their first visitation order
 	if ( ! node->NoChildren()) {
@@ -3318,7 +3319,7 @@ Dag::LogEventNodeLookup(const ULogEvent* event, bool &submitEventIsSane)
 	// NOOP ID hash table below. Otherwise a fake ID can be reused after
 	// recovery and trip the hash table ASSERTs.
 	if (_recovery && NodeIsNoop(condorID)) {
-		_recoveryMaxfakeID = MAX(_recoveryMaxfakeID, GetIndexID(condorID));
+		_recoveryMaxfakeID = std::max(_recoveryMaxfakeID, GetIndexID(condorID));
 	}
 
 	// if this is a job whose submit event we've already seen, we
