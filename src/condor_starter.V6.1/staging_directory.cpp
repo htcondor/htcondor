@@ -631,27 +631,34 @@ CopyStagingDirectory::entry_is_file(
 	const std::filesystem::path & relative_path,
 	const std::string & log_prefix
 ) {
-    std::error_code ec;
+	std::error_code ec;
 
 	std::filesystem::copy(
 		stagingDir / relative_path, sandbox / relative_path,
-		// To make sure that each proc sees its proc-specific files,
-		// common files should never overwrite uncommon ones.  Presently,
-		// we implement this by doing common file mapping after uncommon
-		// file transfer, so don't ever set this.
-		/* std::filesystem::copy_options::overwrite_existing | */
 		std::filesystem::copy_options::copy_symlinks,
 		ec
 	);
-	if( ec.value() != 0 ) {
-		dprintf( D_ALWAYS,
-			"%s: Failed to copy %s to %s: %s (%d)\n", log_prefix.c_str(),
-			(stagingDir / relative_path).string().c_str(),
-			(sandbox / relative_path).string().c_str(),
-			ec.message().c_str(), ec.value()
-		);
+	switch( ec.value() ) {
+		case 0:
+			break;
 
-		return ec;
+		case EEXIST:
+			dprintf( D_ALWAYS,
+				"%s: Did not copy %s to %s: %s (%d)\n", log_prefix.c_str(),
+				(stagingDir / relative_path).string().c_str(),
+				(sandbox / relative_path).string().c_str(),
+				ec.message().c_str(), ec.value()
+			);
+			break;
+
+		default:
+			dprintf( D_ALWAYS,
+				"%s: Failed to copy %s to %s: %s (%d)\n", log_prefix.c_str(),
+				(stagingDir / relative_path).string().c_str(),
+				(sandbox / relative_path).string().c_str(),
+				ec.message().c_str(), ec.value()
+			);
+			return ec;
 	}
 
 	return ec_true;
