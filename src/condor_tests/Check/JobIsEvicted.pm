@@ -48,6 +48,13 @@ $evicted = sub
 	# that we got here.
 	my %info = @_;
 	my $cluster = $info{"cluster"};
+	# The condor_rm below can itself produce a second eviction event
+	# (e.g. if the job was rescheduled after an early eviction), so
+	# only remove the job on the first eviction we see.
+	if( -e $eviction_flag_file ) {
+		CondorTest::debug("Job $cluster was evicted again; already removed.\n",1);
+		return;
+	}
 	CondorTest::debug("Job $cluster was evicted.  Good!\n",1);
 	open( EVICTION_FLAG_FILE, ">$eviction_flag_file" ) || die "error writing to $eviction_flag_file: $!\n";
 	close( EVICTION_FLAG_FILE );
