@@ -94,6 +94,9 @@ one per DAG.  You can work around this limitation by submitting a
 As with common container images, your jobs should spend less time (on average)
 transferring your common files and more time actually running.
 
+Files specified by your common input will be replaced by files specified
+in subcom:`transfer_input_files`.
+
 Data Slots
 """"""""""
 
