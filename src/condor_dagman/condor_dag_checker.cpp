@@ -21,6 +21,7 @@
 #include "condor_config.h"
 #include "dag_parser.h"
 
+#include <algorithm>
 #include <set>
 #include <vector>
 #include <filesystem>
@@ -358,7 +359,7 @@ private:
 		node.visited = true;
 
 		widths[depth]++;
-		height = MAX(depth + 1, height);
+		height = std::max(static_cast<uint32_t>(depth + 1), height);
 
 		if ( ! node.children.empty()) {
 			if (widths.size() - 1 <= depth) { widths.emplace_back(0); }
