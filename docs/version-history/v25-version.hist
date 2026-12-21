@@ -1,5 +1,11 @@
 *** 25.0.18 bugs
 
+- Fixed a bug where DAGMan could reuse the job ID of a ``NOOP`` node or
+  a node skipped via ``PRE_SKIP`` after being restarted in recovery mode.
+  This caused DAGMan to fail with an assertion error, and to keep failing
+  on every restart.
+  :jira:`4164`
+
 - Fixed a bug where a *condor_schedd* with a very large number of users
   each with a large number of Unix supplementary groups could get into
   a state where it could not start any jobs until the *condor_schedd* was

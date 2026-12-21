@@ -989,14 +989,8 @@ void
 Dag::ProcessSubmitEvent(Node *node, bool recovery, bool &submitEventIsSane) {
 	if ( ! node) { return; }
 
-	// If we're in recovery mode, we need to keep track of the
-	// maximum subprocID for NOOP jobs, so we can start out at
-	// the next value instead of zero.
-	if (recovery) {
-		if (NodeIsNoop(node->GetID())) {
-			_recoveryMaxfakeID = MAX(_recoveryMaxfakeID, GetIndexID(node->GetID()));
-		}
-	}
+	// Note: the maximum fake (NOOP/PRE_SKIP) ID seen during recovery
+	// is tracked in LogEventNodeLookup() for every event type.
 
 	if (node->IsWaiting()) {
 		debug_printf(DEBUG_QUIET, "Error: DAG semantics violated! Node %s was submitted but has unfinished parents!\n",
@@ -3315,6 +3309,17 @@ Dag::LogEventNodeLookup(const ULogEvent* event, bool &submitEventIsSane)
 
 	Node *node = nullptr;
 	CondorID condorID(event->cluster, event->proc, event->subproc);
+
+	// Every event DAGMan writes for NOOP nodes and PRE_SKIP nodes carries a
+	// fake ID handed out from a single counter. While recovering, remember the
+	// largest fake ID in the log so the counter restarts after it. This must
+	// happen here, for every event type and whether or not the node is found
+	// or the event is later rejected, because the IDs are entered into the
+	// NOOP ID hash table below. Otherwise a fake ID can be reused after
+	// recovery and trip the hash table ASSERTs.
+	if (_recovery && NodeIsNoop(condorID)) {
+		_recoveryMaxfakeID = MAX(_recoveryMaxfakeID, GetIndexID(condorID));
+	}
 
 	// if this is a job whose submit event we've already seen, we
 	// can simply use the job ID to look up the corresponding DAG
