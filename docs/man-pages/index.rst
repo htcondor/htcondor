@@ -242,15 +242,17 @@ Other
     condor_ssl_fingerprint
     htcondor
 
+.. raw:: html
+
+	<script src="../_static/js/tool-mindmap.js" defer></script>
+
 .. hidden::
+
+    Internal Commands
+    -----------------
 
     .. toctree::
         :maxdepth: 1
         :glob:
-        :caption: Internal
 
         condor_dagman
-
-.. raw:: html
-
-	<script src="../_static/js/tool-mindmap.js" defer></script>

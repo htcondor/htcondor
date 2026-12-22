@@ -709,7 +709,7 @@ example:
 
 .. code-block:: condor-submit
 
-    transfer_output_remaps = "myresults.dat = http://destination-server.com/myresults.dat"
+    transfer_output_remaps = "myresults.dat = http://data.example.com/myresults.dat"
 
 We use an HTTP PUT request to perform the upload, so the user is
 responsible for making sure that the destination server accepts PUT
@@ -724,12 +724,12 @@ download. Each credential ``cred`` should be placed in a file in
 ``$_CONDOR_CREDS/cred.use``. Then in order to use that credential for a
 download, append its name to the beginning of the URL protocol along
 with a + symbol. For example, to download the file
-https://download.com/bar using the ``cred`` credential, specify the
+https://data.example.com/bar using the ``cred`` credential, specify the
 following in the submit file:
 
 .. code-block:: condor-submit
 
-    transfer_input_files = cred+https://download.com/bar
+    transfer_input_files = cred+https://data.example.com/bar
 
 If your credential file has an underscore in it,
 the underscore must be replaced in the ``transfer_input_files`` URL
@@ -737,7 +737,7 @@ with a ".", e.g. for ``$_CONDOR_CREDS/cred_local.use``:
 
 .. code-block:: condor-submit
 
-    transfer_input_files = cred.local+https://download.com/bar
+    transfer_input_files = cred.local+https://data.example.com/bar
 
 Otherwise, the credential file must have a name that only contains
 alphanumeric characters (a-z, A-Z, 0-9) and/or ``-``,
@@ -752,7 +752,7 @@ you can request files using that token by doing:
 
     use_oauth_services = mytokens
 
-    transfer_input_files = mytokens+https://download.com/bar
+    transfer_input_files = mytokens+https://data.example.com/bar
 
 If you add an optional handle to the token name,
 append the handle name to the token name in the URL with a ".":
@@ -763,7 +763,7 @@ append the handle name to the token name in the URL with a ".":
     mytokens_oauth_permissions_personal =
     mytokens_oauth_permissions_group =
 
-    transfer_input_files = mytokens.personal+https://download.com/bar, mytokens.group+https://download.com/foo
+    transfer_input_files = mytokens.personal+https://data.example.com/bar, mytokens.group+https://data.example.com/foo
 
 Note that in the above token-with-a-handle case,
 the token files will be stored in the job
@@ -913,8 +913,8 @@ key files described above.
 
     s3_access_key_id_file = /home/example/secrets/accessKeyID
     s3_secret_access_key_file = /home/example/secrets/secretAccessKey
-    transfer_input_files = s3://some.other-s3-provider.org/my-bucket/large-input.file
-    transfer_output_remaps = "large-output.file = s3://some.other-s3-provider.org/my-bucket/large-output.file"
+    transfer_input_files = s3://s3.example.net/my-bucket/large-input.file
+    transfer_output_remaps = "large-output.file = s3://s3.example.net/my-bucket/large-output.file"
 
 If you need to specify a region, you may do so using :subcom:`aws_region[with non-AWS S3 cloud]`,
 despite the name.

@@ -30,8 +30,8 @@ have the request ID communicated out-of-band and verify it matches the expected,
 request contents, ensuring the request's authenticity.
 
 By default, users can only approve requests for their own identity (that is, a user
-authenticating as ``bucky@cs.wisc.edu`` can only approve token requests for the identity
-``bucky@cs.wisc.edu``).  Users with ``ADMINISTRATOR`` authorization can approve any
+authenticating as ``bucky@example.com`` can only approve token requests for the identity
+``bucky@example.com``).  Users with ``ADMINISTRATOR`` authorization can approve any
 request.
 
 If you want to approve multiple requests at once, do not provide the **-reqid** flag;
@@ -69,10 +69,10 @@ To approve the tokens at the default *condor_collector*, one-by-one:
 .. code-block:: console
 
     $ condor_token_request_approve                                                                                               
-    RequestedIdentity = "bucky@cs.wisc.edu"
+    RequestedIdentity = "bucky@example.com"
     AuthenticatedIdentity = "anonymous@ssl"
-    PeerLocation = "192.0.2.42"
-    ClientId = "bird.cs.wisc.edu-516"
+    PeerLocation = "192.0.2.43"
+    ClientId = "ap1.example.com-516"
     RequestId = "8414912"
 
     To approve, please type 'yes'

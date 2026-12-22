@@ -172,7 +172,7 @@ on all HTCondor nodes.
 
 .. code-block:: condor-config
 
-    CREDD_HOST = credd.cs.wisc.edu
+    CREDD_HOST = credd.example.com
     CREDD_CACHE_LOCALLY = True
 
     STARTER_ALLOW_RUNAS_OWNER = True
@@ -215,7 +215,7 @@ pushed out for each Windows machine using a command of the form
 
 .. code-block:: console
 
-      $ condor_store_cred add -c -n exec01.cs.wisc.edu
+      $ condor_store_cred add -c -n ep1.example.com
 
 Once the pool password is distributed, but before submitting jobs, all
 machines must reevaluate their configuration, so execute

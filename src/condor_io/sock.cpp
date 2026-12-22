@@ -70,6 +70,15 @@ void dprintf ( int flags, const Sock & sock, const char *fmt, ... )
     va_end( args );
 }
 
+// the FormerSock is so we can dprintf using a sock identifier after the sock is gone.
+void dprintf ( int flags, const FormerSock & sock, const char *fmt, ... )
+{
+	va_list args;
+	va_start( args, fmt );
+	_condor_dprintf_va( flags|D_IDENT, (DPF_IDENT)sock.ident, fmt, args );
+	va_end( args );
+}
+
 unsigned int Sock::m_nextUniqueId = 1;
 
 Sock::Sock() : Stream(), _policy_ad(NULL) {
@@ -896,6 +905,22 @@ int Sock::bind(condor_protocol proto, bool outbound, int port, bool loopback, co
 		}
 		addr.set_port((unsigned short)port);
 
+#if defined(IP_BIND_ADDRESS_NO_PORT)
+		// For an outbound TCP socket on a dynamic port, let connect() pick
+		// the local port instead of bind().
+		//
+		// Until connect(), getsockname() reports port 0;
+		// enter_connected_state() discards any self address cached
+		// before then.
+		if (outbound && port == 0 && type() == Stream::reli_sock) {
+			int on = 1;
+			if (!setsockopt(IPPROTO_IP, IP_BIND_ADDRESS_NO_PORT, &on, sizeof(on))) {
+				dprintf(D_FULLDEBUG, "Sock::bind - failed to set IP_BIND_ADDRESS_NO_PORT (errno=%d, %s)\n",
+				        errno, strerror(errno));
+			}
+		}
+#endif
+
 #ifndef WIN32
 		priv_state old_priv;
 		if(port > 0 && port < 1024) {
@@ -1600,6 +1625,10 @@ bool
 Sock::enter_connected_state(char const *op)
 {
 	_state = sock_connect;
+		// Our local port may have been assigned only by connect() (see
+		// IP_BIND_ADDRESS_NO_PORT in bind()), so drop any self address
+		// cached while it still read as port 0.
+	addr_changed();
 	if( IsDebugLevel( D_NETWORK ) ) {
 		dprintf( D_NETWORK, "%s bound to %s fd=%d peer=%s\n",
 				 op, get_sinful(), _sock, get_sinful_peer() );

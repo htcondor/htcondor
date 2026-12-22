@@ -1,4 +1,9 @@
-*** 26.3.0 features
+*** 26.3.1 features
+
+- Set TCP socket option IP_BIND_ADDRESS_NO_PORT to allow for more shadows
+  to run without *condor_shared_port* and to avoid problems with TIME_WAIT
+  sockets on restart.
+  :jira:`4160`
 
 - Remote history queries from :tool:`condor_history` **-name** and the new
   ``users``, ``jobs``, ``batchnames``, ``batchids``, and ``dagids`` filters of
@@ -16,7 +21,15 @@
   of job events, and has new **-alt-screen**/**-no-alt-screen** options.
   :jira:`4148`
 
-*** 26.3.0 bugs
+- Container universe jobs can now run without file transfer, by setting
+  :subcom:`should_transfer_files` to ``NO``, when the Access Point and
+  Execution Point share a filesystem.  The :subcom:`container_image` is
+  used in place, whether given as a relative or an absolute path.  This
+  also applies when :subcom:`should_transfer_files` is ``IF_NEEDED`` and
+  the job runs without file transfer.
+  :jira:`4153`
+
+*** 26.3.1 bugs
 
 - Remote history queries are now answered as the condor user instead of root.
   :jira:`4006`
@@ -64,159 +77,22 @@
   value of ``True``.
   :jira:`4104`
 
-*** 26.3.0 bugs
-
 - Fixed a bug where if the *condor_schedd* crashed hard, any *condor_dagman*
   processes running would not notice their parent had gone away, and would
   keep running.  If the *condor_schedd* then restarted, it would try to
   start a new instance of *condor_dagman*, which would fail to start.
   :jira:`4139`
 
-*** 26.0.3 bugs
-
-- Fixed a bug when Hierarchical Group quotas are enabled in the
-  negotiator, group surplus is enabled, and all groups are using
-  their full quota, and the *condor_schedd* restarts and
-  successfully reconnects jobs.  New jobs in those groups would not
-  get matched until all reconnected jobs completed.
-  :jira:`4152`
-
-- Fixed a rare bug that would cause the *condor_procd*, and then
-  all other daemons to hang. This would only happen on systems
-  that do not use cgroups.  That is, glideins, personal condors,
-  and other non-root Linux systems.
-  :jira:`4105`
-
-- Fixed an unlikely bug where if a local universe starter crashes,
-  the *condor_schedd* now cleans up the job's scratch directory
-  immediately at job exit time, instead of waiting for the *condor_schedd*
-  to restart.
-  :jira:`4096`
-
-*** 26.3.0 bugs
-
 - HTCondor now uses CCB streaming mode whenever the target's contact is
   tunneled through more than one Connection Broker. This allows a public AP
   to correctly connect to an EP behind a nested tunnel.
   :jira:`4102`
 
-*** 26.2.0 features
-
-- Administrators can now cap the DAGMan throttles that users may set via
-  new configuration options such as :macro:`DAGMAN_MAX_JOBS_IDLE_CEILING`
-  and :macro:`DAGMAN_USER_LOG_SCAN_INTERVAL_FLOOR`. These options may only
-  be set in the HTCondor system configuration. DAGMan will exit with an error
-  if they are set via :macro:`USER_CONFIG_FILE` or ``_CONDOR_`` environment
-  variables, and ignores them in a DAG specific configuration file.
-  :jira:`3963`
-
-- The :tool:`htcondor annex` commands *create* and *add* are now treated
-  equivalently and can be issued before any jobs for the named annex have
-  been submitted.
-  :jira:`3931`
-
-- Docker Universe jobs on AMD GPU machines should now be able to see 
-  the AMD GPU devices.
-  :jira:`4047`
-
-- When running as root on a cgroup v2 system, if a GPU job is allocated
-  an NVIDIA MIG device, hide all the GPUs not part of the allocated MIGs.
-  :jira:`3978`
-
-- Enhance :tool:`condor_gpu_discovery` to publish MIG-specific
-  gpu attributes when running on a mig-enabled NVidia gpu.
-  :jira:`3978`
-
-- Add submit commands for **batch** grid :subcom:`universe` jobs to
-  specify the number of cpus and machines for the job:
-  :subcom:`batch_cpu_count`, :subcom:`batch_node_count`,
-  :subcom:`batch_cpus_per_node`, and :subcom:`batch_whole_nodes`.
-  Setting :subcom:`request_cpus` to a value greater than ``1`` is now
-  equivalent to setting :subcom:`batch_cpu_count` to the given value and
-  setting :subcom:`batch_node_count` to ``1``.
-  :jira:`4053`
-
-- :tool:`condor_gpu_discovery` now publishes a ``Vendor`` property
-  for each GPU, such as ``"NVIDIA"`` or ``"AMD"``, so that jobs and
-  HTCondor itself can tell GPU types apart.
-  :jira:`4007`
-
-- When running Docker universe jobs, the execute event is now logged
-  when the container is *started*, not when it is *created*.  The
-  container start may take some time, so this makes various statistics
-  more accurate, and allows :tool:`condor_ssh_to_job` to have a better
-  idea when the container is actually running.
-  :jira:`3966`
-
-- Docker universe jobs now have :ad-attr:`DockerImageHash` recorded
-  in the job ad for provenance reasons.
-  :jira:`974`
-
-- The shared-port id of the primary daemons (i.e. the master and its
-  immediate children) now matches their name in the ``DAEMON_LIST`` and
-  don't change when the daemons restart.
-  :jira:`3984`
-
-- The *condor_shadow* now sets :ad-attr:`JobReconnectedDate` to the current
-  time in the job ad whenever it successfully reconnects to the
-  *condor_starter*.
-  :jira:`4013`
-
-- :tool:`condor_history` and :tool:`condor_q` now include :ad-attr:`JobBatchName`,
-  :ad-attr:`DAGNodeName`, :ad-attr:`JobStartDate`, :ad-attr:`JobCurrentStartExecutingDate`,
-  :ad-attr:`NumJobCompletions` in the resulting ClassAds generated from a
-  user log provided by the ``-userlog`` option.
-  :jira:`4081`
-
-- The *condor_starter* now advertises :ad-attr:`HasCgroup` as ``True``
-  when jobs on that execution point will be placed in a per-job cgroup.
-  The ``CgroupEnforced`` attribute, which the *condor_startd*
-  advertised in the slot ad of a running job, has been removed.
-  :jira:`3995`
-
-- The job ad now includes :ad-attr:`ActivationRequestMemory`, the value
-  :ad-attr:`RequestMemory` evaluated to when the job's most recent
-  activation started, so the memory each activation actually requested
-  is recorded in the job epoch history and the job history even when
-  :ad-attr:`RequestMemory` is an expression.
-  :jira:`4062`
-
-- The job ad now includes :ad-attr:`CurrentWastedMemoryGBHours`, the
-  gigabyte-hours of requested but unused memory so far in the job's
-  current activation, updated as the job runs, and
-  :ad-attr:`LastWastedMemoryGBHours`, its final value for the most
-  recent activation to have ended.
-  :jira:`4062`
-  
-- Added new submit commands :subcom:`organized_output`, :subcom:`organized_output_directory`
-  and :subcom:`organized_output_pattern` which is a simplified way to put the output
-  of the jobs in a joblist into a separate subdirectory for each job.
-  :jira:`3618`
-
-- :tool:`condor_history` now accepts ``-dagid``, ``-batchid``, and ``-batchname``
-  to query all jobs belonging to a DAGMan workflow or job batch. These queries
-  use the :ref:`archive-librarian` database when available.
-  :jira:`4041`
-
-*** 26.2.0 bugs
-
-- Fix several bugs that causes :ad-attr:`CPUsUsage` to be incorrect
-  while the job was running.  It was always correct in the history
-  file.
-  :jira:`4044`
-
-- Removed the old DAG file parser and the ``DAGMAN_USE_OLD_FILE_PARSER``
-  config knob from *condor_dagman* and :tool:`condor_submit_dag`.
-  :jira:`3971`
-
-- Fixed a bug that caused file transfer to fail when the AP and EP had
-  different preferences for whether to use IPv4 or IPv6.
-  :jira:`4101`
-
-- Fixed a bug where HTCondor would use IPv4 to initiate a network
-  connection despite configuration parameter :macro:`ENABLE_IPV4`
-  being set to ``False``, and likewise for IPv6.
-  :jira:`3970`
+- Fixed a bug in :tool:`condor_adstash` where stuck history subprocesses
+  would keep adstash from exiting even when a timeout was set. Adstash
+  now escalates its attempts to stop timed out processes and logs any
+  processes that remain stuck (i.e. are in uninterruptible sleep).
+  :jira:`3909`
 
 - Fixed several bugs in :py:meth:`htcondor2.Credd.check_user_service_creds`
   that caused it to always raise an exception.  Also fixed the
@@ -239,21 +115,193 @@
   that node's job again.  This bug was introduced in HTCondor 23.5.2.
   :jira:`4134`
 
+- Fixed a problem with handling of :subcom:`container_image` that can result
+  in the container being transferred twice if containers are treated as common files
+  but not all input files are common files.
+  :jira:`3968`
+
 - Fixed a bug where :tool:`condor_wait` would omit the ``ReturnValue`` when
   echoing the terminate event for a job that terminated normally with a negative exit code.
   :jira:`4130`
 
-*** 26.0.2 bugs
+- Fixed a bug where use of :subcom:`run_as_owner` would cause jobs to fail to materialize
+  when the submit was using late materialization in the *condor_schedd*.
+  :jira:`4156`
 
-- :tool:`condor_tail` should now work on files larger than 2 Gb in size.
-  :jira:`4008`
+*** 26.0.4 bugs
 
-- Fixed a bug in :macro:`ENVIRONMENT_FOR_Assigned<name>` where it did 
-  not replace the matched text. 
-  :jira:`4052`
+- Fixed a bug when Hierarchical Group quotas are enabled in the
+  negotiator, group surplus is enabled, and all groups are using
+  their full quota, and the *condor_schedd* restarts and
+  successfully reconnects jobs.  New jobs in those groups would not
+  get matched until all reconnected jobs completed.
+  :jira:`4152`
 
-- Fixed several bugs that prevented OCU claims from being made.
-  :jira:`4073`
+- Fixed a rare bug that would cause the *condor_procd*, and then
+  all other daemons to hang. This would only happen on systems
+  that do not use cgroups.  That is, glideins, personal condors,
+  and other non-root Linux systems.
+  :jira:`4105`
+
+- Fixed an unlikely bug where if a local universe starter crashes,
+  the *condor_schedd* now cleans up the job's scratch directory
+  immediately at job exit time, instead of waiting for the *condor_schedd*
+  to restart.
+  :jira:`4096`
+
+*** 26.2.2 features
+
+- Added new submit commands :subcom:`organized_output`, :subcom:`organized_output_directory`
+  and :subcom:`organized_output_pattern` which is a simplified way to put the output
+  of the jobs in a joblist into a separate subdirectory for each job.
+  :jira:`3618`
+
+- Enhance :tool:`condor_gpu_discovery` to publish MIG-specific
+  gpu attributes when running on a mig-enabled NVidia gpu.
+  :jira:`3978`
+
+- When running as root on a cgroup v2 system, if a GPU job is allocated
+  an NVIDIA MIG device, hide all the GPUs not part of the allocated MIGs.
+  :jira:`3978`
+
+- :tool:`condor_gpu_discovery` now publishes a ``Vendor`` property
+  for each GPU, such as ``"NVIDIA"`` or ``"AMD"``, so that jobs and
+  HTCondor itself can tell GPU types apart.
+  :jira:`4007`
+
+- Docker Universe jobs on AMD GPU machines should now be able to see 
+  the AMD GPU devices.
+  :jira:`4047`
+
+- The job ad now includes :ad-attr:`CurrentWastedMemoryGBHours`, the
+  gigabyte-hours of requested but unused memory so far in the job's
+  current activation, updated as the job runs, and
+  :ad-attr:`LastWastedMemoryGBHours`, its final value for the most
+  recent activation to have ended.
+  :jira:`4062`
+
+- The job ad now includes :ad-attr:`ActivationRequestMemory`, the value
+  :ad-attr:`RequestMemory` evaluated to when the job's most recent
+  activation started, so the memory each activation actually requested
+  is recorded in the job epoch history and the job history even when
+  :ad-attr:`RequestMemory` is an expression.
+  :jira:`4062`
+  
+- Add submit commands for **batch** grid :subcom:`universe` jobs to
+  specify the number of cpus and machines for the job:
+  :subcom:`batch_cpu_count`, :subcom:`batch_node_count`,
+  :subcom:`batch_cpus_per_node`, and :subcom:`batch_whole_nodes`.
+  Setting :subcom:`request_cpus` to a value greater than ``1`` is now
+  equivalent to setting :subcom:`batch_cpu_count` to the given value and
+  setting :subcom:`batch_node_count` to ``1``.
+  :jira:`4053`
+
+- The :tool:`htcondor annex` commands *create* and *add* are now treated
+  equivalently and can be issued before any jobs for the named annex have
+  been submitted.
+  :jira:`3931`
+
+- Add submit command :subcom:`annex_name`, which intendicates that the
+  jobs are intended to run on EPs of the named annex.
+  Add submit command :subcom:`restrict_to_annex`, which specifies whether
+  these jobs can run only on EPs of the named annex, or can also run on
+  non-annex EPs.
+  Add new configuration parameter :macro:`ANNEX_RESTRICT_JOB_DEFAULT`,
+  which sets the default value for :subcom:`restrict_to_annex`.
+  :jira:`2015`
+
+- Removed the old DAG file parser and the ``DAGMAN_USE_OLD_FILE_PARSER``
+  config knob from *condor_dagman* and :tool:`condor_submit_dag`.
+  :jira:`3971`
+
+- Administrators can now cap the DAGMan throttles that users may set via
+  new configuration options such as :macro:`DAGMAN_MAX_JOBS_IDLE_CEILING`
+  and :macro:`DAGMAN_USER_LOG_SCAN_INTERVAL_FLOOR`. These options may only
+  be set in the HTCondor system configuration. DAGMan will exit with an error
+  if they are set via :macro:`USER_CONFIG_FILE` or ``_CONDOR_`` environment
+  variables, and ignores them in a DAG specific configuration file.
+  :jira:`3963`
+
+- :tool:`condor_history` and :tool:`condor_q` now include :ad-attr:`JobBatchName`,
+  :ad-attr:`DAGNodeName`, :ad-attr:`JobStartDate`, :ad-attr:`JobCurrentStartExecutingDate`,
+  :ad-attr:`NumJobCompletions` in the resulting ClassAds generated from a
+  user log provided by the ``-userlog`` option.
+  :jira:`4081`
+
+- :tool:`condor_history` now accepts ``-dagid``, ``-batchid``, and ``-batchname``
+  to query all jobs belonging to a DAGMan workflow or job batch. These queries
+  use the :ref:`archive-librarian` database when available.
+  :jira:`4041`
+
+- When running Docker universe jobs, the execute event is now logged
+  when the container is *started*, not when it is *created*.  The
+  container start may take some time, so this makes various statistics
+  more accurate, and allows :tool:`condor_ssh_to_job` to have a better
+  idea when the container is actually running.
+  :jira:`3966`
+
+- Docker universe jobs now have :ad-attr:`DockerImageHash` recorded
+  in the job ad for provenance reasons.
+  :jira:`974`
+
+- The shared-port id of the primary daemons (i.e. the master and its
+  immediate children) now matches their name in the ``DAEMON_LIST`` and
+  don't change when the daemons restart.
+  :jira:`3984`
+
+- The *condor_shadow* now sets :ad-attr:`JobReconnectedDate` to the current
+  time in the job ad whenever it successfully reconnects to the
+  *condor_starter*.
+  :jira:`4013`
+
+- The *condor_starter* now advertises :ad-attr:`HasCgroup` as ``True``
+  when jobs on that execution point will be placed in a per-job cgroup.
+  The ``CgroupEnforced`` attribute, which the *condor_startd*
+  advertised in the slot ad of a running job, has been removed.
+  :jira:`3995`
+
+- The Archive Librarian now removes users from its database once they have
+  had no indexed jobs for :macro:`LIBRARIAN_USER_RETENTION_DAYS` days, which
+  defaults to 365.
+  :jira:`3943`
+
+- The Archive Librarian now writes an address file,
+  :macro:`LIBRARIAN_ADDRESS_FILE`, so it can be targeted by tools such as
+  :tool:`condor_restart` with ``-daemon librarian``.
+  :jira:`3943`
+
+- The default batch mode output of :tool:`condor_q` will now show late
+  materialization factories that have no materialized jobs. The reason that
+  there are no jobs will be reported under the ``ALERTS`` heading.
+  :jira:`4043`
+
+*** 26.2.2 bugs
+
+- Fixed a bug that caused file transfer to fail when the AP and EP had
+  different preferences for whether to use IPv4 or IPv6.
+  :jira:`4101`
+
+- Fixed a bug where HTCondor would use IPv4 to initiate a network
+  connection despite configuration parameter :macro:`ENABLE_IPV4`
+  being set to ``False``, and likewise for IPv6.
+  :jira:`3970`
+
+- Fix several bugs that causes :ad-attr:`CPUsUsage` to be incorrect
+  while the job was running.  It was always correct in the history
+  file.
+  :jira:`4044`
+
+- Fixed a bug where the Archive Librarian's garbage collection removed only
+  one archive file's records per pass and stopped just under
+  :macro:`LIBRARIAN_HIGH_WATER_MARK`, instead of reducing the database to
+  :macro:`LIBRARIAN_LOW_WATER_MARK`. Garbage collection also no longer
+  mistakes a successful pass for a failed one, which triggered a
+  :macro:`LIBRARIAN_GC_BACKOFF_SECONDS` delay, because the database file
+  had not yet been checkpointed. The database file on disk now shrinks
+  as soon as garbage collection finishes.
+  :jira:`3943`
+
+*** 26.0.3 bugs
 
 - The kernel tuning script run by the :tool:`condor_master` (see
   :macro:`ENABLE_KERNEL_TUNING`) now sets ``/proc/sys/vm/dirty_bytes``
@@ -267,6 +315,30 @@
   machine, for rare cgroup v2 cases that still need it.
   :jira:`4065`
 
+- GPU utilization should no longer be misreported when using backfill-type
+  (:macro:`SLOT_TYPE_<N>_BACKFILL`) slots.
+  :jira:`4017`
+
+- If a job starts before the GPU monitor returns its first sample, HTCondor
+  will not report any utilization for that job.  (This should only happen when
+  first starting the startd.)  To minimize the window of vulnerability, the
+  GPU monitor now reports a zero-utilization sample immediately after start-up.
+  :jira:`4017`
+
+- Fixed a bug that incorrectly calculated :ad-attr:`TransferOutQueued`
+  :jira:`3987`
+
+- Fixed a bug where a jobs submitted on hold using late materialization would
+  materialize in the Idle state instead of the Held state.
+  :jira:`3996`
+
+- :tool:`condor_tail` should now work on files larger than 2 Gb in size.
+  :jira:`4008`
+
+- Fixed a bug in :macro:`ENVIRONMENT_FOR_Assigned<name>` where it did 
+  not replace the matched text. 
+  :jira:`4052`
+
 - The Python bindings often construct :py:class:`classad2.ClassAd` objects
   using Python's C API.  Previously, the bindings always assumed that the
   constructor would be successful, but it turns out that even an otherwise-successful
@@ -274,7 +346,16 @@
   one generated by hitting ``CTRL+C`` to exit :tool:`condor_watch_q`.
   The bindings no longer always assume success, and you should see crashes
   when doing so much less frequently.  We're working on a complete fix.
-  :jira:`4076`
+  :jira:`4077`
+
+- :tool:`condor_wait` now flushes output between events when echoing events to a pipe.
+  This avoids a delay between an event arriving in the log file and being visible to a reader of the pipe.
+  :jira:`4087`
+
+- Fixed several bugs that prevented OCU claims from being made.
+  :jira:`4073
+
+*** 26.1.2 bugs
 
 *** 26.1.0 features
 
@@ -284,7 +365,7 @@
   specific follow-up commands to investigate them.
   :jira:`3892`
 
-- :tool:`condor_gpu_discovery` now advertises an :ad-attr:`<name>Integrated`
+- :tool:`condor_gpu_discovery` now advertises an :ad-attr:`Integrated`
   attribute that is true for NVIDIA GPUs that share their memory with the
   host, such as unified-memory devices like the NVIDIA DGX Spark.
   :jira:`3899`
@@ -298,25 +379,6 @@
   for a specified :ad-attr:`Owner` or :ad-attr:`ClusterId` when the
   Archive Librarian is in use.
   :jira:`3927`
-
-- Add submit command :subcom:`annex_name`, which intendicates that the
-  jobs are intended to run on EPs of the named annex.
-  Add submit command :subcom:`restrict_to_annex`, which specifies whether
-  these jobs can run only on EPs of the named annex, or can also run on
-  non-annex EPs.
-  Add new configuration parameter :macro:`ANNEX_RESTRICT_JOB_DEFAULT`,
-  which sets the default value for :subcom:`restrict_to_annex`.
-  :jira:`2015`
-
-- The Archive Librarian now removes users from its database once they have
-  had no indexed jobs for :macro:`LIBRARIAN_USER_RETENTION_DAYS` days, which
-  defaults to 365.
-  :jira:`3943`
-
-- The Archive Librarian now writes an address file,
-  :macro:`LIBRARIAN_ADDRESS_FILE`, so it can be targeted by tools such as
-  :tool:`condor_restart` with ``-daemon librarian``.
-  :jira:`3943`
 
 - The *condor_starter* can now optionally set a limit on the amount of
   compressed swap (zswap) a job may use, via the new
@@ -332,16 +394,6 @@
   JSON per-line to adstash.jsonl in the directory specified by ``--json_dir``.
   :jira:`3959`
 
-- Fixed a bug where the Archive Librarian's garbage collection removed only
-  one archive file's records per pass and stopped just under
-  :macro:`LIBRARIAN_HIGH_WATER_MARK`, instead of reducing the database to
-  :macro:`LIBRARIAN_LOW_WATER_MARK`. Garbage collection also no longer
-  mistakes a successful pass for a failed one, which triggered a
-  :macro:`LIBRARIAN_GC_BACKOFF_SECONDS` delay, because the database file
-  had not yet been checkpointed. The database file on disk now shrinks
-  as soon as garbage collection finishes.
-  :jira:`3943`
-
 *** 26.1.0 bugs
 
 - To assist in debugging, added :subcom:`min_condor_version` and
@@ -351,9 +403,6 @@
   :jira:`3065`
 
 *** 26.0.1 bugs
-
-- Fixed a bug that incorrectly calculated :ad-attr:`TransferOutQueued`
-  :jira:`3987`
 
 - Fixed a rare bug that could cause *condor_dagman* to crash when the
   AP is restarted.

@@ -963,8 +963,8 @@ jobs, this name will be defined to be the string
   $ condor_status -const '!isUndefined(DedicatedScheduler)' \
         -format "%s\t" Machine -format "%s\n" DedicatedScheduler
 
-    execute1.example.com DedicatedScheduler@submit.example.com
-    execute2.example.com DedicatedScheduler@submit.example.com
+    ep1.example.com DedicatedScheduler@ap1.example.com
+    ep2.example.com DedicatedScheduler@ap1.example.com
 
 If this command emits no lines of output, then then pool is not
 correctly configured to run parallel jobs. Make sure that the name of
@@ -1119,8 +1119,8 @@ command that also specifies the number of needed machines.
     request_disk   = 10240K
 
     queue machine_count,requirements from (
-      1, machine == "machine1@example.com"
-      3, machine =!= "machine1@example.com"
+      1, machine == "ep1.example.com"
+      3, machine =!= "ep1.example.com"
     )
 
 
@@ -1132,7 +1132,7 @@ of two :ad-attr:`ProcId` values to be assigned for this parallel job. The
 :ad-attr:`ProcId` values are assigned based on ordering of the rows of the
 ``queue ... from`` statement in the submit
 description file. Value 0 will be assigned for the single executable
-that must be executed on machine1@example.com, and the value 1 will be
+that must be executed on ep1.example.com, and the value 1 will be
 assigned for the other three that must be executed elsewhere.
 
 Requesting multiple cores per slot
@@ -1364,10 +1364,10 @@ the pool for which HTCondor can use the Java Virtual Machine.
 
     Name               JavaVendor Ver    State     Activity LoadAv  Mem  ActvtyTime
 
-    adelie01.cs.wisc.e Sun Micros 1.6.0_ Claimed   Busy     0.090   873  0+00:02:46
-    adelie02.cs.wisc.e Sun Micros 1.6.0_ Owner     Idle     0.210   873  0+03:19:32
-    slot10@bio.cs.wisc Sun Micros 1.6.0_ Unclaimed Idle     0.000   118  7+03:13:28
-    slot2@bio.cs.wisc. Sun Micros 1.6.0_ Unclaimed Idle     0.000   118  7+03:13:28
+    ep1.example.com    Sun Micros 1.6.0_ Claimed   Busy     0.090   873  0+00:02:46
+    ep2.example.com    Sun Micros 1.6.0_ Owner     Idle     0.210   873  0+03:19:32
+    slot10@ep3.example Sun Micros 1.6.0_ Unclaimed Idle     0.000   118  7+03:13:28
+    slot2@ep3.example. Sun Micros 1.6.0_ Unclaimed Idle     0.000   118  7+03:13:28
     ...
 
 If there is no output from the :tool:`condor_status` command, then HTCondor
@@ -1779,7 +1779,7 @@ There is a simple work around. When submitting the job, use the submit
 command :subcom:`initialdir[and NFS]` to
 point to the stable access point. For example, suppose the NFS
 automounter is configured to mount a volume at mount point
-``/a/myserver.company.com/vol1/johndoe`` whenever the directory
+``/a/data.example.com/vol1/johndoe`` whenever the directory
 ``/home/johndoe`` is accessed. Adding the following line to the submit
 description file solves the problem.
 

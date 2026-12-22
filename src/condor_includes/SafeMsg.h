@@ -104,7 +104,8 @@ class _condorInMsg
 
 		_condorMsgID msgID;	// message ID of this message
 		long msgLen;		// length of this message
-		int lastNo;			// last packet #, 0 if the last not arrived yet
+		int lastNo;			// seq # of packet claiming to be the last, 0 if the last not arrived yet
+		int maxNo;			// highet packet seq # received so far
 		int received;		// # of packets received
 		time_t lastTime;		// time when the last packet received
 		int passed;			// # of bytes read so far

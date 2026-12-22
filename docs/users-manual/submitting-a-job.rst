@@ -890,15 +890,15 @@ Sundays:
 .. code-block:: condor-submit
 
     Rank = ( (clockday == 0) || (clockday == 6) )
-           && (machine == "friend.cs.wisc.edu")
+           && (machine == "ep1.example.com")
 
 For a job that prefers to run on one of three specific machines:
 
 .. code-block:: condor-submit
 
-    Rank = (machine == "friend1.cs.wisc.edu") ||
-           (machine == "friend2.cs.wisc.edu") ||
-           (machine == "friend3.cs.wisc.edu")
+    Rank = (machine == "ep1.example.com") ||
+           (machine == "ep2.example.com") ||
+           (machine == "ep3.example.com")
 
 For a job that wants the machine with the best floating point
 performance (on Linpack benchmarks):
@@ -938,33 +938,33 @@ For a job that prefers specific machines in a specific order:
 
 .. code-block:: condor-submit
 
-    Rank = ((machine == "friend1.cs.wisc.edu")*3) +
-           ((machine == "friend2.cs.wisc.edu")*2) +
-            (machine == "friend3.cs.wisc.edu")
+    Rank = ((machine == "ep1.example.com")*3) +
+           ((machine == "ep2.example.com")*2) +
+            (machine == "ep3.example.com")
 
-If the machine being ranked is ``friend1.cs.wisc.edu``, then the
+If the machine being ranked is ``ep1.example.com``, then the
 expression
 
 .. code-block:: condor-classad-expr
 
-    (machine == "friend1.cs.wisc.edu")
+    (machine == "ep1.example.com")
 
 is true, and gives the value 1.0. The expressions
 
 .. code-block:: condor-classad-expr
 
-    (machine == "friend2.cs.wisc.edu")
+    (machine == "ep2.example.com")
 
 and
 
 .. code-block:: condor-classad-expr
 
-    (machine == "friend3.cs.wisc.edu")
+    (machine == "ep3.example.com")
 
 are false, and give the value 0.0. Therefore, :subcom:`rank` evaluates to the
-value 3.0. In this way, machine ``friend1.cs.wisc.edu`` is ranked higher
-than machine ``friend2.cs.wisc.edu``, machine ``friend2.cs.wisc.edu`` is
-ranked higher than machine ``friend3.cs.wisc.edu``, and all three of
+value 3.0. In this way, machine ``ep1.example.com`` is ranked higher
+than machine ``ep2.example.com``, machine ``ep2.example.com`` is
+ranked higher than machine ``ep3.example.com``, and all three of
 these machines are ranked higher than others.
 
 Submitting Jobs Using a Shared File System
@@ -979,10 +979,10 @@ access input and output files. In this case, the job must be able to
 access the data files from any machine on which it could potentially
 run.
 
-As an example, suppose a job is submitted from blackbird.cs.wisc.edu,
+As an example, suppose a job is submitted from ap1.example.com,
 and the job requires a particular data file called
-``/u/p/s/psilord/data.txt``. If the job were to run on
-cardinal.cs.wisc.edu, the file ``/u/p/s/psilord/data.txt`` must be
+``/u/j/d/jdoe/data.txt``. If the job were to run on
+ep1.example.com, the file ``/u/j/d/jdoe/data.txt`` must be
 available through either NFS or AFS for the job to run correctly.
 
 HTCondor allows users to ensure their jobs have access to the right
@@ -1017,12 +1017,12 @@ For example, imagine a pool made up of both desktop workstations and a
 dedicated compute cluster. Most of the pool, including the compute
 cluster, has access to a shared file system, but some of the desktop
 machines do not. In this case, the administrators would probably define
-the :ad-attr:`FileSystemDomain` to be ``cs.wisc.edu`` for all the machines that
+the :ad-attr:`FileSystemDomain` to be ``example.com`` for all the machines that
 mounted the shared files, and to the full host name for each machine
-that did not. An example is ``jimi.cs.wisc.edu``.
+that did not. An example is ``desktop.example.com``.
 
 In this example, a user wants to submit vanilla universe jobs from her
-own desktop machine (jimi.cs.wisc.edu) which does not mount the shared
+own desktop machine (desktop.example.com) which does not mount the shared
 file system (and is therefore in its own file system domain, in its own
 world). But, she wants the jobs to be able to run on more than just her
 own machine (in particular, the compute cluster), so she puts the
@@ -1033,8 +1033,8 @@ access to that shared data, so she specifies a different
 
 .. code-block:: condor-submit
 
-    Requirements = TARGET.UidDomain == "cs.wisc.edu" && \
-                   TARGET.FileSystemDomain == "cs.wisc.edu"
+    Requirements = TARGET.UidDomain == "example.com" && \
+                   TARGET.FileSystemDomain == "example.com"
 
 WARNING: If there is no shared file system, or the HTCondor pool
 administrator does not configure the :ad-attr:`FileSystemDomain` setting
@@ -1119,12 +1119,12 @@ the submit file might look like
 
     use_oauth_services = cloudboxdrive
     cloudboxdrive_oauth_permissions = read:/public
-    cloudboxdrive_oauth_resource = https://cloudboxdrive.myuni.edu
+    cloudboxdrive_oauth_resource = https://cloudboxdrive.example.com
 
 It is possible for a single job to request and/or use credentials from multiple
 services by listing each service in the :subcom:`use_oauth_services` command.
 Suppose the nearby university has a SciTokens service that provides credentials
-to access the ``localstorage.myuni.edu`` machine, and the HTCondor pool
+to access the ``data.example.com`` machine, and the HTCondor pool
 administrator has configured the access point to allow users to obtain
 credentials from this service, and that a user has write access to the `/foo`
 directory on the storage machine.  A submit file that would result in a job
@@ -1136,10 +1136,10 @@ local university storage might look like
     use_oauth_services = cloudboxdrive, myuni
 
     cloudboxdrive_oauth_permissions = read:/public
-    cloudboxdrive_oauth_resource = https://cloudboxdrive.myuni.edu
+    cloudboxdrive_oauth_resource = https://cloudboxdrive.example.com
 
     myuni_oauth_permissions = write:/foo
-    myuni_oauth_resource = https://localstorage.myuni.edu
+    myuni_oauth_resource = https://data.example.com
 
 Credential Handles
 ''''''''''''''''''
@@ -1155,8 +1155,8 @@ For example, if a user wants separate read and write credentials for CloudBoxDri
     cloudboxdrive_oauth_permissions_readpublic = read:/public
     cloudboxdrive_oauth_permissions_writeprivate = write:/private
 
-    cloudboxdrive_oauth_resource_readpublic = https://cloudboxdrive.myuni.edu
-    cloudboxdrive_oauth_resource_writeprivate = https://cloudboxdrive.myuni.edu
+    cloudboxdrive_oauth_resource_readpublic = https://cloudboxdrive.example.com
+    cloudboxdrive_oauth_resource_writeprivate = https://cloudboxdrive.example.com
 
 Submitting the above would result in a job with respective access tokens located in
 ``$_CONDOR_CREDS/cloudboxdrive_readpublic.use`` and
@@ -1455,7 +1455,7 @@ using the ``-factory`` option.
 .. code-block:: console
 
     > condor_q -factory
-    -- Schedd: submit.example.org : <192.0.2.101:9618?... @ 12/01/20 13:35:00
+    -- Schedd: ap1.example.com : <192.0.2.43:9618?... @ 12/01/20 13:35:00
     ID     OWNER          SUBMITTED  LIMIT PRESNT   RUN    IDLE   HOLD NEXTID MODE DIGEST
     77.    bob         12/01  13:30  15000    130     30     80     20   1230      /var/lib/condor/spool/77/condor_submit.77.digest
 

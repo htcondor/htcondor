@@ -115,8 +115,8 @@ keeping their aggregates separate.
     *name* is the pool name recorded with the metrics gathered from it. For
     example::
 
-          MONITOR_MULTIPLE_COLLECTORS = ce1.example.edu/ce1.example.edu:9619, \
-                                        ce2.example.edu/ce2.example.edu:9619
+          MONITOR_MULTIPLE_COLLECTORS = ce1.example.com/ce1.example.com:9619, \
+                                        ce1.example.org/ce1.example.org:9619
 
     The name is what aggregate metrics are grouped by and what the
     ``MetricPool`` pseudo-attribute evaluates to, so aggregation happens

@@ -88,12 +88,12 @@ To reconfigure a machine within a pool other than the local pool, use
 the **-pool** option. The argument is the name of the central manager
 for the pool. Note that one or more machines within the pool must be
 specified as the targets for the command. This command reconfigures the
-single machine named **cae17** within the pool of machines that has
-**condor.cae.wisc.edu** as its central manager:
+single machine named **ep1.example.org** within the pool of machines that has
+**cm.example.org** as its central manager:
 
 .. code-block:: console
 
-    $ condor_reconfig -pool condor.cae.wisc.edu -name cae17
+    $ condor_reconfig -pool cm.example.org -name ep1.example.org
 
 
 Exit Status

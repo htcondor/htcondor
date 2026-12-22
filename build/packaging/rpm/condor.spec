@@ -1021,6 +1021,7 @@ rm -rf %{buildroot}
 %_bindir/condor_who
 %_bindir/condor_now
 %_bindir/condor_prio
+%_bindir/condor_spool_input
 %_bindir/condor_transfer_data
 %_bindir/condor_check_userlogs
 %_bindir/condor_q
@@ -1360,17 +1361,103 @@ fi
 # configuration
 
 %changelog
-* Mon Nov 16 2026 Tim Theisen <tim@cs.wisc.edu> - 26.1.0-2
-- For EL10, depend on apptainer 1.5.4, 1.5.5 not in EPEL
+* Wed Dec 16 2026 Tim Theisen <tim@cs.wisc.edu> - 26.2.2-1
+- Fixes for security issues
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0003.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0004.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0005.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0006.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0007.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0008.html
+- Add organized output submit commands to put job results in directories
+- Better detection and isolation of GPUs
+- Improved handling of mixed mode networking (IPv4 and IPv6)
+- The job ad now contains attributes to monitor memory request and usage
+- The job ad now accurately reports CPUsUsage while the job is running
+- Improved batch grid universe to specify the number of CPUs and machines
+- Incremental improvements to HTCondor annexes
+- Removed the deprecated legacy DAGMan file parser
 
-* Mon Nov 16 2026 Tim Theisen <tim@cs.wisc.edu> - 26.0.1-2
-- For EL10, depend on apptainer 1.5.4, 1.5.5 not in EPEL
+* Wed Dec 16 2026 Tim Theisen <tim@cs.wisc.edu> - 26.1.2-1
+- Fixes for security issues
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0003.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0004.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0005.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0006.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0007.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0008.html
 
-* Mon Nov 16 2026 Tim Theisen <tim@cs.wisc.edu> - 25.15.15-2
-- For EL10, depend on apptainer 1.5.4, 1.5.5 not in EPEL
+* Wed Dec 16 2026 Tim Theisen <tim@cs.wisc.edu> - 26.0.3-1
+- Fixes for security issues
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0003.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0004.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0005.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0006.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0007.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0008.html
+- Improved kernel tuning for cgroup v2 systems
+- Improved GPU utilization reporting
+- Fix bug calculating TransferOutQueued
+- Fix bug where late materialization jobs submitted on hold started idle
+- Improved handling of Ctrl+C by condor_watch_q
 
-* Mon Nov 16 2026 Tim Theisen <tim@cs.wisc.edu> - 25.0.15-2
-- For EL10, depend on apptainer 1.5.4, 1.5.5 not in EPEL
+* Wed Dec 16 2026 Tim Theisen <tim@cs.wisc.edu> - 25.15.17-1
+- Fixes for security issues
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0003.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0004.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0005.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0006.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0007.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0008.html
+- Fix bug where lower priority jobs were not scheduled with slots available
+- Fix recent bug where the HOLD_IF_DISK_EXCEEDED policy never evicted jobs
+
+* Wed Dec 16 2026 Tim Theisen <tim@cs.wisc.edu> - 25.0.17-1
+- Fixes for security issues
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0003.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0004.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0005.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0006.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0007.html
+- Fix condor_watch_q bug to show the correct job state after a checkpoint
+- Fix condor_shadow job history rotation to not lose epoch records
+- Fix condor_userprio bug to not show bogus resource usage when none exists
+- Fix a bug that could cause the schedd to exit when $$() expansion fails
+- HTCondor now closes files as the job owner to work better with Lustre
+
+* Wed Dec 16 2026 Tim Theisen <tim@cs.wisc.edu> - 24.12.26-1
+- Fixes for security issues
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0003.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0004.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0005.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0006.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0007.html
+
+* Wed Dec 16 2026 Tim Theisen <tim@cs.wisc.edu> - 24.0.26-1
+- Fixes for security issues
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0003.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0004.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0005.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0006.html
+- https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0007.html
+
+* Fri Nov 27 2026 Tim Theisen <tim@cs.wisc.edu> - 24.0.25-1
+- HTCONDOR-4110
+
+* Fri Nov 27 2026 Tim Theisen <tim@cs.wisc.edu> - 24.12.25-1
+- HTCONDOR-4110
+
+* Thu Nov 26 2026 Tim Theisen <tim@cs.wisc.edu> - 26.0.2-1
+- HTCONDOR-4110
+
+* Thu Nov 26 2026 Tim Theisen <tim@cs.wisc.edu> - 25.0.16-1
+- HTCONDOR-4110
+
+* Thu Nov 26 2026 Tim Theisen <tim@cs.wisc.edu> - 25.15.16-1
+- HTCONDOR-4110
+
+* Thu Nov 26 2026 Tim Theisen <tim@cs.wisc.edu> - 26.1.1-1
+- HTCONDOR-4110
 
 * Wed Nov 11 2026 Tim Theisen <tim@cs.wisc.edu> - 26.1.0-1
 - Add htcondor cluster tool to profile jobs and identify problems

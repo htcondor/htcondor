@@ -298,7 +298,7 @@ EXAMPLE
 """""""
 
 The curl plug-in might write the following file if asked to transfer the
-URLs ``http://cnn.com`` and ``http://azaphrael.org`` and both transfer
+URLs ``http://data.example.com`` and ``http://www.example.org`` and both transfer
 successfully.
 
 .. code-block:: condor-classad
@@ -308,8 +308,8 @@ successfully.
     DeveloperData = [
         TransferHTTPStatusCode = 200;
         TransferTries = 1;
-        TransferLocalMachineName = "azaphrael.org";
-        TransferHostName = "cnn.com";
+        TransferLocalMachineName = "ep1.example.com";
+        TransferHostName = "data.example.com";
         HttpCacheHost = "varnish";
         LibcurlReturnCode = 0;
         HttpCacheHitOrMiss = "HIT"
@@ -318,18 +318,18 @@ successfully.
     TransferProtocol = "http";
     TransferSuccess = true;
     TransferEndTime = 1704487784;
-    TransferFileName = "/path/to/local/execute/dir_29062/cnn.com";
+    TransferFileName = "/path/to/local/execute/dir_29062/data.example.com";
     TransferType = "download";
     TransferStartTime = 1704487782;
     TransferTotalBytes = 3046790;
-    TransferUrl = "http://cnn.com"
+    TransferUrl = "http://data.example.com"
     ]
 
     [
     ConnectionTimeSeconds = 0.0003499999999999996;
     DeveloperData = [
-        TransferHostName = "azaphrael.org";
-        TransferLocalMachineName = "azaphrael.org";
+        TransferHostName = "www.example.org";
+        TransferLocalMachineName = "ep1.example.com";
         TransferTries = 1;
         TransferHTTPStatusCode = 200;
         LibcurlReturnCode = 0
@@ -338,14 +338,14 @@ successfully.
     TransferProtocol = "http";
     TransferSuccess = true;
     TransferEndTime = 1704487784;
-    TransferFileName = "/path/to/local/execute/dir_29062/azaphrael.org";
+    TransferFileName = "/path/to/local/execute/dir_29062/www.example.org";
     TransferType = "download";
     TransferStartTime = 1704487784;
     TransferTotalBytes = 4036;
-    TransferUrl = "http://azaphrael.org"
+    TransferUrl = "http://www.example.org"
     ]
 
-If the plug-in had instead failed to resolve not-azaphrael.org:
+If the plug-in had instead failed to resolve missing.example.org:
 
 .. code-block:: condor-classad
 
@@ -356,24 +356,24 @@ If the plug-in had instead failed to resolve not-azaphrael.org:
     TransferProtocol = "http";
     TransferSuccess = false;
     TransferEndTime = 1704487984;
-    TransferFileName = "/path/to/local/execute/dir_29062/not-azaphrael.org";
+    TransferFileName = "/path/to/local/execute/dir_29062/missing.example.org";
     TransferType = "download";
     TransferStartTime = 1704487982;
     TransferTotalBytes = 0;
-    TransferUrl = "http://not-azaphrael.org"
+    TransferUrl = "http://missing.example.org"
     TransferErrorData = {
         [
         DeveloperData = [
             LibcurlReturnCode = 6;
             TransferTries = 1;
-            TransferLocalMachineName = "azaphrael.org";
-            TransferHostName = "cnn.com";
+            TransferLocalMachineName = "ep1.example.com";
+            TransferHostName = "data.example.com";
         ];
         ErrorType = "Resolution";
-        FailedName = "azaphrael.org";
+        FailedName = "missing.example.org";
         FailureType = "Definitive";
         ErrorCode = 6;
-        ErrorString = "Could not resolve host: not-azaphrael.org"
+        ErrorString = "Could not resolve host: missing.example.org"
         ]
         }
     ]

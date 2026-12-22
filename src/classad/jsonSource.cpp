@@ -280,6 +280,15 @@ ParseClassAd(LexerSource *lexer_source, bool full)
 bool ClassAdJsonParser::
 parseExpression( ExprTree *&tree, bool /*full*/ )
 {
+	// prevent unbounded stack depth
+	DepthGuard stack_guard(depth);
+	if (stack_guard.exceeded()) {
+		CondorErrno = ERR_PARSE_ERROR;
+		CondorErrMsg = "reached recursion limit";
+		tree = nullptr;
+		return false;
+	}
+
 	Lexer::TokenValue&	tv = lexer.PeekToken();
 	
 	switch( tv.type ) {
@@ -461,10 +470,6 @@ parseExprList( ExprList *&list, bool full )
 		// parse the expression
 		parseExpression( tree );
 		if( tree == NULL ) {
-			CondorErrno = ERR_PARSE_ERROR;
-			CondorErrMsg = "while parsing expression list:  expected "
-				"LEX_CLOSE_BOX or LEX_COMMA but got "+
-				string(Lexer::strLexToken(tt));
 			freeVector();
 			return false;
 		}

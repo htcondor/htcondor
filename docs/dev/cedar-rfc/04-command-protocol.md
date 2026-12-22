@@ -259,7 +259,7 @@ each is serialized per Chapter 2 inside the frames of Chapter 1.
   SessionLease       = 1800;
   ECDHPublicKey      = "BGb2…kA==";        # base64, 65-byte P-256 point
   RemoteVersion      = "$CondorVersion: 25.4.0 2026-06-01 $";
-  TrustDomain        = "example.net";
+  TrustDomain        = "example.com";
   Subsystem          = "TOOL" ]
 ```
 
@@ -280,7 +280,7 @@ authentication and encryption):
   SessionLease       = 1800;
   ECDHPublicKey      = "BJ9x…Qw==";
   RemoteVersion      = "$CondorVersion: 25.4.0 2026-06-01 $";
-  TrustDomain        = "example.net" ]
+  TrustDomain        = "example.com" ]
 ```
 
 **3. Authentication loop** (cleartext): the client offers
@@ -297,7 +297,7 @@ steps 1–3 against tampering.
 
 ```
 [ ReturnCode      = "AUTHORIZED";
-  User            = "bbockelm@example.net";
+  User            = "alice@example.com";
   Sid             = "worker:3145:1782115200:42";
   ValidCommands   = "5,6,50,51";
   SessionDuration = 3600;

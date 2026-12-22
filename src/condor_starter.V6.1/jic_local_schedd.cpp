@@ -379,6 +379,61 @@ JICLocalSchedd::notifyJobExit( int, int reason,
 		exit_code = JOB_MISSED_DEFERRAL_TIME;
 	}
 
+		// Push the final update for this exit into the job queue.
+		// Returns false if notifyJobExit() should return false (a retry
+		// has been scheduled).
+	auto update_job_queue = [this]() -> bool {
+			// Use the final exit code to determine the update type.
+			// This may be different from what is indicated by 'reason',
+			// because a policy expression evaluted by checkAtExit() may
+			// have changed things.
+		update_t up_type = U_TERMINATE;
+		switch( this->exit_code ) {
+		case JOB_EXITED:
+			up_type = U_TERMINATE;
+			break;
+		case JOB_SHOULD_REQUEUE:
+			up_type = U_REQUEUE;
+			break;
+		case JOB_SHOULD_REMOVE:
+			up_type = U_REMOVE;
+			break;
+		case JOB_SHOULD_HOLD:
+		case JOB_MISSED_DEFERRAL_TIME:
+			up_type = U_HOLD;
+			break;
+		default:
+			EXCEPT("Internal error in JICLocalSchedd::notifyJobExit: unexpected exit code %d",this->exit_code);
+		}
+
+			// If we're doing a fast shutdown, don't retry on failure.
+		if ( !this->job_updater->updateJob( up_type ) && !fast_exit ) {
+			dprintf( D_ALWAYS,
+			         "Failed to update job queue - attempting to retry.\n" );
+			retryJobCleanup();
+			return false;
+		}
+
+		did_schedd_update = true;
+		return true;
+	};
+
+		// A job that exited on its own is marked TerminationPending, and
+		// that is committed to the job queue BEFORE the terminate event is
+		// written to the user log, as the shadow does.  A tool reacting to
+		// the terminate event can otherwise act on a job the schedd still
+		// thinks is running: DAGMan exits once it has seen every node's
+		// terminate event, and the schedd's removal of the DAG's remaining
+		// jobs (OtherJobRemoveRequirements) would then remove this
+		// already-finished job and log an abort event after its terminate
+		// event.  The schedd skips TerminationPending jobs when removing.
+	if( this->exit_code == JOB_EXITED && !did_schedd_update ) {
+		job_ad->Assign( ATTR_TERMINATION_PENDING, true );
+		if( !update_job_queue() ) {
+			return false;
+		}
+	}
+
 	if( !did_ulog_event ) {
 			// Use the final exit code to determine what event to log.
 			// This may be different from what is indicated by 'reason',
@@ -416,40 +471,12 @@ JICLocalSchedd::notifyJobExit( int, int reason,
 	}
 
 
+		// For every other outcome, update the job queue after logging
+		// the event.
 	if( !did_schedd_update ) {
-			// Use the final exit code to determine the update type.
-			// This may be different from what is indicated by 'reason',
-			// because a policy expression evaluted by checkAtExit() may
-			// have changed things.
-		update_t up_type = U_TERMINATE;
-		switch( this->exit_code ) {
-		case JOB_EXITED:
-			up_type = U_TERMINATE;
-			break;
-		case JOB_SHOULD_REQUEUE:
-			up_type = U_REQUEUE;
-			break;
-		case JOB_SHOULD_REMOVE:
-			up_type = U_REMOVE;
-			break;
-		case JOB_SHOULD_HOLD:
-		case JOB_MISSED_DEFERRAL_TIME:
-			up_type = U_HOLD;
-			break;
-		default:
-			EXCEPT("Internal error in JICLocalSchedd::notifyJobExit: unexpected exit code %d",this->exit_code);
+		if( !update_job_queue() ) {
+			return false;
 		}
-
-			// Now that we've logged the event, we can update the job queue
-			// If we're doing a fast shutdown, don't retry on failure.
-		if ( !this->job_updater->updateJob( up_type ) && !fast_exit ) {
-			dprintf( D_ALWAYS,
-			         "Failed to update job queue - attempting to retry.\n" );
-			retryJobCleanup();
-			return ( false );
-		}
-
-		did_schedd_update = true;
 	}
 
 		//
