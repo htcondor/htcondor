@@ -322,7 +322,8 @@ class GenericClassAdConverter():
             elif isinstance(value, (dict, classad.ClassAd)):
 
                 # Make sure the mapping is expected
-                if known_mappings and field_type not in (dict, str,):
+                # list allows objects into nested fields (compat with older adstash mappings)
+                if known_mappings and field_type not in (dict, str, list):
                     self.log_once(f"Could not convert {field_name} to {field_type}, got a dict-like")
                     continue
 
@@ -337,7 +338,13 @@ class GenericClassAdConverter():
                 else:  # Otherwise recursively convert it, flattening the namespace
                     if not known_mappings:  # Preserve original case if we don't know what this is
                         field_name = attr  # because it might match a dynamic template later.
-                    doc.update(self.convert_ad_to_dict(value, field_name, preserve_case=known_mappings, plain_dict=plain_dict))
+                    if field_type is list:
+                        # Push un-flattened dict for nested compat, and also
+                        # flattened _AsObject so consumers can use dot notation
+                        doc[field_name] = self.convert_ad_to_dict(value, preserve_case=known_mappings, plain_dict=plain_dict)
+                        doc.update(self.convert_ad_to_dict(value, f"{field_name}_AsObject", preserve_case=known_mappings, plain_dict=plain_dict))
+                    else:
+                        doc.update(self.convert_ad_to_dict(value, field_name, preserve_case=known_mappings, plain_dict=plain_dict))
                     continue  # Then at this point, this mapping is already done
 
             # 6. Handle everything else

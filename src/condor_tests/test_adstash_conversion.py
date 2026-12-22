@@ -151,6 +151,41 @@ class TestNestedClassAds:
         assert completed_doc["TransferInputStats.CedarFilesCountTotal"] == 20
 
 
+class TestNestedFieldCompat:
+    """#4b: Object fields mapped as nested in existing index are handled gracefully"""
+
+    @pytest.fixture
+    def nested_mappings(self):
+        """Simulate an existing index where TransferInputStats is nested."""
+        m = get_default_mappings(job)
+        m["properties"]["TransferInputStats"] = {
+            "type": "nested",
+            "dynamic": True,
+        }
+        return m
+
+    @pytest.fixture
+    def nested_converter(self, nested_mappings):
+        return JobClassAdConverter(mapping=nested_mappings)
+
+    @pytest.fixture
+    def nested_doc(self, nested_converter, ads):
+        return nested_converter.convert_ad_to_doc(ads[0])
+
+    def test_nested_field_pushed_as_dict(self, nested_doc):
+        """Value is pushed as a plain dict to the existing nested field."""
+        assert "TransferInputStats" in nested_doc
+        assert isinstance(nested_doc["TransferInputStats"], dict)
+        assert nested_doc["TransferInputStats"]["PELICANSizeBytesTotal"] == 5000000000
+
+    def test_as_object_fields_created(self, nested_doc):
+        """Flattened _AsObject fields are created for dot-notation querying."""
+        assert "TransferInputStats_AsObject.PELICANSizeBytesTotal" in nested_doc
+        assert nested_doc["TransferInputStats_AsObject.PELICANSizeBytesTotal"] == 5000000000
+        assert "TransferInputStats_AsObject.CedarFilesCountTotal" in nested_doc
+        assert nested_doc["TransferInputStats_AsObject.CedarFilesCountTotal"] == 20
+
+
 class TestKnownAttrTypes:
     """#5: Known attrs are converted to the correct types"""
 
