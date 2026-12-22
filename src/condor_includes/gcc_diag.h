@@ -28,7 +28,7 @@
    // clang claims to be GCC 4.2, but has always supported diagnostic push/pop.
    // Without push/pop, GCC_DIAG_ON() enables the warning even if it was
    // disabled on the command line.
-#  if defined(__clang__) || ((__GNUC__ * 100) + __GNUC_MINOR__) >= 406
+#  if defined(__clang__) || (__GNUC__) 
 #    define GCC_DIAG_OFF(X) GCC_DIAG_PRAGMA(push) \
         GCC_DIAG_PRAGMA(ignored GCC_DIAG_JOINSTR(-W,X))
 #    define GCC_DIAG_ON(X) GCC_DIAG_PRAGMA(pop)
