@@ -341,7 +341,7 @@ class GenericClassAdConverter():
                     if field_type is list:
                         # Push un-flattened dict for nested compat, and also
                         # flattened _AsObject so consumers can use dot notation
-                        doc[field_name] = self.convert_ad_to_dict(value, preserve_case=known_mappings, plain_dict=plain_dict)
+                        doc[field_name] = json.loads(json.dumps(dict(value), default=classad_json_serializer))  # safe to-JSONable-dict conversion
                         doc.update(self.convert_ad_to_dict(value, f"{field_name}_AsObject", preserve_case=known_mappings, plain_dict=plain_dict))
                     else:
                         doc.update(self.convert_ad_to_dict(value, field_name, preserve_case=known_mappings, plain_dict=plain_dict))

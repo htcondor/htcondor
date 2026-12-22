@@ -147,8 +147,10 @@ class TestNestedClassAds:
         assert "TransferInputStats.CedarFilesCountTotal" in completed_doc
 
     def test_transfer_input_stats_values(self, completed_doc):
-        assert completed_doc["TransferInputStats.PELICANSizeBytesTotal"] == 5000000000
-        assert completed_doc["TransferInputStats.CedarFilesCountTotal"] == 20
+        assert isinstance(completed_doc["TransferInputStats.PELICANSizeBytesTotal"], float)
+        assert completed_doc["TransferInputStats.PELICANSizeBytesTotal"] == pytest.approx(5000000000.0)
+        assert isinstance(completed_doc["TransferInputStats.CedarFilesCountTotal"], float)
+        assert completed_doc["TransferInputStats.CedarFilesCountTotal"] == pytest.approx(20.0)
 
 
 class TestNestedFieldCompat:
@@ -181,9 +183,11 @@ class TestNestedFieldCompat:
     def test_as_object_fields_created(self, nested_doc):
         """Flattened _AsObject fields are created for dot-notation querying."""
         assert "TransferInputStats_AsObject.PELICANSizeBytesTotal" in nested_doc
-        assert nested_doc["TransferInputStats_AsObject.PELICANSizeBytesTotal"] == 5000000000
+        assert isinstance(nested_doc["TransferInputStats_AsObject.PELICANSizeBytesTotal"], float)
+        assert nested_doc["TransferInputStats_AsObject.PELICANSizeBytesTotal"] == pytest.approx(5000000000.0)
         assert "TransferInputStats_AsObject.CedarFilesCountTotal" in nested_doc
-        assert nested_doc["TransferInputStats_AsObject.CedarFilesCountTotal"] == 20
+        assert isinstance(nested_doc["TransferInputStats_AsObject.CedarFilesCountTotal"], float)
+        assert nested_doc["TransferInputStats_AsObject.CedarFilesCountTotal"] == pytest.approx(20.0)
 
 
 class TestKnownAttrTypes:
