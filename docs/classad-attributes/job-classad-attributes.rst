@@ -16,7 +16,7 @@ all attributes.
 
 
 :classad-attribute-def:`Absent`
-    Boolean set to true ``True`` if the ad is absent.
+    Boolean set to ``True`` if the ad is absent.
 
 :classad-attribute-def:`AcctGroup`
     The accounting group name, as set in the submit description file via
@@ -732,7 +732,7 @@ all attributes.
     Set this attribute in a job by using the submit command :subcom:`gpus_minimum_capability`
 
 :classad-attribute-def:`GPUsMinMemory`
-    A integer value in megabytes indicating the minimum ``GlobalMemoryMB`` amount a GPU
+    An integer value in megabytes indicating the minimum ``GlobalMemoryMB`` amount a GPU
     must have to run this job.  This attribute is referenced by the ``RequireGPUs``
     job attribute in order to constrain which slots containing GPUs a job is matched to.
     Set this attribute in a job by using the submit description file command :subcom:`gpus_minimum_memory`
@@ -810,7 +810,7 @@ all attributes.
 
 :classad-attribute-def:`IwdFlushNFSCache`
     A boolean expression that controls whether or not HTCondor attempts
-    to flush a access point's NFS cache, in order to refresh an
+    to flush an access point's NFS cache, in order to refresh an
     HTCondor job's initial working directory. The value will be
     ``True``, unless a job explicitly adds this attribute, setting it to
     ``False``.
@@ -962,7 +962,7 @@ all attributes.
 
 :classad-attribute-def:`JobSubmitMethod`
     Integer which indicates how a job was submitted to HTCondor. Users can
-    set a custom value for job via Python Bindings API.
+    set a custom value for a job via Python Bindings API.
  
     +-----------+------------------------+
     | Value     | Method of Submission   |
@@ -1274,7 +1274,7 @@ all attributes.
     at least once. Each attribute name in this classad is
     a `NumVacateByReason Label`; see section :ref:`Vacate Reason Codes` for a table of possible values. Each attribute
     value is an integer stating how many times the job was vacated for that specific reason.
-    In addition, if the job was vacated due to TransferInputError or TransferOuputError, an additional
+    In addition, if the job was vacated due to TransferInputError or TransferOutputError, an additional
     attribute count is added with the file transfer protocol appended that was responsible for the error.
     For example, if a job was vacated four times, once due to a startd shutdown, once due to a claim deactivation,
     and twice due to a transfer input error both involving the CEDAR protocol (the protocol used by HTCondor to move files between the AP and the
@@ -1400,7 +1400,7 @@ all attributes.
   
   :classad-attribute-def:`PostCmdExitBySignal`
       If :ad-attr:`SuccessPostExitCode` or :ad-attr:`SuccessPostExitSignal` were set,
-      and the post command has run, this attribute will true if the
+      and the post command has run, this attribute will be true if the
       post command exited on a signal and false if it did not. It is
       otherwise unset.
   
@@ -1435,7 +1435,7 @@ all attributes.
       Defines the command-line arguments for the pre command using the new
       argument syntax, as specified in
       :doc:`/man-pages/condor_submit`, excepting that
-      double quotes must be escape with a backslash instead of another
+      double quotes must be escaped with a backslash instead of another
       double quote. If both :ad-attr:`PreArgs` and :ad-attr:`PreArguments` exists, the
       former is ignored.
   
@@ -1463,7 +1463,7 @@ all attributes.
       
   :classad-attribute-def:`PreCmdExitBySignal`
       If :ad-attr:`SuccessPreExitCode` or :ad-attr:`SuccessPreExitSignal` were set, and
-      the pre command has run, this attribute will true if the pre
+      the pre command has run, this attribute will be true if the pre
       command exited on a signal and false if it did not. It is otherwise
       unset.
       
@@ -1489,7 +1489,7 @@ all attributes.
       is ignored.
   
   :classad-attribute-def:`PreJobPrio1`
-      An integer value representing a user's priority to affect of choice
+      An integer value representing a user's priority to affect the choice
       of jobs to run. A larger value gives higher priority. When not
       explicitly set for a job, 0 is used for comparison purposes. This
       attribute, when set, is considered first: before :ad-attr:`PreJobPrio2`,
@@ -1497,7 +1497,7 @@ all attributes.
       :ad-attr:`PostJobPrio2`, and before :ad-attr:`QDate`.
   
   :classad-attribute-def:`PreJobPrio2`
-      An integer value representing a user's priority to affect of choice
+      An integer value representing a user's priority to affect the choice
       of jobs to run. A larger value gives higher priority. When not
       explicitly set for a job, 0 is used for comparison purposes. This
       attribute, when set, is considered after :ad-attr:`PreJobPrio1`, but before
@@ -1505,7 +1505,7 @@ all attributes.
       before :ad-attr:`QDate`.
   
   :classad-attribute-def:`PostJobPrio1`
-      An integer value representing a user's priority to affect of choice
+      An integer value representing a user's priority to affect the choice
       of jobs to run. A larger value gives higher priority. When not
       explicitly set for a job, 0 is used for comparison purposes. This
       attribute, when set, is considered after :ad-attr:`PreJobPrio1`, after
@@ -1513,7 +1513,7 @@ all attributes.
       and before :ad-attr:`QDate`.
   
   :classad-attribute-def:`PostJobPrio2`
-      An integer value representing a user's priority to affect of choice
+      An integer value representing a user's priority to affect the choice
       of jobs to run. A larger value gives higher priority. When not
       explicitly set for a job, 0 is used for comparison purposes. This
       attribute, when set, is considered after :ad-attr:`PreJobPrio1`, after
@@ -1721,7 +1721,7 @@ all attributes.
     This is the current time, in Unix epoch seconds.
     It is added by the *condor_schedd* to the job ads that it sends in
     reply to a query (e.g. sent to :tool:`condor_q`).
-    Since it not present in the job ad in the *condor_schedd*, it
+    Since it is not present in the job ad in the *condor_schedd*, it
     should not be used in any expressions that will be evaluated by the
     *condor_schedd*.
 
@@ -1795,7 +1795,7 @@ all attributes.
 
 :classad-attribute-def:`StderrMtime`
     For vanilla universe jobs, the last modification time of the job's
-    standard output.  Only valid when using file transfer.
+    standard error.  Only valid when using file transfer.
 
 :index:`GROUP_AUTOREGROUP` 
 
@@ -2037,7 +2037,7 @@ all attributes.
     ``TAG1[,TAG2[,...]]=/path/to/plugin`` were `TAG` values are URL prefixes like `HTTP`,
     and ``/path/to/plugin`` is the path that the transfer plugin is to be transferred from.
     The files mentioned in this list will be transferred to the job sandbox before any file
-    transfer plugins are invoked. A transfer plugin supplied in this will way will be used
+    transfer plugins are invoked. A transfer plugin supplied in this way will be used
     even if the execute node has a file transfer plugin installed that handles that URL prefix.
 
 :classad-attribute-def:`WantTransferPluginMethods`
@@ -2238,7 +2238,7 @@ information for the DAG.
 
 :classad-attribute-def:`DAG_NodesFutile`
     The number of DAG nodes that will never run due to the failure of an
-    ancestor node. Where an ancestor is a node that a another node
+    ancestor node. Where an ancestor is a node that another node
     depends on either directly or indirectly through a chain of PARENT/CHILD
     relationships.
 
@@ -2302,7 +2302,7 @@ to modify these value will take effect in the DAGMan workflow.
 
 :classad-attribute-def:`DAGMan_MaxIdle`
     The maximum number of Idle job procs submitted by DAGMan. If this
-    number of passed upon submitting a Node job then DAGMan will pause
+    number is passed upon submitting a Node job then DAGMan will pause
     submitting new jobs.
 
 :classad-attribute-def:`DAGMan_MaxPreScripts`
@@ -2337,7 +2337,7 @@ written to the job's execute directory while the job is running.
     represents the number of cpu cores fully used over the lifetime of
     the job.  A cpu-bound, single-threaded job will have a CpusUsage of 1.0.
     A job that is blocked on I/O for half of its life and is cpu bound
-    for the other have will have a CpusUsage of 0.5.  A job that uses two
+    for the other half will have a CpusUsage of 0.5.  A job that uses two
     cores fully will have a CpusUsage of 2.0.  Jobs with unexpectedly low 
     CpusUsage may be showing lowered throughput due to blocking on network or disk.
 

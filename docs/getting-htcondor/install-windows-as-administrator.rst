@@ -122,7 +122,7 @@ STEP 7: Access Permission Settings.
     Machines within the HTCondor pool will need various types of access
     permission. The three categories of permission that can be set here 
     are read, write, and administrator.  The values can be usernames, hostnames
-    or IP address ranges, Wild cards and macros are permitted.
+    or IP address ranges. Wild cards and macros are permitted.
     It is recommended that you accept the defaults here and change the
     values later as needed by modifying the HTCondor configuration files.
 
@@ -130,12 +130,12 @@ STEP 7: Access Permission Settings.
         Read access allows a machine to obtain information about
         HTCondor such as the status of machines in the pool and the job
         queues.  If all of your HTCondor machines and users are in
-        a single DNS domain or IP Address range, setting this to \*.domain
+        a single DNS domain or IP Address range, setting this to \*.domain or
         an IP address range with wildcards is a good choice.
         See ``ALLOW_READ`` :index:`ALLOW_READ`
      Write
         Write access is for submitting jobs to the Schedd.   Setting this
-        to ``*`` will allow any user that can login to the machine submit jobs.
+        to ``*`` will allow any user that can log in to the machine to submit jobs.
         See ``ALLOW_WRITE`` :index:`ALLOW_WRITE`
      Administrator
         Administrator access is for starting and stopping the daemons

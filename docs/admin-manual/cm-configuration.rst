@@ -37,7 +37,7 @@ even after a restart, the whole state of the pool will refresh within five minut
 Most of the various options to the :tool:`condor_status` command query the *condor_collector*.
 There is not much configuration for the *condor_collector* daemon.
 
-The *condor_negotiator*, is responsible for allocating the slots of the pools
+The *condor_negotiator* is responsible for allocating the slots of the pools
 to users according to the policies of the administrators of the CM and the EP.
 Thus, there is a lot of configuration control that you have over this daemon
 and how it works.  Scheduling of jobs is a two-phased process.  The *condor_negotiator*
@@ -265,8 +265,8 @@ of 86400 seconds (one day), and a user with a RUP of 10 has no running jobs,
 that user's RUP would be 5 one day later, 2.5 two days later, and so on.
 
 For example, if a new user has no historical usage, their RUP will start 
-at 0.5  If that user then has 100 cores running, their RUP will grow
-as the graph below show:
+at 0.5. If that user then has 100 cores running, their RUP will grow
+as the graph below shows:
 
 .. figure:: /_images/user-prio1.png
     :width: 1600
@@ -1165,7 +1165,7 @@ A concurrency limit may be evaluated against the attributes of a matched
 machine. This allows a job to vary what concurrency limits it requires
 based on the machine to which it is matched. To implement this, the job
 uses submit command :subcom:`concurrency_limits_expr[definition]`
-instead of :subcom:`concurrency_limits[definition]`
+instead of :subcom:`concurrency_limits[definition]`.
 Consider an example in which execute machines are located on one of two
 local networks. The administrator sets a concurrency limit to limit the
 number of network intensive jobs on each network to 10. Configuration of
@@ -1234,7 +1234,7 @@ Running Multiple Negotiators in One Pool
 
 Usually, a single HTCondor pool will have a single *condor_collector* instance
 running and a single *condor_negotiator* instance running.  However, there are
-special situation where you may want to run more than one *condor_negotiator*
+special situations where you may want to run more than one *condor_negotiator*
 against a *condor_collector*, and still consider it one pool.
 
 In such a scenario, each *condor_negotiator* is responsible for some
@@ -1338,7 +1338,7 @@ the machine to this value expression. Do not set this to your usual
 :macro:`START` expression; jobs accepted while draining will not be given
 their ``MaxRetirementTime``. Instead, when the last retiring job
 finishes (either terminates or runs out of retirement time), all other
-jobs on machine will be evicted with a retirement time of 0. (Those jobs
+jobs on the machine will be evicted with a retirement time of 0. (Those jobs
 will be given their ``MaxVacateTime``, as usual.) The machine's
 :macro:`START` expression will become ``FALSE`` and stay that way until - as
 usual - the machine exits the draining state.
@@ -1433,7 +1433,7 @@ this.
 
 In the case of a network partition, idle *condor_had* daemons within
 each partition detect (by the lack of communication) a partitioning, and
-then use the protocol to chose an active central manager. As long as the
+then use the protocol to choose an active central manager. As long as the
 partition remains, and there exists an idle central manager within the
 partition, there will be one active central manager within each
 partition. When the network is repaired, the protocol returns to having
@@ -1538,7 +1538,7 @@ the default backoff constant value is too small, it can result in a
 churning of the *condor_negotiator*, especially in cases in which the
 primary negotiator is unable to run due to misconfiguration. In these
 cases, the :tool:`condor_master` will kill the *condor_had* after the
-*condor_negotiator* exists, wait a short period, then restart
+*condor_negotiator* exits, wait a short period, then restart
 *condor_had*. The *condor_had* will then win the election, so the
 secondary *condor_negotiator* will be killed, and the primary will be
 restarted, only to exit again. If this happens too quickly, neither

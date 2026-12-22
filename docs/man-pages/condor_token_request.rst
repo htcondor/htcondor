@@ -31,7 +31,7 @@ the administrator will need to know the ID to approve the request.  *condor_toke
 will wait until the request is approved, timing out after an hour.
 
 The token request mechanism provides a powerful way to bootstrap authentication
-in a HTCondor pool - a remote user can request an identity, verify the authenticity of
+in an HTCondor pool - a remote user can request an identity, verify the authenticity of
 the request out-of-band with the remote daemon's administrator, and
 then securely receive their authentication token.
 

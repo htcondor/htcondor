@@ -31,7 +31,7 @@ General Remarks
 
 The tool presently has a number of limitations:
 
-- It must be run the same machine as the job's schedd.
+- It must be run on the same machine as the job's schedd.
 - The schedd must NOT have ALTERNATE_JOB_SPOOL set
 - You can't name the destination directory for the *get* command.
 - The tool can't distinguish between an invalid job ID and a job for which

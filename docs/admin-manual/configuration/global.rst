@@ -187,7 +187,7 @@ and `shared_fs_config_options`_.
     Do not stage other files in this directory; any files not created by
     HTCondor in this directory are subject to removal.
 
-    Ideally, this directory should not be placed under /tmp or /var/tmp, if
+    Ideally, this directory should not be placed under /tmp or /var/tmp; if
     it is, HTCondor loses the ability to make private instances of /tmp and /var/tmp
     for jobs.
 
@@ -480,7 +480,7 @@ and `shared_fs_config_options`_.
 
 :macro-def:`MAX_HISTORY_ROTATIONS`
     When history file rotation is turned on, this controls how many
-    backup files there are. It default to 2, which means that there may
+    backup files there are. It defaults to 2, which means that there may
     be up to three history files (two backups, plus the history file
     that is being currently written to). When the history file is
     rotated, and this rotation would cause the number of backups to be
@@ -663,7 +663,7 @@ and `shared_fs_config_options`_.
     them. The negotiator may also connect to large numbers of startds
     when initiating security sessions used for sending MATCH messages.
     On Unix, the default for this parameter is eighty percent of the
-    process file descriptor limit. On windows, the default is 1600.
+    process file descriptor limit. On Windows, the default is 1600.
 
 :macro-def:`WANT_UDP_COMMAND_SOCKET`
     This setting, added in version 6.9.5, controls if HTCondor daemons
@@ -870,7 +870,7 @@ and `shared_fs_config_options`_.
 
 :macro-def:`STATISTICS_WINDOW_QUANTUM`
     For experts only, an integer value that controls the time
-    quantization that form a time window, in seconds, for the data
+    quantization that forms a time window, in seconds, for the data
     structures that maintain windowed statistics. Defaults to 240
     seconds, which is 6 minutes. This default is purposely set to be
     slightly smaller than the update rate to the *condor_collector*.
@@ -934,12 +934,12 @@ and `shared_fs_config_options`_.
     they will not. Defaults to ``$(PREFER_IPV4)``.
 
 :macro-def:`IGNORE_DNS_PROTOCOL_PREFERENCE`
-    A string (treated as a boolean). :macro:`IGNORE_DNS_PROTOCOL_PREFERENCE`
+    A string (treated as a boolean). If :macro:`IGNORE_DNS_PROTOCOL_PREFERENCE`
     evaluates to ``True``, the protocol order returned by the DNS will
     be ignored; otherwise it will not. Defaults to ``$(PREFER_IPV4)``.
 
 :macro-def:`PREFER_OUTBOUND_IPV4`
-    A string (treated as a boolean). :macro:`PREFER_OUTBOUND_IPV4` evaluates
+    A string (treated as a boolean). If :macro:`PREFER_OUTBOUND_IPV4` evaluates
     to ``True``, HTCondor will prefer IPv4; otherwise it will not.
     Defaults to ``$(PREFER_IPV4)``.
 
@@ -973,7 +973,7 @@ and `shared_fs_config_options`_.
 
     The first field must be \* (or a subset name - see below), the
     second field is a regex that we will match against the input, and
-    the third field will be the output if the regex matches, the 3 and 4
+    the third field will be the output if the regex matches; the 3 and 4
     argument form of the ClassAd userMap() function (see
     :ref:`classads/classad-mechanism:ClassAd Syntax`) expect
     that the third field will be a comma separated list of values. For
@@ -987,7 +987,7 @@ and `shared_fs_config_options`_.
         * Bob   security
         * Alice security,math
 
-    Here is simple example showing how to configure :macro:`CLASSAD_USER_MAPDATA_<name>`
+    Here is a simple example showing how to configure :macro:`CLASSAD_USER_MAPDATA_<name>`
     for testing and experimentation.
 
     ::
@@ -1035,7 +1035,7 @@ Daemon Logging Configuration File Entries
 -----------------------------------------
 
 These entries control how and where the HTCondor daemons write to log
-files. Many of the entries in this section represents multiple macros.
+files. Many of the entries in this section represent multiple macros.
 There is one for each subsystem (listed in :macro:`SUBSYSTEM`).
 The macro name for each substitutes :macro:`<SUBSYS>` with the name of the
 subsystem corresponding to the daemon.
@@ -1189,7 +1189,7 @@ subsystem corresponding to the daemon.
 
 :macro-def:`ENABLE_USERLOG_FSYNC`
     A boolean value that is ``True`` by default. When ``True``, writes
-    to the user's job event log are sync-ed to disk before releasing the
+    to the user's job event log are synced to disk before releasing the
     lock.
 
 :macro-def:`CREATE_LOCKS_ON_LOCAL_DISK`
@@ -1224,7 +1224,7 @@ subsystem corresponding to the daemon.
 :macro-def:`DEBUG_TIME_FORMAT`
     This string defines how to format the current time printed at the
     start of each line in the daemon log files. The value is a format
-    string is passed to the C strftime() function, so see that manual
+    string passed to the C strftime() function, so see that manual
     page for platform-specific details. If not defined, the default
     value is
 
@@ -1250,7 +1250,7 @@ subsystem corresponding to the daemon.
         ``D_FULLDEBUG`` before using this option.
 
     ``D_ALL``
-        This is equivalent to ``D_ANY D_PID D_FDS D_CAT`` Be
+        This is equivalent to ``D_ANY D_PID D_FDS D_CAT``. Be
         warned: this will generate about a HUGE amount of output. To
         obtain a higher level of output than the default, consider using
         ``D_FULLDEBUG`` before using this option.
@@ -1314,7 +1314,7 @@ subsystem corresponding to the daemon.
         The *condor_startd* keeps track of the load average on the
         machine where it is running. Both the general system load
         average, and the load average being generated by HTCondor's
-        activity there are determined. With this flag set, the
+        activity are determined. With this flag set, the
         *condor_startd* will log a message with the current state of
         both of these load averages whenever it computes them. This flag
         only affects the *condor_startd*.
@@ -1368,7 +1368,7 @@ subsystem corresponding to the daemon.
         This flag will enable debug messages pertaining to the setup of
         secure network communication, including messages for the
         negotiation of a socket authentication mechanism, the management
-        of a session key cache. and messages about the authentication
+        of a session key cache, and messages about the authentication
         process itself. See
         :ref:`admin-manual/security:htcondor's security model`
         for more information about secure communication configuration.
@@ -1394,7 +1394,7 @@ subsystem corresponding to the daemon.
         Enable debug messages relating to the TCP statistics for file
         transfers. Note that the shadow and starter, by default, log
         these statistics to special log files (see :macro:`SHADOW_STATS_LOG`
-        and :macro:`STARTER_STATS_LOG`. Note that, as of version 8.5.6, 
+        and :macro:`STARTER_STATS_LOG`). Note that, as of version 8.5.6, 
         :macro:`C_GAHP_DEBUG` defaults to ``D_STATS``.
 
     ``D_PID``
@@ -1485,7 +1485,7 @@ Log files may optionally be specified per debug level as follows:
     See :macro:`TRUNC_<SUBSYS>_LOG_ON_OPEN`.
 
 The following macros control where and what is written to the event log,
-a file that receives job events, but across all users and user's jobs.
+a file that receives job events, but across all users and users' jobs.
 
 :macro-def:`EVENT_LOG`
     The full path and file name of the event log. There is no default
@@ -1555,7 +1555,7 @@ a file that receives job events, but across all users and user's jobs.
     following formatting options:
 
     ``XML``
-        Log events in XML format. This has the same effect :macro:`EVENT_LOG_USE_XML` below
+        Log events in XML format. This has the same effect as :macro:`EVENT_LOG_USE_XML` below
 
     ``JSON``
         Log events in JSON format. This conflicts with :macro:`EVENT_LOG_USE_XML` below
@@ -1656,7 +1656,7 @@ that DaemonCore uses which affect all HTCondor daemons.
     installations, though it can be shared by all HTCondor daemons on
     the same host. Keep in mind that this directory should not be placed
     on an NFS mount where "root-squashing" is in effect, or else
-    HTCondor daemons running as root will not be able to write to them.
+    HTCondor daemons running as root will not be able to write to it.
     A directory (only writable by root) on the local file system is
     usually the best location for this directory.
 
@@ -1756,7 +1756,7 @@ that DaemonCore uses which affect all HTCondor daemons.
         :tool:`condor_master`, and *condor_collector* do send ClassAds, so those
         would be valid subsystems to set this entry for.
 
-    :macro:`SUBMIT_ATTRS` not part of the :macro:`<SUBSYS>_ATTRS`, it is
+    :macro:`SUBMIT_ATTRS` is not part of the :macro:`<SUBSYS>_ATTRS`, it is
     documented in :macro:`SUBMIT_ATTRS`.
 
     Because of the different syntax of the configuration file and
@@ -2059,7 +2059,7 @@ More information about networking in HTCondor can be found in
 :macro-def:`CCB_REQUIRED_TO_START[Networking]`
     If true, and :macro:`USE_SHARED_PORT` is false, and :macro:`CCB_ADDRESS`
     is set, but HTCondor fails to register with any broker, HTCondor will
-    exit rather then continue to retry indefinitely.
+    exit rather than continue to retry indefinitely.
 
 :macro-def:`CCB_TIMEOUT[Networking]`
     The length, in seconds, that we wait for any CCB operation to complete.
@@ -2418,13 +2418,13 @@ More information about networking in HTCondor can be found in
 :macro-def:`NONBLOCKING_COLLECTOR_UPDATE[Networking]`
     A boolean value that defaults to ``True``. When ``True``, the
     establishment of TCP connections to the *condor_collector* daemon
-    for a security-enabled pool are done in a nonblocking manner.
+    for a security-enabled pool is done in a nonblocking manner.
 
 :macro-def:`NEGOTIATOR_USE_NONBLOCKING_STARTD_CONTACT[Networking]`
     A boolean value that defaults to ``True``. When ``True``, the
     establishment of TCP connections from the *condor_negotiator*
     daemon to the *condor_startd* daemon for a security-enabled pool
-    are done in a nonblocking manner.
+    is done in a nonblocking manner.
 
 :macro-def:`UDP_NETWORK_FRAGMENT_SIZE[Networking]`
     An integer value that defaults to 1000 and represents the maximum
@@ -2683,5 +2683,5 @@ file systems, see :ref:`users-manual/submitting-a-job:Submitting Jobs Using a Sh
     the locally mounted file system.
 
 :macro-def:`IGNORE_NFS_LOCK_ERRORS[Filesystem]`
-    When set to ``True``, all errors related to file locking errors from
+    When set to ``True``, all errors related to file locking from
     NFS are ignored. Defaults to ``False``, not ignoring errors.

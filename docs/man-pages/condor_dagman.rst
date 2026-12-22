@@ -63,7 +63,7 @@ Options
     Set the :ad-attr:`JobBatchName` to *name* for all jobs placed to the
     AP by *condor_dagman*.
  **-dag** *DAG_file*
-    Specify a file detailing a DAG structure for *condor_dagman* for manage.
+    Specify a file detailing a DAG structure for *condor_dagman* to manage.
  **-Debug** *level*
     Set the debug log level (see below).
  **-Dot**
@@ -73,7 +73,7 @@ Options
     jobs to the AP.
  **-Lockfile** *filename*
     Path to a file to write *condor_dagman* process information. This prevents
-    other *condor_dagman* executing the same DAG(s) from being executed in the
+    other *condor_dagman* instances from executing the same DAG(s) in the
     same directory.
  **-Priority** *priority*
     Set the minimum :ad-attr:`JobPrio` for jobs managed by *condor_dagman*.
@@ -131,7 +131,7 @@ Options
 General Remarks
 ---------------
 
-``condor_dagman`` is not intended to be ran manually unless to debug or
+``condor_dagman`` is not intended to be run manually unless to debug or
 test DAGMan for a specific reason. Instead to execute a DAG place a meta
 scheduler universe job to the local AP via :tool:`condor_submit_dag` or
 :tool:`htcondor dag submit`.

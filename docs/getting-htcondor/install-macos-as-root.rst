@@ -105,7 +105,7 @@ locations for the tools to find.
 Start the Daemons
 -----------------
 
-Now, register HTCondor has a service managed by launchd and start up
+Now, register HTCondor as a service and start up
 the daemons.
 
 .. code-block:: shell

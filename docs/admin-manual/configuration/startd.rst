@@ -14,7 +14,7 @@ Startd Daemon Configuration Options
 
 These settings control general operation of the *condor_startd*.
 Examples using these configuration macros, as well as further
-explanation is found in the :doc:`/admin-manual/ep-policy-configuration`
+explanation are found in the :doc:`/admin-manual/ep-policy-configuration`
 section.
 
 :macro-def:`START`
@@ -120,7 +120,7 @@ section.
     ad that should evaluate to a number of seconds.  This is the
     number of seconds after a running job has been requested to
     be preempted or evicted, that it is allowed to remain
-    running in the Preempting/Retiring state.  It can Be
+    running in the Preempting/Retiring state.  It can be
     thought of as a "minimum guaranteed runtime".
 
 :macro-def:`ADVERTISE_PSLOT_ROLLUP_INFORMATION`
@@ -142,7 +142,7 @@ section.
     -  :ad-attr:`PslotRollupInformation`
 
 :macro-def:`STARTD_PARTITIONABLE_SLOT_ATTRS`
-    A list of additional from the above default attributes from dynamic
+    A list of additional attributes from the above default attributes, from dynamic
     slots that will be rolled up into a list attribute in their parent
     partitionable slot, prefixed with the name Child.
 
@@ -201,7 +201,7 @@ section.
 :macro-def:`UPDATE_INTERVAL`
     Determines how often the *condor_startd* should send a ClassAd
     update to the *condor_collector*. The *condor_startd* also sends
-    update on any state or activity change, or if the value of its
+    an update on any state or activity change, or if the value of its
     :macro:`START` expression changes. See
     :ref:`admin-manual/ep-policy-configuration:*condor_startd* policy configuration`
     on *condor_startd* states, *condor_startd* Activities, and
@@ -267,7 +267,7 @@ section.
 
 :macro-def:`MAX_CLAIM_ALIVES_MISSED`
     The *condor_schedd* sends periodic updates to each *condor_startd*
-    as a keep alive (see the description of :macro:`ALIVE_INTERVAL`
+    as a keep alive (see the description of :macro:`ALIVE_INTERVAL`)
     If the *condor_startd* does not receive any keep alive messages, it
     assumes that something has gone wrong with the *condor_schedd* and
     that the resource is not being effectively used. Once this happens,
@@ -344,22 +344,22 @@ section.
         into the machine ClassAd.
 
 :macro-def:`STARTD_LATCH_EXPRS`
-    Each time a slot is created, activated, or when periodic STARTD policy
+    Each time a slot is created, activated, or periodic STARTD policy
     is evaluated HTCondor will evaluate expressions whose names are listed
     in this configuration variable.  If the evaluated value can be converted
     to an integer, and the value of the integer changes, the time of the change
     will be published.
 
     This macro should be a list of the names of configuration variables that contain
-    an expression to be evaluated, the name of the configuration variable will be
+    an expression to be evaluated. The name of the configuration variable will be
     treated as the base name of attributes published for the macro. Thus expressions listed
-    behave like :macro:`STARTD_ATTRS` with the additional behavior the most recent evaluated
+    behave like :macro:`STARTD_ATTRS` with the additional behavior that the most recent evaluated
     value will be advertised as ``<name>Value`` and the time the value changed will be
     advertised as ``<name>Time``.  Entries in this list can also be the names of standard
     slot attributes like ``NumDynamicSlots``, in which case the change time will be advertised
     but the evaluated value will not be advertised, since that would be redundant.
 
-    It is not an error when the result of evaluation is undefined, in that case the STARTD
+    It is not an error when the result of evaluation is undefined; in that case the STARTD
     will remember the time that the value became undefined but not advertise the time. If
     the evaluated value becomes defined again, the time that it changed from undefined to
     the new value will again be advertised.
@@ -376,7 +376,7 @@ section.
     it changed to that value as ``HalfFullTime``.  It will also advertise the time that the number
     of dynamic slots changed to its current value as ``NumDynamicSlotsTime``. It will not advertise
     a ``NumDynamicSlotsValue`` because the ``<name>Value`` attribute is only advertised if ``<name>``
-    is an expression in the configuration that is not simple literal value.
+    is an expression in the configuration that is not a simple literal value.
 
 
 :macro-def:`STARTD_ATTRS`
@@ -682,7 +682,7 @@ section.
     For Docker Universe jobs, any directories that are mounted under
     scratch are also volume mounted on the same paths inside the
     container. That is, any reads or writes to files in those
-    directories goes to the host filesystem under the scratch directory.
+    directories go to the host filesystem under the scratch directory.
     This is useful if a container has limited space to grow a filesystem.
 
 :macro-def:`MOUNT_PRIVATE_DEV_SHM`
@@ -748,7 +748,7 @@ prevent the job from using more scratch space than provisioned.
 :macro-def:`LVM_BACKING_FILE_SIZE_MB`
     An integer value that represents the size in Megabytes to allocate for
     the ephemeral backing file described by :macro:`LVM_BACKING_FILE`. This
-    option default to 10240 (10GB).
+    option defaults to 10240 (10GB).
 
 :macro-def:`LVM_THIN_LV_EXTRA_SIZE_MB`
     An integer value that represents size in Megabytes to be added onto the size
@@ -919,7 +919,7 @@ section for details.
 :macro-def:`STARTD_SLOT_ATTRS`
     The list of ClassAd attribute names that should be shared across all
     slots on the same machine. This setting was formerly known as
-    :macro:`STARTD_VM_ATTRS` For each attribute in the list, the attribute's value is
+    :macro:`STARTD_VM_ATTRS`. For each attribute in the list, the attribute's value is
     taken from each slot's machine ClassAd and placed into the machine
     ClassAd of all the other slots within the machine. For example, if
     the configuration file for a 2-slot machine contains
@@ -1076,7 +1076,7 @@ needs.
     A comma and/or space separated list of resource identifiers for any
     customized local machine resources that are currently offline, and
     therefore should not be allocated to a slot. The identifiers
-    specified here must match those specified by value of configuration
+    specified here must match those specified by the value of configuration
     variables :macro:`MACHINE_RESOURCE_<name>` or
     :macro:`MACHINE_RESOURCE_INVENTORY_<name>`, or the identifiers
     will be ignored. The ``<name>`` identifies the type of resource, as
@@ -1085,7 +1085,7 @@ needs.
     have resources that are detected and reported to exist by HTCondor,
     but not assigned to slots. A restart of the *condor_startd* is
     required for changes to resources assigned to slots to take effect.
-    If this variable is changed and :tool:`condor_reconfig` command is sent
+    If this variable is changed and the :tool:`condor_reconfig` command is sent
     to the Startd, the list of Offline resources will be updated, and
     the count of resources of that type will be updated,
     but newly offline resources will still be assigned to slots.
@@ -1159,7 +1159,7 @@ needs.
           VISIBLE_GPUS = gpuid:CUDA1, gpuid:CUDA2
 
 :macro-def:`ENVIRONMENT_VALUE_FOR_UnAssigned<name>`
-    Defines the value to set for environment variables specified in by
+    Defines the value to set for environment variables specified by
     configuration variable :macro:`ENVIRONMENT_FOR_Assigned<name>` when there
     is no machine ClassAd attribute ``Assigned<name>`` for the slot.
     This configuration variable exists to deal with the situation where
@@ -1324,14 +1324,14 @@ advertisement.
 These macros control the power management capabilities of the
 *condor_startd* to optionally put the machine in to a low power state
 and wake it up later. 
-See (:ref:`admin-manual/ep-policy-configuration:power management`). for more details
+See (:ref:`admin-manual/ep-policy-configuration:power management`) for more details.
 
 :macro-def:`HIBERNATE_CHECK_INTERVAL`
     An integer number of seconds that determines how often the
     *condor_startd* checks to see if the machine is ready to enter a
     low power state. The default value is 0, which disables the check.
     If not 0, the :macro:`HIBERNATE` expression is evaluated within the
-    context of each slot at the given interval. If used, a value 300 (5
+    context of each slot at the given interval. If used, a value of 300 (5
     minutes) is recommended.
 
     As a special case, the interval is ignored when the machine has just
@@ -1435,7 +1435,7 @@ See (:ref:`admin-manual/ep-policy-configuration:power management`). for more det
 
 :macro-def:`HIBERNATION_OVERRIDE_WOL`
     A boolean value that defaults to ``False``. When ``True``, it causes
-    the *condor_startd* daemon's detection of the whether or not the
+    the *condor_startd* daemon's detection of whether or not the
     network interface handles WOL packets to be ignored. When ``False``,
     hibernation is disabled if the network interface does not use WOL
     packets to wake from hibernation. Therefore, when ``True``
@@ -1501,7 +1501,7 @@ See (:ref:`admin-manual/ep-policy-configuration:power management`). for more det
 
 :macro-def:`DOCKER_VOLUME_DIR_xxx_MOUNT_IF`
     This is a class ad expression, evaluated in the context of the job ad and the
-    machine ad. Only when it evaluated to TRUE, is the volume named xxx mounted.
+    machine ad. Only when it evaluates to TRUE, is the volume named xxx mounted.
 
 :macro-def:`DOCKER_VOLUME_DIR_xxx_TYPE`
     The Docker ``--mount`` type used for the volume named xxx. The default is
@@ -1567,7 +1567,7 @@ See (:ref:`admin-manual/ep-policy-configuration:power management`). for more det
     container create argument. Allowed values are integers in bytes.
     If not set, ``--shm-size`` will not be specified by HTCondor and Docker's
     default is used.
-    This is used to configure the size of the container's ``/dev/shm`` size adapting
+    This is used to configure the size of the container's ``/dev/shm``, adapting
     to the job's requested memory.
 
 :macro-def:`DOCKER_CACHE_ADVERTISE_INTERVAL`

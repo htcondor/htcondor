@@ -79,7 +79,7 @@ User Settings
     'ami-35b13223'.
 
 :macro-def:`ANNEX_DEFAULT_SFR_CONFIG_FILE`
-    The JSON configuration file use by :tool:`htcondor annex` when creating a
+    The JSON configuration file used by :tool:`htcondor annex` when creating a
     Spot-based annex. No default.
 
 .. _cloud_annex_logging_config:

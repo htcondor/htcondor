@@ -46,7 +46,7 @@ Options
  **-Statistics**
     Print statistics about the parsed DAG.
  **-Strict**
-    Require external files checked to exists during processing
+    Require external files checked to exist during processing
     or be considered an error.
  **-UseDagDir**
     Switch into the DAG file's directory prior to parsing.
@@ -58,7 +58,7 @@ This tool by default does not check any external files that are used
 by the DAG (i.e. scripts, submit files, Sub-DAGs) because these can be
 dynamically generated during DAGMan's lifetime. Using **-CheckExternalFiles**
 will enable this tool to also process Sub-DAGs and submit files (akin to
-:tool:`condor_submit` *-dry-run*). This is best effort and only process
+:tool:`condor_submit` *-dry-run*). This is best effort and only processes
 the external files if they exist. Use **-Strict** to report an error if
 these external files do not exist.
 

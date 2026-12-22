@@ -1575,7 +1575,7 @@ Less Simple Java Specifications
     The specified value for TheMainClass can be discovered by unjarring
     the JAR file, and looking for the MainClass definition in the
     Manifest file. Use that definition in the HTCondor submit
-    description file. Partial contents of that file Java universe submit
+    description file. Partial contents of that Java universe submit
     file will appear as
 
     .. code-block:: condor-submit

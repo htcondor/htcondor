@@ -63,7 +63,7 @@ column headings.
 
 ``SELECT [Query Type] [Details] [Separators]``
 
-The optional ``Query Type`` qualifier have the following keywords:
+The optional ``Query Type`` qualifier has the following keywords:
 
   ``FROM AUTOCLUSTER``
     Query the Schedd's default autocluster set.
@@ -164,11 +164,11 @@ The ``Formatting`` qualifier has the following keywords:
 
   ``PRINTAS <function>``
     Format data using a built-in function. See :ref:`built-in-printas-funcs`
-    for list of built-in function names available for reference.
+    for a list of built-in function names available for reference.
 
   ``OR <char>[<char>]``
     Display specified ``<char>`` for data if ``UNDEFINED``. Fill entire
-    column width if ``<char>`` is doubled. ``<char>`` either be a space
+    column width if ``<char>`` is doubled. ``<char>`` must either be a space
     or one of the following characters ``?*.-_#0``
 
 
@@ -293,7 +293,7 @@ attributes regardless of the data produced from the evaluated expression.
 
     Some ``PRINTAS`` functions render output internally based on specific
     attributes found in the ClassAd regardless of the provided ``<expression>``.
-    An ``<expression>`` is still required to specified in the formatting
+    An ``<expression>`` is still required to be specified in the formatting
     line but can be something that results to ``UNDEFINED`` such as ``Dummy``.
 
     Functions that behave in this manner are marked with ``⨁``.
@@ -401,7 +401,7 @@ attributes regardless of the data produced from the evaluated expression.
     Render the job id string in the form of ":ad-attr:`ClusterId`\.\ :ad-attr:`ProcId`".
 
 ``⨁ JOB_STATUS``
-    Render a two character string representation of the current job state base on
+    Render a two character string representation of the current job state based on
     :ad-attr:`JobStatus` and input/output file transfer status.
 
 ``JOB_STATUS_RAW``

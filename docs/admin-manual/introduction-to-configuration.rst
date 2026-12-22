@@ -961,7 +961,7 @@ Macros That Will Require a Restart When Changed
 :index:`configuration change requiring a restart of HTCondor`
 
 The HTCondor daemons will generally not undo any work they have already done when the configuration changes
-so any change that would require undoing of work will require a restart before it takes effect.  There a very
+so any change that would require undoing of work will require a restart before it takes effect.  There are a very
 few exceptions to this rule.  The :tool:`condor_master` will pick up changes to :macro:`DAEMON_LIST` on a reconfig.
 Although it may take hours for a *condor_startd* to drain and exit when it is removed from the daemon list.
 

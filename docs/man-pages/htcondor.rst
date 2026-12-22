@@ -146,7 +146,7 @@ Job Verbs
 
  **htcondor job resources**
      Takes as an argument a job id in the form of clusterid.procid,
-     and returns a human readable presentation the machine resource
+     and returns a presentation of the machine resource
      used by this job.
 
 Jobset Verbs

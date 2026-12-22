@@ -4,7 +4,7 @@ Configuration for Execution Points
 Introduction
 ------------
 
-HTCondor Execution Points, or EP's, are the machines where jobs run.  Every
+HTCondor Execution Points, or EPs, are the machines where jobs run.  Every
 Execution Point has an implied human owner who can control the policy of these
 machines in very fine detail.  The configuration of an EP is responsible for:
 
@@ -122,7 +122,7 @@ Static Slots
 :index:`Slot Types<single; Slot Type; Static>`
 
 Jobs run in static slots, in much the same way they do for dynamic slots.
-However, the number of static slots in a *condor_startd*, and their size is
+However, the number of static slots in a *condor_startd*, and their sizes are
 fixed by configuration at boot time of the *condor_startd*, and cannot be
 changed without restarting the *condor_startd*.  By default, no static slots
 are created.  Static slots are named slotN@startd_name, where N starts at 1 and
@@ -686,7 +686,7 @@ and safely manage jobs composed of sets of processes.  Documentation
 about Linux kernel support for cgroups can be found in the Documentation
 directory in the kernel source code distribution.
 
-The interface between the kernel cgroup functionality is via a (virtual)
+The interface to the kernel cgroup functionality is via a (virtual)
 file system, usually mounted at ``/sys/fs/cgroup``.
 
 If your Linux distribution uses *systemd*, it will mount the cgroup file
@@ -833,7 +833,7 @@ If :macro:`CGROUP_MEMORY_LIMIT_POLICY` is set to the string ``hard``, the hard
 limit will be set to the slot size, and the soft limit to 90% of the
 slot size. If set to ``soft``, the soft limit will be set to the slot
 size and the hard limit will be set to the memory size of the whole startd.
-By default, this whole size is the detected memory the size, minus
+By default, this whole size is the detected memory size, minus
 RESERVED_MEMORY.  Or, if :macro:`MEMORY` is defined, that value is used..
 
 No limits will be set if the value is ``none``. The default is
@@ -1107,7 +1107,7 @@ The Healthy Expression
 ''''''''''''''''''''''
 
 The :ad-attr:`Healthy` attribute consists of a list of expressions that reference other
-attributes of the *condor_startd* each of which indicates the result of a health check.
+attributes of the *condor_startd*, each of which indicates the result of a health check.
 All health check expressions must evaluate to ``True`` or non-zero in order for the overall
 :ad-attr:`Healthy` expression to be ``True``.  When :ad-attr:`Healthy` is not ``True`` no job will match.
 
@@ -1475,8 +1475,8 @@ lease duration passes with no updates, the *condor_startd* drops the
 claim and evicts any jobs the *condor_schedd* sent over.
 
 The alive interval is the amount of time between, or the frequency at
-which the *condor_schedd* sends keep alive updates to all
-*condor_schedd* daemons. An alive update resets the claim lease at the
+which the *condor_schedd* sends keep alive updates to all *condor_startd*
+daemons. An alive update resets the claim lease at the
 *condor_startd*. Updates are UDP packets.
 
 Initially, as when the *condor_schedd* starts up, the alive interval
@@ -1923,7 +1923,7 @@ and all others.  The normal expressions look like the following:
     SUSPEND                 = $(KeyboardBusy) || $(CPUBusy)
     ...
 
-The vanilla expressions have the string"_VANILLA" appended to their
+The vanilla expressions have the string "_VANILLA" appended to their
 names. For example:
 
 .. code-block:: condor-config
@@ -2000,7 +2000,7 @@ destinations from Claimed/Busy:
 
 Claimed/Idle
     If the starter that is serving a given job exits (for example
-    because the jobs completes), the machine will go to Claimed/Idle
+    because the job completes), the machine will go to Claimed/Idle
     (transition **12**).
     Claimed/Retiring
     If :macro:`WANT_SUSPEND` is FALSE and the :macro:`PREEMPT` expression is
@@ -2362,7 +2362,7 @@ Configuring HTCondor for Backfill
 
 :index:`Backfill`
 
-HTCondor has two types of backfill, There is an older type of backfill where
+HTCondor has two types of backfill. There is an older type of backfill where
 any slot can enter a backfill state and run backfill tasks when there are no jobs for it to run.
 There is a newer form of backfill where a slot type can be configured as a
 backfill slot.  Backfill slots will run ordinary HTCondor jobs from an AP,
@@ -2383,7 +2383,7 @@ currently works only when the slot type is also partitionable.
 When the *condor_startd* creates slots at startup time, it provisions them from the
 set of available resources like :macro:`DETECTED_CPUS` and :macro:`DETECTED_MEMORY`.
 When it creates a slot designated backfill, it uses a second set of resources that
-shadows the normal resource and starts with the same quantites.  This allows the creation of
+shadows the normal resource and starts with the same quantities.  This allows the creation of
 a primary p-slot and a backfill p-slot that each start with 100% of available resources.
 
 For example:
@@ -2433,10 +2433,10 @@ Backfill and Non-Backfill slots should be configured for sets of jobs
 
 It is generally best to configure backfill slots to only match jobs that
 are willing to be evicted; and to configure non-backfill slots so that they will
-not run those jobs.  If you do not do this, The Negotiator will match the
+not run those jobs.  If you do not do this, the Negotiator will match the
 jobs from a single joblist to both non-backfill and backfill slots. The jobs on
-the backfill slots will then start and the get evicted a few seconds later when
-other jobs from that job list arrive to up the non-backfill slot.
+the backfill slots will then start and then get evicted a few seconds later when
+other jobs from that job list arrive to fill up the non-backfill slot.
 
 .. code-block:: condor-config
 
@@ -2883,7 +2883,7 @@ when dealing with the Windows installation:
 
    to the backfill client. This further implies that the configuration
    variable 
-   :macro:`STARTER_ALLOW_RUNAS_OWNER` be set to ``True`` to insure
+   :macro:`STARTER_ALLOW_RUNAS_OWNER` be set to ``True`` to ensure
    that the local *condor_starter* be able to run jobs in this manner.
    For more information on the ``RunAsUser`` attribute, see
    :ref:`platform-specific/microsoft-windows:executing jobs as the submitting
@@ -3206,7 +3206,7 @@ policy:
       user priority of the two jobs.
    #. If both the currently running job and the potentially running job
       identify themselves as suspendable, then the relative priorities
-      of the users and the preemption policy determines whether the new
+      of the users and the preemption policy determine whether the new
       job will replace the existing job.
    #. If both the currently running job and the potentially running job
       identify themselves as nonsuspendable, then the relative
@@ -3324,7 +3324,7 @@ First, we might use this attribute to examine one particular machine.  We can us
    $ condor_status vulture -af OpSysAndVer
    CentOS8
 
-Or, we can use this attribute in job submit file to request that a job only run
+Or, we can use this attribute in a job submit file to request that a job only run
 on machines with this OS version:
 
 .. code-block:: condor-submit
@@ -3367,7 +3367,7 @@ Adding custom static attributes with STARTD_ATTRS
    this properly for the type of this expression.  In particular, strings
    are quoted with double-quotes, numeric and boolean values are not quoted,
    and neither are expressions.  Not quoting a value that should be a string
-   results in it be treated as an expression, which likely will evaluate to
+   results in it being treated as an expression, which likely will evaluate to
    undefined, and lead to unexpected outcomes. However, expressions
    can be useful when used properly.  Examples of each type:
 
@@ -3412,8 +3412,7 @@ Beginning users may be tempted to hard-code, or assume the knowledge that
 certain well-known machines in their pool might have this database installed
 at some path.  But, by advertising this value as a custom EP attribute,
 administrators have gained a level of indirection, and are free to move
-the database to a different path, or perhaps add machines to the pool without
-such database.
+the database to a different path, or perhaps add machines to the pool without such a database.
 
 Configuring STARTD_ATTRS on a per-slot basis
 ''''''''''''''''''''''''''''''''''''''''''''
@@ -3491,7 +3490,7 @@ Daemon ClassAd Hooks
 Overview
 """"""""
 
-The Startd Cron and Schedd Cron *Daemon ClassAd Hooks* mechanism are
+The Startd Cron and Schedd Cron *Daemon ClassAd Hooks* mechanism is
 used to run executables (called jobs) directly from the *condor_startd* and *condor_schedd* daemons.
 The output from these jobs is incorporated into the machine ClassAd
 generated by the respective daemon. This mechanism and associated jobs
@@ -3735,7 +3734,7 @@ container. If an administrator wants to bind mount a directory only for
 some jobs, perhaps only those submitted by some trusted user, the
 setting :macro:`DOCKER_VOLUME_DIR_xxx_MOUNT_IF` may be used. This is a
 class ad expression, evaluated in the context of the job ad and the
-machine ad. Only when it evaluated to TRUE, is the volume mounted.
+machine ad. Only when it evaluates to TRUE, is the volume mounted.
 Extending the above example,
 
 .. code-block:: condor-config
@@ -3791,7 +3790,7 @@ Docker must be installed as root by following these steps on an
 Enterprise Linux machine.
 
 #. Acquire and install the docker-engine community edition by following
-   the installations instructions from docker.com
+   the installation instructions from docker.com
 #. Set up the groups:
 
    .. code-block:: console
@@ -3872,7 +3871,7 @@ submit command.  Simple set
 
 
 And these two networks will be advertised by the startd, and
-jobs that request these network type will only match to machines
+jobs that request these network types will only match to machines
 that support it.  Note that HTCondor cannot test the validity
 of these networks, and merely trusts that the administrator has
 correctly configured them.
@@ -3880,7 +3879,7 @@ correctly configured them.
 To deal with a potentially user influencing option, there is an optional knob that
 can be configured to adapt the ``--shm-size`` Docker container create argument
 taking the machine's and job's classAds into account.
-Exemplary, setting the ``/dev/shm`` size to half the requested memory is achieved by:
+For example, setting the ``/dev/shm`` size to half the requested memory is achieved by:
 
 .. code-block:: condor-config
 
@@ -3909,8 +3908,8 @@ the image cache, it will periodically delete older docker images in a least-rece
 method, trying to keep :macro:`DOCKER_IMAGE_CACHE_SIZE` images available.  The default
 value is 8.  HTCondor will only remove images from the docker cache that HTCondor
 has placed there.  To keep track of which images it owns, as of HTCondor 24.7,
-it tags every image in the cache with an tag name that begins with "htcondor.org".
-While this may look like there are twice the images in the cache, these tags act like
+it tags every image in the cache with a tag name that begins with "htcondor.org".
+While this may look like there are twice as many images in the cache, these tags act like
 hard links, and do not consume additional space.
 
 .. note::
@@ -4019,7 +4018,7 @@ just like any other sandbox, subject to transfer_output_files,
 as in vanilla universe.
 
 Assuming singularity is configured on the startd as described
-above, A complete submit file that uses singularity might look like
+above, a complete submit file that uses singularity might look like
 
 .. code-block:: condor-submit
 
@@ -4082,8 +4081,7 @@ which is evaluated in the context of the machine and job ads, and which
 should evaluate to a string which contains a space separated list of
 directories to mount.
 
-So, to always bind mount a directory named /nfs into the image, and
-administrator could set
+So, to always bind mount a directory named /nfs into the image, an administrator could set
 
 .. code-block:: condor-config
 
@@ -4122,7 +4120,7 @@ on hold.  This is controlled by the condor knob
 If an administrator wants to pass additional arguments to the singularity exec
 command instead of the defaults used by HTCondor, several parameters exist to
 do this - see the *condor_starter* configuration parameters that begin with the
-prefix SINGULARITY in defined in section
+prefix SINGULARITY is defined in section
 :ref:`starter_config_options`.  There you will find parameters to customize things such as the use
 of PID namespaces, cache directory, and several other options.  However, should
 an administrator need to customize Singularity behavior that HTCondor does not
@@ -4190,7 +4188,7 @@ All of the singularity container runtime's logging, warning and error messages
 are written to the job's stderr.  This is an unfortunate aspect of the runtime
 we hope to fix in the future.  By default, HTCondor passes "-s" (silent) to
 the singularity runtime, so that the only messages it writes to the job's
-stderr are fatal error messages.  If a EP administrator needs more
+stderr are fatal error messages.  If an EP administrator needs more
 debugging information, they can change the value of the EP config
 parameter :macro:`SINGULARITY_VERBOSITY` and set it to -d or -v to increase
 the debugging level.
@@ -4208,7 +4206,7 @@ some details of the virtual machine installation, and the execution
 machines must be configured correctly.
 
 What follows is not a comprehensive list of the options that help set up
-to use the **vm** universe; rather, it is intended to serve as a
+the **vm** universe; rather, it is intended to serve as a
 starting point for those users interested in getting **vm** universe
 jobs up and running quickly. Details of configuration variables are in
 the :ref:`virtual_machine_config_options` section.
@@ -4574,7 +4572,7 @@ resources on a machine and within the partitionable slot is always defined and h
 
 Here is an example-driven definition of a consumption policy. Assume a
 single partitionable slot type on a multi-core machine with 8 cores, and
-that the resource this policy cares about allocating are the cores.
+that the resource this policy cares about allocating is the cores.
 Configuration for the machine includes the definition of the slot type
 and that it is partitionable.
 
@@ -4641,7 +4639,7 @@ ability to place a machine into a low power state is accomplished
 through configuration. This occurs when all slots on a machine agree
 that a low power state is desired.
 
-A slot's readiness to hibernate is determined by the evaluating the
+A slot's readiness to hibernate is determined by evaluating the
 :macro:`HIBERNATE` configuration variable within the context of the slot.
 Readiness is evaluated at fixed intervals, as determined by the
 :macro:`HIBERNATE_CHECK_INTERVAL` configuration variable. A
@@ -4975,7 +4973,7 @@ what output is expected, and, when relevant, the exit status expected.
     :index:`optional attributes<single: optional attributes; FetchWork>`
     :index:`Optional attributes<single: Optional attributes; Defining Applications>`
 
-    The following list of attributes are optional:
+    The following list of attributes is optional:
 
     :ad-attr:`JobUniverse`
         This attribute defines what HTCondor job
@@ -5057,7 +5055,7 @@ what output is expected, and, when relevant, the exit status expected.
         :index:`KillSig<single: KillSig; optional attributes>`\ sent whenever the
         HTCondor system needs to gracefully shutdown the FetchWork application. It
         can either be specified as a string containing the signal name (for
-        example KillSig = "SIGQUIT"), or as an integer (KillSig = 3) The
+        example KillSig = "SIGQUIT"), or as an integer (KillSig = 3). The
         default is to use SIGTERM.
 
     ``StarterUserLog``
@@ -5462,7 +5460,7 @@ with
 
     +HookKeyword = "JAVA5"
 
-in the submit description file causes the *condor_starter* will run the
+in the submit description file causes the *condor_starter* to run the
 hook specified by ``JAVA5_HOOK_PREPARE_JOB`` before running this job. Note that
 the double quote marks are required to correctly define the attribute.
 Any output from this hook is an update to the job ClassAd. Therefore,

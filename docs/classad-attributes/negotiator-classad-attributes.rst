@@ -7,11 +7,11 @@ Negotiator ClassAd Attributes
 
 :classad-attribute-def:`DaemonStartTime`
     The time that this daemon was started, represented as the number of
-    second elapsed since the Unix epoch (00:00:00 UTC, Jan 1, 1970).
+    seconds elapsed since the Unix epoch (00:00:00 UTC, Jan 1, 1970).
 
 :classad-attribute-def:`DaemonLastReconfigTime`
     The time that this daemon was configured, represented as the number
-    of second elapsed since the Unix epoch (00:00:00 UTC, Jan 1, 1970).
+    of seconds elapsed since the Unix epoch (00:00:00 UTC, Jan 1, 1970).
 
 :classad-attribute-def:`BundlesInProgress`
     The integer number of slot bundles the *condor_negotiator* is currently
@@ -215,7 +215,7 @@ Negotiator ClassAd Attributes
     indicates how many negotiation cycles ago this cycle happened.
 
 :classad-attribute-def:`LastNegotiationCycleTime<X>`
-    The time, represented as the number of second elapsed since the Unix
+    The time, represented as the number of seconds elapsed since the Unix
     epoch (00:00:00 UTC, Jan 1, 1970), at which the negotiation cycle
     started. The number ``<X>`` appended to the attribute name indicates
     how many negotiation cycles ago this cycle happened.
@@ -238,8 +238,8 @@ Negotiator ClassAd Attributes
     daemon which is publishing this ClassAd.
 
 :classad-attribute-def:`MyCurrentTime`
-    The time, represented as the number of second elapsed since the Unix
-    epoch (00:00:00 UTC, Jan 1, 1970), at which the *condor_schedd*
+    The time, represented as the number of seconds elapsed since the Unix
+    epoch (00:00:00 UTC, Jan 1, 1970), at which the *condor_negotiator*
     daemon last sent a ClassAd update to the *condor_collector*.
 
 :classad-attribute-def:`Name`

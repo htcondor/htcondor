@@ -47,7 +47,7 @@ the job has created.
 If the job is a docker or container universe job, the interactive
 shell will be launched inside the container, and as much as possible
 should have all the access and visibility that the job proper does.
-Note this requires the container image to have a shell inside it,
+Note this requires the container image to have a shell inside it.
 *condor_ssh_to_job* will fail if the container lacks a shell.
 
 The *ssh* session and all processes it creates are treated by HTCondor
@@ -112,7 +112,7 @@ HTCondor have the EC2 service create a new key pair for the job by
 specifying
 :subcom:`ec2_keypair_file[and condor_ssh_to_job]`
 causes *condor_ssh_to_job* to attempt to connect to the corresponding
-instance via *ssh*. This attempts invokes *ssh* directly, bypassing the
+instance via *ssh*. This invokes *ssh* directly, bypassing the
 HTCondor networking layer. It supplies *ssh* with the public DNS name of
 the instance and the name of the file with the new key pair's private
 key. For the connection to succeed, the instance must have started an

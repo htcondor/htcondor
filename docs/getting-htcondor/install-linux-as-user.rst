@@ -20,12 +20,12 @@ We recommend using our download script, as follows.
     cd
     curl -fsSL https://get.htcondor.org | /bin/bash -s -- --download
 
-Otherwise, If you know
+Otherwise, if you know
 which platform you're using and that HTCondor supports it,
 you can download the corresponding file from
 `our website <https://htcss-downloads.chtc.wisc.edu/tarball/current/current/>`_.
 
-On macOS, If you use a web browser to download a tarball from our web
+On macOS, if you use a web browser to download a tarball from our web
 site, then the OS will mark the file as quarantined. All binaries
 extracted from the tarball will be similarly marked. The OS will
 refuse to run any binaries that are quarantined. You can remove the

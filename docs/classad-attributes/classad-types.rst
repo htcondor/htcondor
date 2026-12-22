@@ -11,11 +11,11 @@ in the unnumbered subsection labeled ClassAd Attributes Added by the
 :doc:`/classad-attributes/classad-attributes-added-by-collector` page.
 
 Here is a list of defined values for :ad-attr:`MyType`, as well as a reference
-to a list attributes relevant to that type.
+to a list of attributes relevant to that type.
 
 ``Accounting``
     The *condor_negotiator* keeps persistent records for every submitter
-    who has every submitted a job to the pool, containing total usage and 
+    who has ever submitted a job to the pool, containing total usage and 
     priority information.  Attributes in the accounting ad are listed
     and described in :doc:`/classad-attributes/accounting-classad-attributes`
     The accounting ads for active users can be queried with the
@@ -59,7 +59,7 @@ to a list attributes relevant to that type.
     that appear in a Grid ClassAd are listed and described in the
     unnumbered subsection labeled Grid ClassAd Attributes on
     the :doc:`/classad-attributes/grid-classad-attributes` page.
-    These ad can be shown by running condor_status -grid.
+    These ads can be shown by running condor_status -grid.
 
 :index:`Job (ClassAd Types)`
 
@@ -125,7 +125,7 @@ to a list attributes relevant to that type.
     appear in a Submitter ClassAd are listed and described in the
     unnumbered subsection labeled Submitter ClassAd Attributes on
     the :doc:`/classad-attributes/submitter-classad-attributes` page.
-    These ads can be shown run running condor_status -submitter.
+    These ads can be shown by running condor_status -submitter.
 
 
 In addition, statistics are published for each DaemonCore daemon. These

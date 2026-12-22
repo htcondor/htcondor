@@ -119,7 +119,7 @@ details. The other set replaces functionality of the
 :macro-def:`<Keyword>_HOOK_JOB_EXIT_TIMEOUT`
     For the fetch work hooks, the number of seconds the
     *condor_starter* will wait for the hook defined by
-    :macro:`<Keyword>_HOOK_JOB_EXIT` hook to exit, before continuing with job
+    :macro:`<Keyword>_HOOK_JOB_EXIT` to exit, before continuing with job
     clean up. Defaults to 30 seconds. ``<Keyword>`` is the hook keyword
     defined to distinguish between sets of hooks.
 
@@ -486,7 +486,7 @@ are probably the most common.
     jobs that produce a periodic stream of updated data, but it can be
     used for other purposes, as well. The output data from the job is
     accumulated into a temporary ClassAd until the job exits or until it
-    writes a line starting with dash (-) character. At that point, the
+    writes a line starting with a dash (-) character. At that point, the
     temporary ClassAd replaces the active ClassAd for the job. The
     active ClassAd for the job is merged into the appropriate slot
     ClassAds whenever the slot ClassAds are published.
@@ -508,8 +508,8 @@ are probably the most common.
 
 :macro-def:`BENCHMARKS_<JobName>_PERIOD`
     The period specifies time intervals at which the job should be run.
-    For periodic jobs, this is the time interval that passes between
-    starting the execution of the job. The value may be specified in
+    For periodic jobs, this is the time interval between one execution
+    of the job and the next. The value may be specified in
     seconds, minutes, or hours. Specify this time by appending the
     character ``s``, ``m``, or ``h`` to the value. As an example, 5m
     starts the execution of the job every five minutes. If no character

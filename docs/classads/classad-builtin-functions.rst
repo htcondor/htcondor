@@ -172,7 +172,7 @@ Optional parameters are given within square brackets.
     :index:`isRelTime()<single: isRelTime(); ClassAd functions>`
 
 :classad-function-def:`Boolean isReltime(AnyType Expr)`
-    Returns ``True``, if the evaluation of ``Expr`` returns an relative time
+    Returns ``True``, if the evaluation of ``Expr`` returns a relative time
     type. Returns ``False`` in all other cases.
 
     This function returns ``ERROR`` if other than exactly 1 argument is
@@ -245,13 +245,13 @@ Optional parameters are given within square brackets.
 :classad-function-def:`Bool bool(AnyType Expr)`
     Returns the boolean that results from the evaluation of ``Expr``.
     Converts a non-boolean value to a bool. A string expression
-    that evaluates to the string "true" yields true, and "false" returns
+    that evaluates to the string "true" yields true, and "false" yields false.
 
     This function returns ``ERROR`` if other than exactly 1 argument is
     given. 
 
 :classad-function-def:`AbsTime absTime(AnyType t [, int z])`
-    Creates an AbsTime value corresponding to time t an time-zone offset z. 
+    Creates an AbsTime value corresponding to time t and time-zone offset z. 
     If t is a String, then z must be omitted, and t is parsed as a specification as follows.
 
     The operand t is parsed as a specification of an instant in time (date and time). 
@@ -513,8 +513,8 @@ Optional parameters are given within square brackets.
 
 :classad-function-def:`Integer size(AnyType Expr)`
     If Expr evaluates to a string, return the number of characters in the string.
-    If Expr evaluate to a list, return the number of elements in the list.
-    If Expr evaluate to a classad, return the number of entries in the ad.
+    If Expr evaluates to a list, return the number of elements in the list.
+    If Expr evaluates to a classad, return the number of entries in the ad.
     Otherwise, ``ERROR`` is returned.
 
 :classad-function-def:`List split(String s [ , String tokens ] )`
@@ -638,7 +638,7 @@ Optional parameters are given within square brackets.
     each Classad in the second argument and returns a count of the results that
     evaluated to ``True``. The first argument should be an expression. The second argument
     should be a list of ClassAds or a list of attribute references to classAds, or
-    should evaluate to a list of ClassAds.  This function will always return a integer
+    should evaluate to a list of ClassAds.  This function will always return an integer
     value when the first argument is defined and the second argument is not ``ERROR``.
 
     For example:
@@ -749,7 +749,7 @@ string.
     incorrect number of arguments are given.
 
 :classad-function-def:`Boolean stringListSubsetMatch(String list1, String list2 [ , String delimiter ])`
-    Returns ``TRUE`` if all item in the string ``list1`` are also in the string ``list2``, as
+    Returns ``TRUE`` if all items in the string ``list1`` are also in the string ``list2``, as
     delimited by the optional ``delimiter`` string.  Returns ``FALSE`` if
     ``list1`` has any items that are not in ``list2``. Both lists are treated as sets. Empty items
     and duplicate items are ignored. The return value is ``TRUE`` if ``list1`` is ``UNDEFINED`` or empty
@@ -802,7 +802,7 @@ characters other than these as options are ignored.
 
 :classad-function-def:`Boolean regexpMember(String pattern, List targetStrings [ , String options ])`
     Uses the description of a regular expression given by string ``pattern``
-    to scan through a List of string n ``targetStrings``. Returns ``TRUE`` when ``target``
+    to scan through a List of strings ``targetStrings``. Returns ``TRUE`` when ``target``
     matches a regular expression given by ``pattern``. If no strings match,
     and at least one item in targetString evaluated to undefined, returns
     undefined.  If any item in targetString before a match evaluated to neither

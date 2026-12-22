@@ -733,7 +733,7 @@ These macros control the *condor_schedd*.
     Defaults to ``$(SPOOL)``/execute.
 
 :macro-def:`FLOCK_TO`
-    This defines a comma separate list of central manager
+    This defines a comma-separated list of central manager
     machines this schedd should flock to.  The default value
     is empty.  For flocking to work, each of these central
     managers should also define :macro:`FLOCK_FROM` with the
@@ -848,7 +848,7 @@ These macros control the *condor_schedd*.
     are evaluated in the order in which names appear in this list. Names are
     not case-sensitive. After all of the named expressions are evaluated,
     the nameless :macro:`SYSTEM_PERIODIC_HOLD` expression will be evaluated. If any
-    of these expression evaluates to ``True`` the job will be held.  See also
+    of these expressions evaluates to ``True`` the job will be held.  See also
     :macro:`SYSTEM_PERIODIC_HOLD`
     There is no default value.
 
@@ -1032,7 +1032,7 @@ These macros control the *condor_schedd*.
     are two cases. One is that a percentage such as 25% is specified. In
     this case, the value of the attribute named <xxxx>\\ in the job
     ClassAd will be rounded up to the next multiple of the specified
-    percentage of the values order of magnitude. For example, a setting
+    percentage of the value's order of magnitude. For example, a setting
     of 25% will cause a value near 100 to be rounded up to the next
     multiple of 25 and a value near 1000 will be rounded up to the next
     multiple of 250. The other case is that an integer, such as 4, is
@@ -1114,7 +1114,7 @@ These macros control the *condor_schedd*.
 :macro-def:`DEDICATED_SCHEDULER_WAIT_FOR_SPOOLER`
     A boolean value that when ``True``, causes the dedicated scheduler
     to schedule parallel universe jobs in a very strict first-in,
-    first-out manner. When the default value of ``False``, parallel jobs
+    first-out manner. When the default value is ``False``, parallel jobs
     that are being remotely submitted to a scheduler and are on hold,
     waiting for spooled input files to arrive at the scheduler, will not
     block jobs that arrived later, but whose input files have finished
@@ -1281,7 +1281,7 @@ These macros control the *condor_schedd*.
     destination schedd for this ClassAd and use it to modify the internal
     table of submit commands before interpreting the submit file.
 
-    Each entry in this ClassAd will define a new submit command, the value will
+    Each entry in this ClassAd will define a new submit command; the value will
     indicate the required data type to the submit file parser with the data type
     given by example from the value according to this list of types
 

@@ -32,7 +32,7 @@ removed or reported are those listed within the configuration variable
 :macro:`INVALID_LOG_FILES` list. The reason
 for this difference is that, in general, the files in the :macro:`LOG`
 directory ought to be left alone, with few exceptions. An example of
-exceptions are core files. As there are new log files introduced
+an exception is a core file. As there are new log files introduced
 regularly, it is less effort to specify those that ought to be removed
 than those that are not to be removed.
 

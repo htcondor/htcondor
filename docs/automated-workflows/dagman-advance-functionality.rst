@@ -658,7 +658,7 @@ precedence, overriding earlier definitions. For example:
 
 .. sidebar:: Multi-Command Definition Node Info
 
-    Applied node properties for nodes defined in DAG described
+    Applied node properties for nodes defined in the DAG described
     to the left.
 
     +--------+-------------+-----------+------------------+
