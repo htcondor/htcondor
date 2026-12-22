@@ -1736,10 +1736,10 @@ int DaemonCore::Register_Socket(Stream *iosock, const char* iosock_descrip,
 			break;
 	}
 
-	sockTable[i].std_handler = handler;
 		// If this slot's handler is running (it is re-registering its own
 		// socket), keep that handler alive until it returns.
 	retireRunningHandler(sockTable[i]);
+	sockTable[i].std_handler = handler;
 	sockTable[i].handler_type = handler_type;
 	sockTable[i].data_ptr = NULL;
 	sockTable[i].waiting_for_data = false;
