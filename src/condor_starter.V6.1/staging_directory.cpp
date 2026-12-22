@@ -10,6 +10,13 @@
 
 #include "staging_directory.h"
 
+// Convert a std::filesystem::path to a form that we can safely pass to printf("%s") on all platforms.
+//  We can't safely use the .string() method of std::filesystem::path because it will throw on Windows file systems
+//  when the path contains characters that cannot be converted to the current locale.  u8string() will not throw.
+//  We cast because gcc thinks u8string.c_str() does not match %s (which is technially true, but ok in our case)
+//  We use a macro rather than a function here because we need the u8string to stay in scope for the dprintf.
+#define u8_c_str(p) (const char *)(p).u8string().c_str()
+
 //
 // Declare the different staging directory implementations.
 //
@@ -293,7 +300,7 @@ createStagingDirectory( const std::filesystem::path & stagingDir ) {
 	std::error_code errorCode;
 	std::filesystem::create_directories( stagingDir, errorCode );
 	if( errorCode ) {
-		dprintf( D_ALWAYS, "Unable to create staging directory '%s', aborting: %s (%d)\n", stagingDir.string().c_str(), errorCode.message().c_str(), errorCode.value() );
+		dprintf( D_ALWAYS, "Unable to create staging directory '%s', aborting: %s (%d)\n", u8_c_str(stagingDir), errorCode.message().c_str(), errorCode.value() );
 		return errorCode;
 	}
 
@@ -303,7 +310,7 @@ createStagingDirectory( const std::filesystem::path & stagingDir ) {
 		errorCode
 	);
 	if( errorCode ) {
-		dprintf( D_ALWAYS, "Unable to set permissions on directory %s, aborting: %s (%d).\n", parentDir.string().c_str(), errorCode.message().c_str(), errorCode.value() );
+		dprintf( D_ALWAYS, "Unable to set permissions on directory %s, aborting: %s (%d).\n", u8_c_str(parentDir), errorCode.message().c_str(), errorCode.value() );
 		return errorCode;
 	}
 
@@ -313,7 +320,7 @@ createStagingDirectory( const std::filesystem::path & stagingDir ) {
 		errorCode
 	);
 	if( errorCode ) {
-		dprintf( D_ALWAYS, "Unable to set permissions on directory %s, aborting: %s (%d).\n", stagingDir.string().c_str(), errorCode.message().c_str(), errorCode.value() );
+		dprintf( D_ALWAYS, "Unable to set permissions on directory %s, aborting: %s (%d).\n", u8_c_str(stagingDir), errorCode.message().c_str(), errorCode.value() );
 		return errorCode;
 	}
 
@@ -342,7 +349,7 @@ convertToStagingDirectory(
 	dprintf( D_ZKM, "convertToStagingDirectory(): begin.\n" );
 
 	if(! std::filesystem::is_directory( location, ec )) {
-		dprintf( D_ALWAYS, "convertToStagingDirectory(): '%s' is not a directory, aborting.\n", location.string().c_str() );
+		dprintf( D_ALWAYS, "convertToStagingDirectory(): '%s' is not a directory, aborting.\n", u8_c_str(location) );
 		if( ec.value() != 0 ) { return ec; }
 		return ec_false;
 	}
@@ -353,7 +360,7 @@ convertToStagingDirectory(
 		ec
 	);
 	if( ec.value() != 0 ) {
-		dprintf( D_ALWAYS, "convertToStagingDirectory(): Failed to set permissions on staging directory '%s': %s (%d)\n", location.string().c_str(), ec.message().c_str(), ec.value() );
+		dprintf( D_ALWAYS, "convertToStagingDirectory(): Failed to set permissions on staging directory '%s': %s (%d)\n", u8_c_str(location), ec.message().c_str(), ec.value() );
 		return ec;
 	}
 
@@ -361,7 +368,7 @@ convertToStagingDirectory(
 		location, {}, ec
 	);
 	if( ec.value() != 0 ) {
-		dprintf( D_ALWAYS, "convertToStagingDirectory(): Failed to construct recursive_directory_iterator(%s): %s (%d)\n", location.string().c_str(), ec.message().c_str(), ec.value() );
+		dprintf( D_ALWAYS, "convertToStagingDirectory(): Failed to construct recursive_directory_iterator(%s): %s (%d)\n", u8_c_str(location), ec.message().c_str(), ec.value() );
 		return ec;
 	}
 
@@ -373,7 +380,7 @@ convertToStagingDirectory(
 				ec
 			);
 			if( ec.value() != 0 ) {
-				dprintf( D_ALWAYS, "convertToStagingDirectory(): Failed to set permissions(%s): %s (%d)\n", entry.path().string().c_str(), ec.message().c_str(), ec.value() );
+				dprintf( D_ALWAYS, "convertToStagingDirectory(): Failed to set permissions(%s): %s (%d)\n", u8_c_str(entry.path()), ec.message().c_str(), ec.value() );
 				return ec;
 			}
 			continue;
@@ -381,9 +388,9 @@ convertToStagingDirectory(
 	#ifdef WINDOWS
 		// FILE_ATTRIBUTE_NOT_CONTENT_INDEXED tell windows indexing code to skip the file
 		DWORD attrs = FILE_ATTRIBUTE_NOT_CONTENT_INDEXED | FILE_ATTRIBUTE_READONLY;
-		if ( ! SetFileAttributes(entry.path().string().c_str(), attrs)) {
+		if ( ! SetFileAttributesW(entry.path().c_str(), attrs)) {
 			DWORD err = GetLastError();
-			dprintf( D_ALWAYS, "Failed to SetFileAttributes(%s): %s (%d)\n", entry.path().string().c_str(), GetLastErrorString(err), err );
+			dprintf( D_ALWAYS, "Failed to SetFileAttributes(%s): %s (%d)\n", u8_c_str(entry.path()), GetLastErrorString(err), err );
 			return {(int)err, std::system_category()};
 		}
 	#else
@@ -393,7 +400,7 @@ convertToStagingDirectory(
 			ec
 		);
 		if( ec.value() != 0 ) {
-			dprintf( D_ALWAYS, "convertToStagingDirectory(): Failed to set permissions(%s): %s (%d)\n", entry.path().string().c_str(), ec.message().c_str(), ec.value() );
+			dprintf( D_ALWAYS, "convertToStagingDirectory(): Failed to set permissions(%s): %s (%d)\n", u8_c_str(entry.path()), ec.message().c_str(), ec.value() );
 			return ec;
 		}
 	#endif
@@ -412,12 +419,12 @@ check_permissions(
 	std::error_code ec;
 	auto status = std::filesystem::status( l, ec );
 	if( ec.value() != 0 ) {
-		dprintf( D_ALWAYS, "check_permissions(): status(%s) failed: %s (%d)\n", l.string().c_str(), ec.message().c_str(), ec.value() );
+		dprintf( D_ALWAYS, "check_permissions(): status(%s) failed: %s (%d)\n", u8_c_str(l), ec.message().c_str(), ec.value() );
 		return false;
 	}
 #ifdef WINDOWS
 	// linux style permission check is meaningless on Windows.
-	dprintf( D_ZKM, "check_permissions(%s): perms=0x%0x desired=0x%0x\n", l.string().c_str(), status.permissions(), p);
+	dprintf( D_ZKM, "check_permissions(%s): perms=0x%0x desired=0x%0x\n", u8_c_str(l), status.permissions(), p);
 	return true;
 #else
 	auto permissions = status.permissions();
@@ -446,19 +453,19 @@ StagingDirectory::map_impl(
 	TemporaryPrivSentry tps(PRIV_ROOT);
 
 	if(! std::filesystem::is_directory( sandbox, ec )) {
-		dprintf( D_ALWAYS, "%s: sandbox '%s' is not a directory, aborting.\n", log_prefix.c_str(), sandbox.string().c_str() );
+		dprintf( D_ALWAYS, "%s: sandbox '%s' is not a directory, aborting.\n", log_prefix.c_str(), u8_c_str(sandbox) );
 		if( ec.value() != 0 ) { return ec; }
 		return ec_false;
 	}
 
 	if(! std::filesystem::is_directory( location, ec )) {
-		dprintf( D_ALWAYS, "%s: location '%s' is not a directory, aborting.\n", log_prefix.c_str(), location.string().c_str() );
+		dprintf( D_ALWAYS, "%s: location '%s' is not a directory, aborting.\n", log_prefix.c_str(), u8_c_str(location) );
 		if( ec.value() != 0 ) { return ec; }
 		return ec_false;
 	}
 
 	if(! check_permissions( location, perms::owner_read | perms::owner_exec )) {
-		dprintf( D_ALWAYS, "%s: '%s' has the wrong permissions, aborting.\n", log_prefix.c_str(), location.string().c_str() );
+		dprintf( D_ALWAYS, "%s: '%s' has the wrong permissions, aborting.\n", log_prefix.c_str(), u8_c_str(location) );
 		return ec_false;
 	}
 
@@ -467,19 +474,19 @@ StagingDirectory::map_impl(
 		location, {}, ec
 	);
 	if( ec.value() != 0 ) {
-		dprintf( D_ALWAYS, "%s: Failed to construct recursive_directory_iterator(%s): %s (%d)\n", log_prefix.c_str(), location.string().c_str(), ec.message().c_str(), ec.value()
+		dprintf( D_ALWAYS, "%s: Failed to construct recursive_directory_iterator(%s): %s (%d)\n", log_prefix.c_str(), u8_c_str(location), ec.message().c_str(), ec.value()
 		);
 		return ec;
 	}
 
 	for( const auto & entry : rdi ) {
-		// dprintf( D_ZKM, "%s: '%s'\n", log_prefix.c_str(), entry.path().string().c_str() );
+		// dprintf( D_ZKM, "%s: '%s'\n", log_prefix.c_str(), u8_c_str(entry.path()) );
 		auto relative_path = entry.path().lexically_relative(location);
-		// dprintf( D_ZKM, "%s: '%s'\n", log_prefix.c_str(), relative_path.string().c_str() );
+		// dprintf( D_ZKM, "%s: '%s'\n", log_prefix.c_str(), u8_c_str(relative_path) );
 
 		if( entry.is_directory() ) {
 			if(! check_permissions( entry, perms::owner_read | perms::owner_exec )) {
-				dprintf( D_ALWAYS, "%s: '%s' has the wrong permissions, aborting.\n", log_prefix.c_str(), location.string().c_str() );
+				dprintf( D_ALWAYS, "%s: '%s' has the wrong permissions, aborting.\n", log_prefix.c_str(), u8_c_str(location) );
 				return ec_false;
 			}
 
@@ -492,7 +499,7 @@ StagingDirectory::map_impl(
 			continue;
 		} else {
 			if(! check_permissions( entry, perms::owner_read | perms::group_read | perms::others_read )) {
-				dprintf( D_ALWAYS, "%s: '%s' has the wrong permissions, aborting.\n", log_prefix.c_str(), location.string().c_str() );
+				dprintf( D_ALWAYS, "%s: '%s' has the wrong permissions, aborting.\n", log_prefix.c_str(), u8_c_str(location) );
 				return ec_false;
 			}
 
@@ -503,7 +510,7 @@ StagingDirectory::map_impl(
 			}
 
 
-			dprintf( D_TEST, "Mapped common file '%s'\n", relative_path.string().c_str() );
+			dprintf( D_TEST, "Mapped common file '%s'\n", u8_c_str(relative_path) );
 		}
 	}
 
@@ -524,15 +531,15 @@ HardlinkStagingDirectory::entry_is_directory(
 	auto dir = sandbox / relative_path;
 	std::filesystem::create_directory( dir, ec );
 	if( ec.value() != 0 ) {
-		dprintf( D_ALWAYS, "%s: Failed to create_directory(%s): %s (%d)\n", log_prefix.c_str(), dir.string().c_str(), ec.message().c_str(), ec.value() );
+		dprintf( D_ALWAYS, "%s: Failed to create_directory(%s): %s (%d)\n", log_prefix.c_str(), u8_c_str(dir), ec.message().c_str(), ec.value() );
 		return ec;
 	}
-	dprintf( D_TEST, "Created mapped directory '%s'\n", relative_path.string().c_str() );
+	dprintf( D_TEST, "Created mapped directory '%s'\n", u8_c_str(relative_path) );
 
 #ifdef WINDOWS
 	// See comment in createStagingDirectory().
 #else
-	int rv = chown( dir.string().c_str(), get_user_uid(), get_user_gid() );
+	int rv = chown( dir.c_str(), get_user_uid(), get_user_gid() );
 	if( rv != 0 ) {
 		dprintf( D_ALWAYS, "%s: Unable to change owner of common input directory, aborting: %s (%d)\n", log_prefix.c_str(), strerror(errno), errno );
 		return std::error_code(errno, std::system_category());
@@ -559,14 +566,14 @@ HardlinkStagingDirectory::entry_is_file(
 		stagingDir/relative_path, sandbox/relative_path, ec
 	);
 	if( ec.value() != 0 ) {
-		dprintf( D_ALWAYS, "%s: Failed to create_hard_link(%s, %s): %s (%d)\n", log_prefix.c_str(), (stagingDir/relative_path).string().c_str(), (sandbox/relative_path).string().c_str(), ec.message().c_str(), ec.value() );
+		dprintf( D_ALWAYS, "%s: Failed to create_hard_link(%s, %s): %s (%d)\n", log_prefix.c_str(), u8_c_str((stagingDir/relative_path)), u8_c_str((sandbox/relative_path)), ec.message().c_str(), ec.value() );
 		return ec;
 	}
 
 #ifdef WINDOWS
 	// See comment in createStagingDirectory().
 #else
-	int rv = chown( (stagingDir/relative_path).string().c_str(), get_user_uid(), get_user_gid() );
+	int rv = chown( (stagingDir/relative_path).c_str(), get_user_uid(), get_user_gid() );
 	if( rv != 0 ) {
 		dprintf( D_ALWAYS, "%s: Unable to change owner of common input file hardlink, aborting: %s (%d)\n", log_prefix.c_str(), strerror(errno), errno );
 		return std::error_code(errno, std::system_category());
@@ -588,15 +595,15 @@ CopyStagingDirectory::entry_is_directory(
 	std::error_code ec;
 	std::filesystem::create_directory( dir, ec );
 	if( ec.value() != 0 ) {
-		dprintf( D_ALWAYS, "%s: Failed to create_directory(%s): %s (%d)\n", log_prefix.c_str(), dir.string().c_str(), ec.message().c_str(), ec.value() );
+		dprintf( D_ALWAYS, "%s: Failed to create_directory(%s): %s (%d)\n", log_prefix.c_str(), u8_c_str(dir), ec.message().c_str(), ec.value() );
 		return ec;
 	}
-	dprintf( D_TEST, "Created mapped directory '%s'\n", relative_path.string().c_str() );
+	dprintf( D_TEST, "Created mapped directory '%s'\n", u8_c_str(relative_path) );
 
 #ifdef WINDOWS
 	// See comment in createStagingDirectory().
 #else
-	int rv = chown( dir.string().c_str(), get_user_uid(), get_user_gid() );
+	int rv = chown( dir.c_str(), get_user_uid(), get_user_gid() );
 	if( rv != 0 ) {
 		dprintf( D_ALWAYS, "%s: Unable to change owner of common input directory, aborting: %s (%d)\n", log_prefix.c_str(), strerror(errno), errno );
 		return std::error_code(errno, std::system_category());
@@ -629,8 +636,8 @@ CopyStagingDirectory::entry_is_file(
 	if( ec.value() != 0 ) {
 		dprintf( D_ALWAYS,
 			"%s: Failed to copy %s to %s: %s (%d)\n", log_prefix.c_str(),
-			(stagingDir / relative_path).string().c_str(),
-			(sandbox / relative_path).string().c_str(),
+			u8_c_str((stagingDir / relative_path)),
+			u8_c_str((sandbox / relative_path)),
 			ec.message().c_str(), ec.value()
 		);
 
@@ -663,19 +670,19 @@ bindMountContentsOfDirectoryInto(
 	TemporaryPrivSentry tps(PRIV_ROOT);
 
 	if(! std::filesystem::is_directory( sandbox, ec )) {
-		dprintf( D_ALWAYS, "bindMountContentsOfDirectoryInto(): '%s' is not a directory, aborting.\n", sandbox.string().c_str() );
+		dprintf( D_ALWAYS, "bindMountContentsOfDirectoryInto(): '%s' is not a directory, aborting.\n", u8_c_str(sandbox) );
 		if( ec.value() != 0 ) { return ec; }
 		return ec_false;
 	}
 
 	if(! std::filesystem::is_directory( location, ec )) {
-		dprintf( D_ALWAYS, "bindMountContentsOfDirectoryInto(): '%s' is not a directory, aborting.\n", location.string().c_str() );
+		dprintf( D_ALWAYS, "bindMountContentsOfDirectoryInto(): '%s' is not a directory, aborting.\n", u8_c_str(location) );
 		if( ec.value() != 0 ) { return ec; }
 		return ec_false;
 	}
 
 	if(! check_permissions( location, perms::owner_read | perms::owner_exec )) {
-		dprintf( D_ALWAYS, "bindMountContentsOfDirectoryInto(): '%s' has the wrong permissions, aborting.\n", location.string().c_str() );
+		dprintf( D_ALWAYS, "bindMountContentsOfDirectoryInto(): '%s' has the wrong permissions, aborting.\n", u8_c_str(location) );
 		return ec_false;
 	}
 
@@ -686,52 +693,52 @@ bindMountContentsOfDirectoryInto(
 		location, {}, ec
 	);
 	if( ec.value() != 0 ) {
-		dprintf( D_ALWAYS, "bindMountContentsOfDirectoryInto(): Failed to construct recursive_directory_iterator(%s): %s (%d)\n", location.string().c_str(), ec.message().c_str(), ec.value() );
+		dprintf( D_ALWAYS, "bindMountContentsOfDirectoryInto(): Failed to construct recursive_directory_iterator(%s): %s (%d)\n", u8_c_str(location), ec.message().c_str(), ec.value() );
 		return ec;
 	}
 
 	for( const auto & entry : di ) {
-		// dprintf( D_ZKM, "bindMountContentsOfDirectoryInto(): '%s'\n", entry.path().string().c_str() );
+		// dprintf( D_ZKM, "bindMountContentsOfDirectoryInto(): '%s'\n", u8_c_str(entry.path()) );
 		auto relative_path = entry.path().lexically_relative(location);
-		// dprintf( D_ZKM, "bindMountContentsOfDirectoryInto(): '%s'\n", relative_path.string().c_str() );
+		// dprintf( D_ZKM, "bindMountContentsOfDirectoryInto(): '%s'\n", u8_c_str(relative_path) );
 
 		auto target = sandbox / relative_path;
 		if( std::filesystem::exists( target ) ) {
-			dprintf( D_ZKM, "bindMountContentsOfDirectoryInto(): ignoring %s because it already exists in the target\n", relative_path.string().c_str() );
+			dprintf( D_ZKM, "bindMountContentsOfDirectoryInto(): ignoring %s because it already exists in the target\n", u8_c_str(relative_path) );
 			continue;
 		}
 
 		// A bind mount is over a particular dirent, just like any other mount.
 		if( entry.is_directory() ) {
 			if(! check_permissions( entry, perms::owner_read | perms::owner_exec )) {
-				dprintf( D_ALWAYS, "bindMountContentsOfDirectoryInto(): '%s' has the wrong permissions, aborting.\n", location.string().c_str() );
+				dprintf( D_ALWAYS, "bindMountContentsOfDirectoryInto(): '%s' has the wrong permissions, aborting.\n", u8_c_str(location) );
 				return ec_false;
 			}
 
 			std::filesystem::create_directory( target, ec );
 			if( ec.value() != 0 ) {
-				dprintf( D_ALWAYS, "bindMountContentsOfDirectoryInto(): Failed to create_directory(%s): %s (%d)\n", target.string().c_str(), ec.message().c_str(), ec.value() );
+				dprintf( D_ALWAYS, "bindMountContentsOfDirectoryInto(): Failed to create_directory(%s): %s (%d)\n", u8_c_str(target), ec.message().c_str(), ec.value() );
 				return ec;
 			}
 
-			dprintf( D_TEST, "Created mapped directory '%s'\n", relative_path.string().c_str() );
+			dprintf( D_TEST, "Created mapped directory '%s'\n", u8_c_str(relative_path) );
 		} else {
 			if(! check_permissions( entry, perms::owner_read | perms::group_read | perms::others_read )) {
-				dprintf( D_ALWAYS, "bindMountContentsOfDirectoryInto(): '%s' has the wrong permissions, aborting.\n", location.string().c_str() );
+				dprintf( D_ALWAYS, "bindMountContentsOfDirectoryInto(): '%s' has the wrong permissions, aborting.\n", u8_c_str(location) );
 				return ec_false;
 			}
 
 			int fd = safe_create_keep_if_exists(
-				target.string().c_str(),
+				target.c_str(),
 				O_RDONLY
 			);
 			if( fd == -1 ) {
-				dprintf( D_ALWAYS, "bindMountContentsOfDirectoryInto(): Failed to touch(%s): %s (%d)\n", target.string().c_str(), strerror(errno), errno );
+				dprintf( D_ALWAYS, "bindMountContentsOfDirectoryInto(): Failed to touch(%s): %s (%d)\n", u8_c_str(target), strerror(errno), errno );
 				return ec_false;
 			}
 			close(fd);
 
-			dprintf( D_TEST, "Mapped common file '%s'\n", relative_path.string().c_str() );
+			dprintf( D_TEST, "Mapped common file '%s'\n", u8_c_str(relative_path) );
 		}
 
 
@@ -742,22 +749,22 @@ bindMountContentsOfDirectoryInto(
 		//
 
 		int rv = mount(
-			entry.path().string().c_str(),
-			target.string().c_str(),
+			entry.path().c_str(),
+			target.c_str(),
 			NULL, MS_BIND, NULL
 		);
 		if( rv != 0 ) {
-			dprintf( D_ALWAYS, "bindMountContentsOfDirectoryInto(): failed to mount( %s, %s, NULL, MS_BIND, NULL ): %s (%d)\n", entry.path().string().c_str(), target.string().c_str(), strerror(errno), errno );
+			dprintf( D_ALWAYS, "bindMountContentsOfDirectoryInto(): failed to mount( %s, %s, NULL, MS_BIND, NULL ): %s (%d)\n", u8_c_str(entry.path()), u8_c_str(target), strerror(errno), errno );
 			return std::error_code(errno, std::system_category());
 		}
 
 		rv = mount(
-			entry.path().string().c_str(),
-			target.string().c_str(),
+			entry.path().c_str(),
+			target.c_str(),
 			NULL, MS_REMOUNT | MS_BIND | MS_RDONLY, NULL
 		);
 		if( rv != 0 ) {
-			dprintf( D_ALWAYS, "bindMountContentsOfDirectoryInto(): failed to mount( %s, %s, NULL, MS_REMOUNT | MS_BIND MS_READONLY, NULL ): %s (%d)\n", entry.path().string().c_str(), target.string().c_str(), strerror(errno), errno );
+			dprintf( D_ALWAYS, "bindMountContentsOfDirectoryInto(): failed to mount( %s, %s, NULL, MS_REMOUNT | MS_BIND MS_READONLY, NULL ): %s (%d)\n", u8_c_str(entry.path()), u8_c_str(target), strerror(errno), errno );
 			return std::error_code(errno, std::system_category());
 		}
 	}

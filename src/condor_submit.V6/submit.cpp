@@ -2908,3 +2908,6 @@ int DoUnitTests(int options, const char * subfile)
 
 	return (options > 1) ? 1 : 0;
 }
+
+// unpoison time to allow unity builds to work
+#undef time

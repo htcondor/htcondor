@@ -31,6 +31,10 @@
 
 *** 26.3.1 bugs
 
+- Fixed a bug where the *condor_starter* could crash on Windows when a common files transfer was
+  used on a file with a filename that had non ANSI characters.
+  :jira:`4161`
+
 - Remote history queries are now answered as the condor user instead of root.
   :jira:`4006`
 
