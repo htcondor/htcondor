@@ -87,7 +87,6 @@ constexpr char shortClaimKeyPart[] = "F7CC";
 
 constexpr auto shortClaimIdPublicPart = strjoin(shortClaimIdSinful, shortClaimIdPublicTag);
 constexpr auto shortClaimId = claimjoin(shortClaimIdPublicPart, verClaimInfoAd, shortClaimKeyPart);
-constexpr auto shortPublicClaimId = strjoin(shortClaimIdPublicPart, claimPublicSuffix);
 
 // Claimid session info for WRITE access to a schedd
 // round trip through classad to build the claim info.
@@ -365,7 +364,10 @@ static bool test_claimid_parser() {
 
 	// For some reason GCC thinks that the constexpr strings are not null terminated.
 	// I have verified that they are by looking at the shortClaimId array bytes
+	// (clang defines __GNUC__, but does not know about this warning)
+#if defined(__GNUC__) && !defined(__clang__)
 	GCC_DIAG_OFF(stringop-overread)
+#endif
 
 	const char * id = &startdClaimId[0];
 
