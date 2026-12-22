@@ -18,6 +18,7 @@
  ***************************************************************/
 
 #include "condor_common.h"
+#include <algorithm>
 #include "jobstate_log.h"
 #include "dagman_main.h"
 #include "debug.h"
@@ -189,7 +190,7 @@ void JobstateLog::InitializeRescue() {
 		time_t newTimestamp;
 		std::string nodeName;
 		int seqNum;
-		if (ParseLine(line, newTimestamp, nodeName, seqNum)) { maxSeqNum = MAX(maxSeqNum, seqNum); }
+		if (ParseLine(line, newTimestamp, nodeName, seqNum)) { maxSeqNum = std::max(maxSeqNum, seqNum); }
 	}
 
 	fclose(infile);
