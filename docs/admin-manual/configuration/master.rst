@@ -327,7 +327,7 @@ With default values, after the first crash, the delay would be t = 9 +
 crashing, the delay increases.
 
 For example, take the ``$(MASTER_BACKOFF_FACTOR)`` (which defaults to
-2.0) to the power the number of times the daemon has restarted, and add
+2.0) to the power of the number of times the daemon has restarted, and add
 ``$(MASTER_BACKOFF_CONSTANT)`` (which defaults to 9). Thus:
 
 1\ :sup:`st` crash: n = 0, so: t = 9 + 2\ :sup:`0` = 9 + 1 = 10 seconds
@@ -449,7 +449,7 @@ probably will not want to change them for any reason.
 :macro-def:`USE_PROCESS_GROUPS`
     A boolean value that defaults to ``True``. When ``False``, HTCondor
     daemons on Unix machines will not create new sessions or process
-    groups. HTCondor uses processes groups to help it track the
+    groups. HTCondor uses process groups to help it track the
     descendants of processes it creates. This can cause problems when
     HTCondor is run under another job execution system.
 

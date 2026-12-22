@@ -72,7 +72,7 @@ for processing. Otherwise, the local *condor_schedd* is targeted.
 A job in the hold state remains in HTCondor, but the job will not run until
 released via :tool:`condor_release` or removed via :tool:`condor_rm`.
 
-Jobs put on hold while running will send a hard kill signal to stop the
+Jobs put on hold while running will be sent a hard kill signal to stop the
 current execution.
 
 Exit Status

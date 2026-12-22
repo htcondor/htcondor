@@ -153,7 +153,7 @@ version history: :doc:`Version 25 Feature Releases <../version-history/feature-v
 
 - Added new ``-duration`` option to :tool:`condor_userprio` to create a persistent
   time-limited *lease* for ceiling values set with ``-setceiling``. The prior
-  ceiling value is automatically restored when after the lease expires or is
+  ceiling value is automatically restored after the lease expires or is
   canceled with the ``-cancelceilinglease`` option.
   :jira:`3518`
 

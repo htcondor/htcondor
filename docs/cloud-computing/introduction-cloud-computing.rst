@@ -67,7 +67,7 @@ Use Case: Experimental Convenience
 
 Although you can experiment with many different HTCondor configurations using
 :tool:`htcondor annex` and HTCondor running as a normal user, some configurations may
-require elevated privileges.  In other situations, you may not be to create
+require elevated privileges.  In other situations, you may not be able to create
 an unprivileged HTCondor pool on a machine because that would violate the
 acceptable-use policies, or because you can't change the firewall, or
 because you'd use too much bandwidth.  In those cases, you can instead

@@ -293,8 +293,8 @@ ClassAd attributes added to the job ad of all jobs managed by DAGMan.
 .. parsed-literal::
 
     :ad-attr:`DAGManJobId`        | Job-Id of the DAGMan job that submitted this job.
-    :ad-attr:`DAGNodeName`        | The node name of which this job belongs.
-    :ad-attr:`DAGManNodeRetry`    | The nodes current retry number. First execution is 0.\
+    :ad-attr:`DAGNodeName`        | The node name to which this job belongs.
+    :ad-attr:`DAGManNodeRetry`    | The node's current retry number. First execution is 0.\
      This is only included if :macro:`DAGMAN_NODE_RECORD_INFO` includes ``Retry``.
     :ad-attr:`DAGParentNodeNames` | List of parent node names. Note depending on the number\
      of parent nodes this may be left empty.
@@ -330,7 +330,7 @@ Macros that can be passed to a script as optional arguments like ``$<macro>``
      successful list of jobs execution.
         **EXIT_CODES**        | An ordered comma separated list of all :ad-attr:`ExitCode`\ s returned by\
      jobs associated with the node.
-        **EXIT_CODE_LIST**    | A comma separated list of each jobs :ad-attr:`ExitCode` ordered by :ad-attr:`ProcId`\
+        **EXIT_CODE_LIST**    | A comma separated list of each job's :ad-attr:`ExitCode` ordered by :ad-attr:`ProcId`\
      Removed jobs will have no value.
         **EXIT_CODE_COUNTS**  | An ordered comma separated list of the number of jobs that exited with a particular\
      :ad-attr:`ExitCode` (``{ExitCode}:{Count}``).

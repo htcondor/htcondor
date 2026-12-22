@@ -145,7 +145,7 @@ Options
  **-vm**
     (Query option) Query *condor_startd* ClassAds, and display only
     VM-enabled machines. Information displayed includes the machine
-    name, the virtual machine software version, the state of machine,
+    name, the virtual machine software version, the state of the machine,
     the virtual machine memory, and the type of networking.
  **-offline**
     (Query option) Query *condor_startd* ClassAds, and display, for
@@ -399,7 +399,7 @@ the host name. For example, if you had a 4-CPU machine, named
 
                    Total     4     0       2         2       0          0        0
 
-Example 2 To view information from a specific nodes of an SMP machine,
+Example 2 To view information from a specific node of an SMP machine,
 specify the node directly. You do this by providing the name of the
 slot. This has the form ``slot#@hostname``. For example:
 
@@ -463,11 +463,10 @@ then # will be shown.  The example shows Cb for Claimed/Busy since all of the dy
 If one of the dynamic slots were Idle, then C# would be shown.
 
 The ``Jobs/Min`` shows the recent job start rate for the machine.  A large number here is normal for a
-machine that just came online, but if this number stays above 1 for more than a minute, that can be
-an indication of a machine is acting as a black hole for jobs, starting them quickly and then failing
+machine that just came online, but if this number stays above 1 for more than a minute, that can be an indication that a machine is acting as a black hole for jobs, starting them quickly and then failing
 them just as quickly. 
 
-The ``MaxSlotGb`` column shows the memory allocated to the largest slot in Gigabytes, If the memory allocated
+The ``MaxSlotGb`` column shows the memory allocated to the largest slot in Gigabytes. If the memory allocated
 for the largest slot cannot be determined, * will be displayed. 
 Static slots are not counted in the ``MaxSlotGb`` column.
 
@@ -501,7 +500,7 @@ command is
 
     $ condor_status -constraint State==\"Idle\"
 
-To see all machines that are bench marked to have a MIPS rating of more
+To see all machines that are benchmarked to have a MIPS rating of more
 than 750, the Unix command is
 
 .. code-block:: console

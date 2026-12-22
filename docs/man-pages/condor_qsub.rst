@@ -100,7 +100,7 @@ Options
     appear as ``#PBS`` or ``#SGE``. *condor_qsub* will parse the batch
     file listed as *qsub_file*.
  **-h**
-    (Status option) Placed submitted job directly into the hold state.
+    (Status option) Place submitted job directly into the hold state.
  **-help**
     (Specific option) Print usage information and exit.
  **-hold_jid** *<jid>*
@@ -221,7 +221,7 @@ Options
  **-v** *variable list*
     (Environmental option) Used to set the submit command
     :subcom:`environment[condor_qsub]` for
-    the job. *variable list* is as that defined for the submit command.
+    the job. *variable list* is as defined for the submit command.
     Note that the syntax needed is specialized to deal with quote marks
     and white space characters.
  **-V**

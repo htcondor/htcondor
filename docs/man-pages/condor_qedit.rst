@@ -29,7 +29,7 @@ ClassAd constraint expression. The *edit-list* can take one of 3 forms
 -  **-edits[:auto|long|xml|json|new]** *file-name*
     The file indicated by *file-name* is read as a classad of the given format.
     If no format is specified or ``auto`` is specified the format will be detected.
-    if *file-name* is ``-`` standard input will be read.
+    If *file-name* is ``-`` standard input will be read.
 
 To ensure security and correctness, *condor_qedit* will not allow
 modification of the following ClassAd attributes:

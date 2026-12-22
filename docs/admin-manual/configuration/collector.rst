@@ -151,7 +151,7 @@ These macros affect the *condor_collector*.
     and ``UpdatesLost``. ``UpdatesTotal`` is the total number of updates
     (of this ClassAd type) the *condor_collector* has received from
     this host. :ad-attr:`UpdatesSequenced` is the number of updates that the
-    *condor_collector* could have as lost. In particular, for the first
+    *condor_collector* could have been lost. In particular, for the first
     update from a daemon, it is impossible to tell if any previous ones
     have been lost or not. ``UpdatesLost`` is the number of updates that
     the *condor_collector* has detected as being lost. See
@@ -229,8 +229,7 @@ These macros affect the *condor_collector*.
     changed.
 
 :macro-def:`COLLECTOR_QUERY_WORKERS_RESERVE_FOR_HIGH_PRIO`
-    This macro defines the number of :macro:`COLLECTOR_QUERY_WORKERS`
-    slots will be held in reserve to only service high priority query
+    This macro defines the number of :macro:`COLLECTOR_QUERY_WORKERS` slots that will be held in reserve to only service high priority query
     requests. Currently, high priority queries are defined as those
     coming from the *condor_negotiator* during the course of matchmaking,
     or via a "condor_sos condor_status" command. The idea here is the critical

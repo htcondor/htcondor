@@ -19,7 +19,7 @@ Description
 -----------
 
 *condor_token_fetch* will attempt to fetch an authentication token from a remote
-daemon.  If successful, the identity embedded in the token will be the same as client's
+daemon.  If successful, the identity embedded in the token will be the same as the client's
 identity at the remote daemon.
 
 Authentication tokens are a useful mechanism to limit an identity's authorization or

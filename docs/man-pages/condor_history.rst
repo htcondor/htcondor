@@ -149,11 +149,11 @@ Options
     Schedd's history files. Use the *-name* option to query a remote StartD.
 **-epochs[:d]**
     Query for ClassAds recorded in the :macro:`JOB_EPOCH_HISTORY` rather than the
-    Schedd's default completion history file.This option may be followed by a colon
+    Schedd's default completion history file. This option may be followed by a colon
     character for extra functionality:
 
     **d** Delete job epoch files after finished reading. This option only deletes
-    epoch files store within :macro:`JOB_EPOCH_HISTORY_DIR`, and can not be used with
+    epoch files stored within :macro:`JOB_EPOCH_HISTORY_DIR`, and can not be used with
     **-match**, **-limit**, or **-scanlimit**.
 **-transfer/-transfer-history[:iIoOcC]**
     Query input, output, and checkpoint transfer ClassAds recorded in the :macro:`JOB_EPOCH_HISTORY`.
@@ -181,14 +181,14 @@ Options
 **-userlog** *filename*
     Display HTCondor job information coming from a job event log. A job event
     log does not contain all of the job information so some fields in the normal
-    output of will be blank.
+    output will be blank.
 **-search** *path*
     Query ClassAd records from the specified *path* filename and all matching HTCondor
     time rotated files (``filename.YYYYMMDDTHHMMSS``). If used with **-dir** option
     then the *path* directory is used to search for specific pattern matching history
     files.
 **-dir/-directory**
-    Search for files in a sources alternate directory configuration knob to
+    Search for files in a source's alternate directory configuration knob to
     read from instead of default history file.
 
     .. note::
@@ -266,13 +266,13 @@ Options
 
         .. warning::
 
-            Only used internally be Daemons executing History Helper functionality
+            Only used internally by Daemons executing History Helper functionality
     **-inherit**
         Inherit the command socket of the Daemon that shelled this tool.
 
         .. warning::
 
-            Only used internally be Daemons executing History Helper functionality
+            Only used internally by Daemons executing History Helper functionality
     **-type** *type[,type,...]*
         Specify historical ClassAd banner types to use as an allow filter. Use ``ALL``
         to parse all ClassAds found in the history files.

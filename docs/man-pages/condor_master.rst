@@ -22,7 +22,7 @@ restart the affected daemons. In addition, if any daemon crashes, the
 pool and restart the daemon. The *condor_master* also supports various
 administrative commands that let you start, stop or reconfigure daemons
 remotely. The *condor_master* will run on every machine in your
-HTCondor pool, regardless of what functions each machine are performing.
+HTCondor pool, regardless of what functions each machine is performing.
 Additionally, on Linux platforms, if you start the *condor_master* as
 root, it will tune (but never decrease) certain kernel parameters
 important to HTCondor's performance.

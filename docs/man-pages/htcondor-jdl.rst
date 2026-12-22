@@ -800,7 +800,7 @@ COMMANDS FOR MATCHMAKING
 
     is appended to the **requirements**
     expression for the job.  This expression cannot be evaluated by HTCondor prior
-    to version 9.8.0. A warning to this will effect will be printed when *condor_submit* detects this condition.
+    to version 9.8.0. A warning to this effect will be printed when *condor_submit* detects this condition.
 
     For pools that enable dynamic *condor_startd* provisioning and are at least version 9.8.0,
     the constraint will be tested against the properties of AvailableGPUs and only those that match
@@ -2324,7 +2324,7 @@ COMMANDS FOR THE DOCKER UNIVERSE
 
  :subcom-def:`docker_pull_policy` = < always >
     if docker_pull_policy is set to *always*, when a docker universe job
-    starts on a execution point, the option "--pull always" will be passed to
+    starts on an execution point, the option "--pull always" will be passed to
     the docker run command.  This only impacts EPs which already
     have a locally cached version of the image.  With this option, docker will
     always check with the repo to see if the cached version is out of date.
@@ -2881,7 +2881,7 @@ ADVANCED COMMANDS
     ClassAd with the given *value*. The macro can be referenced in other submit statements
     by using ``$(MY.<attribute>)``. A +<attribute> is converted to MY.<attribute> when the file is read.
 
-    Note that setting an job attribute in this way
+    Note that setting a job attribute in this way
     should not be used in place of one of the specific commands listed
     above. Often, the command name does not directly correspond to an
     attribute name; furthermore, many submit commands result in actions
@@ -3073,8 +3073,7 @@ and comments.
     itself, as it would potentially use all of the memory on a
     multi-slot machine. So the job determines the memory per slot,
     reducing it by 10% to account for miscellaneous overhead, and passes
-    this as a command line argument to the application. In the submit
-    description file will be
+    this as a command line argument to the application. In the submit description file, it will be
 
     .. code-block:: condor-submit
 
@@ -3159,7 +3158,7 @@ will not be modified during :subcom:`queue` processing.
     id of the job.
  JobListId
     Set to ``$(ClusterId)`` so that it will expand to the :ad-attr:`ClusterId` attribute
-    of the job. Before version 25.10 it will expand nothing.
+    of the job. Before version 25.10, it expanded to nothing.
  Node
     For parallel universes, set to the value #pArAlLeLnOdE# or #MpInOdE#
     depending on the parallel universe type For other universes it is

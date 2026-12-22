@@ -3,7 +3,7 @@
 *condor_top*
 =============
 
-Display status and runtime statistics of a HTCondor daemon
+Display status and runtime statistics of an HTCondor daemon
 :index:`condor_top<single: condor_top; HTCondor commands>`
 :index:`condor_top command`
 
@@ -24,7 +24,7 @@ Description
 -----------
 
 *condor_top* displays the status (e.g. memory usage and duty cycle) of
-a HTCondor daemon and calculates and displays runtime statistics for the
+an HTCondor daemon and calculates and displays runtime statistics for the
 daemon's subprocesses.
 
 When no arguments are specified, *condor_top* displays the status for
@@ -115,7 +115,7 @@ Options
  **-h**
     Displays the list of options.
  **-l**
-    Puts *condor_top* in to a live, continually updating mode.
+    Puts *condor_top* into a live, continually updating mode.
  **-H**, **-history**, **--history**
     When monitoring a *condor_schedd*, read the two most recent daemon
     ClassAds from :file:`$(SPOOL)/schedd_daemon_history` instead of

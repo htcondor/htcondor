@@ -16,7 +16,7 @@ Description
 -----------
 
 **classad_eval** tests and/or debugs ClassAd expressions provided via the command
-line when evaluated in a specific contexts of source and target ClassAds.
+line when evaluated in specific contexts of source and target ClassAds.
 
 Options
 -------
@@ -57,7 +57,7 @@ to prevent issues between shell quoting and ClassAd quoting.
 By default, the full ClassAd context will be printed out before evaluating
 an expression. This behavior can be disabled by specifying ``-quiet``.
 
-This tool will only digests the first ClassAd in a list of ClassAds
+This tool will only digest the first ClassAd in a list of ClassAds
 provided via a file.
 
 .. note::
@@ -95,7 +95,7 @@ Specifying multiple attributes for evaluation:
 
     $ classad_eval 'a = 2' 'b = 2' 'a + b'
 
-Specifying inline ClassAd from evaluation:
+Specifying an inline ClassAd for evaluation:
 
 .. code-block:: console
 

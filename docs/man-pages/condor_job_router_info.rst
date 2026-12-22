@@ -39,7 +39,7 @@ Options
  **-route-jobs** *filename*
     For each job listed in the file specified by the **-jobads** option,
     apply the first route found and print the routed jobs to the specified
-    output file. if *filename* is ``-`` the routed jobs are printed to ``stdout``.
+    output file. If *filename* is ``-`` the routed jobs are printed to ``stdout``.
  **-log-steps**
     When used with the **-route-jobs** option, print each transform step 
     as the job transforms are applied.

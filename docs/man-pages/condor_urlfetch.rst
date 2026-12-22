@@ -38,7 +38,7 @@ written to the file specified by argument *local-url-cache-file*. When
 ``$(SUBSYSTEM)`` evaluates to a daemon other than ``MASTER``, then the
 URL query only occurs if the file specified by *local-url-cache-file*
 does not exist. If the file specified by *local-url-cache-file* does
-exist, then the contents of this file is sent to standard output.
+exist, then the contents of this file are sent to standard output.
 
 Note that if the configuration kept at the URL site changes, and
 reconfiguration is requested, the **-<daemon>** argument needs to be

@@ -685,6 +685,6 @@ The following configuration macros affect negotiation for group users.
 
 :macro-def:`USERPRIO_USE_NEGOTIATOR_MODULAR_QUERY`
     A boolean that defaults to true.  When true, the :tool:`condor_userprio`
-    uses a interface to the negotiator added in htcondor version 9.1 to
+    uses an interface to the negotiator added in HTCondor version 9.1 to
     fetch accounting ads.  Set this to false when a running a very old
     negotiator with a much newer :tool:`condor_userprio`

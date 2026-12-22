@@ -30,7 +30,7 @@ ten attributes, a portion of an example ClassAd.
 ClassAd expressions look very much like expressions in C, and are
 composed of literals and attribute references composed with operators
 and functions. The difference between ClassAd expressions and C
-expressions arise from the fact that ClassAd expressions operate in a
+expressions arises from the fact that ClassAd expressions operate in a
 much more dynamic environment. For example, an expression from a
 machine's ClassAd may refer to an attribute in a job's ClassAd, such as
 TARGET.Owner in the above example. The value and type of the attribute
@@ -365,7 +365,7 @@ have these exceptional values.
 
 -  **The Ternary operator:**
 
-   #. The Ternary operator (``expr1 ? expr2 : expr3``) operate
+   #. The Ternary operator (``expr1 ? expr2 : expr3``) operates
       with expressions. If all three expressions are given, the
       operation is strict.
    #. However, if the middle expression is missing, eg. ``expr1 ?:

@@ -167,7 +167,7 @@ These macros affect the *condor_job_router* daemon.
 
 :macro-def:`JOB_ROUTER_SCHEDD2_NAME`
     The advertised daemon name of the *condor_schedd* to which the
-    routed copy of the jobs are submitted. If not specified, this
+    routed copy of the jobs is submitted. If not specified, this
     defaults to the local *condor_schedd*. If the named *condor_schedd* is not
     advertised in the local pool, :macro:`JOB_ROUTER_SCHEDD2_POOL` will
     also need to be set. Note that when *condor_job_router* is running
@@ -185,7 +185,7 @@ These macros affect the *condor_job_router* daemon.
 
 :macro-def:`JOB_ROUTER_SCHEDD2_POOL`
     The Condor pool (*condor_collector* address) of the
-    *condor_schedd* to which the routed copy of the jobs are submitted.
+    *condor_schedd* to which the routed copy of the jobs is submitted.
     If not specified, defaults to the local pool.
 
 :macro-def:`JOB_ROUTER_ROUND_ROBIN_SELECTION`

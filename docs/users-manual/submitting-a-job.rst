@@ -343,7 +343,7 @@ file.
 
 ``$(ARCH)``
     The Architecture that HTCondor is running on, or the ARCH variable
-    in the config file.  Example might be X86_64.
+    in the config file.  An example might be
 
 ``$(OPSYS)`` ``$(OPSYSVER)`` ``$(OPSYSANDVER)`` ``$(OPSYSMAJORVER)``
     These submit file macros are available at submit time, and mimic

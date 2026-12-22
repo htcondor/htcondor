@@ -107,5 +107,5 @@ machine (or anywhere that has permissions), by running the
 ``-pool`` option like ``condor_submit``.  You can specify a job or jobs
 in the usual way, often just with the cluster.proc syntax.  When run,
 it copies the job's output sandbox from the spool on the AP back to
-the current directory of the machine ``condor_transfer_data`` is run.
+the machine on which ``condor_transfer_data`` is run
 

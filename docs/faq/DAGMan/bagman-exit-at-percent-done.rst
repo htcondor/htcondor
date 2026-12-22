@@ -3,7 +3,7 @@ Example: DAGMan Completes When Some Percentage of Nodes Succeed
 
 .. sidebar:: Definition: Bag of Nodes
 
-    A bag of nodes is a DAG workflow comprising of nodes bearing
+    A bag of nodes is a DAG workflow comprising nodes bearing
     no :dag-cmd:`PARENT/CHILD` relationships. That is a loose bag
     of nodes without any inter-dependencies.
 

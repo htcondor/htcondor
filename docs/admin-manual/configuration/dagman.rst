@@ -147,15 +147,14 @@ General
     +---------------+--------------------+--------------------+--------------------+
 
 :macro-def:`DAGMAN_NODE_RECORD_INFO`
-    A string that when set to ``RETRY`` will cause DAGMan to insert a nodes current
-    retry attempt number into the nodes job ad as the attribute :ad-attr:`DAGManNodeRetry`
+    A string that when set to ``RETRY`` will cause DAGMan to insert a node's current
+    retry attempt number into the node's job ad as the attribute :ad-attr:`DAGManNodeRetry`
     at submission time. This knob is not set by default.
 
 :macro-def:`DAGMAN_RECORD_MACHINE_ATTRS`
-    A comma separated list of machine attributes that DAGMan will insert into a node jobs
+    A comma separated list of machine attributes that DAGMan will insert into a node job's
     submit description for :subcom:`job_ad_information_attrs` and :subcom:`job_machine_attrs`.
-    This will result in the listed machine attributes being injected into the nodes produced
-    job ads and userlog. This knob is not set by default.
+    This will result in the listed machine attributes being injected into the nodes' produced job ads and userlog. This knob is not set by default.
 
 :macro-def:`DAGMAN_METRICS_FILE_VERSION`
     An integer value that represents the version of metrics file to write (see info below).
@@ -455,7 +454,7 @@ Node job submission/removal
     job goes on hold for the second time, it will be removed. At this
     time, this feature is not fully compatible with node jobs that have
     more than one ``ProcID``. The number of holds of each process in the
-    cluster count towards the total, rather than counting individually.
+    cluster counts towards the total, rather than counting individually.
     So, this setting should take that possibility into account, possibly
     using a larger value. A value of 0 allows a job to go on hold any
     number of times. The default value if not defined is 100.
@@ -471,7 +470,7 @@ Node job submission/removal
     An integer that controls the number of seconds that :tool:`condor_dagman`
     will sleep before submitting consecutive jobs. It can be increased
     to help reduce the load on the *condor_schedd* daemon. The legal
-    range of values is any non negative integer. If defined with a value
+    range of values is any non-negative integer. If defined with a value
     less than 0, the value 0 will be used.
 
 :macro-def:`DAGMAN_PROHIBIT_MULTI_JOBS`
@@ -544,7 +543,7 @@ Node job submission/removal
     A boolean value that defaults to ``False``. When ``True`` DAGMan prioritizes
     job submission such that it does not stop early if the time spent submitting
     jobs is greater than the :macro:`DAGMAN_USER_LOG_SCAN_INTERVAL`. Assuming there
-    are still jobs to be submitted within the DAGs throttle limits.
+    are still jobs to be submitted within the DAG's throttle limits.
 
 :macro-def:`DAGMAN_ABORT_ON_SCARY_SUBMIT`
     A boolean value that controls whether to abort a DAG upon detection
@@ -676,7 +675,7 @@ Log files
     DAG workflow log from being on an NFS file system. This value is
     ignored if :macro:`CREATE_LOCKS_ON_LOCAL_DISK` and
     :macro:`ENABLE_USERLOG_LOCKING` are both ``True``. If a DAG uses such a
-    workflow log file file and :macro:`DAGMAN_LOG_ON_NFS_IS_ERROR` is
+    workflow log file and :macro:`DAGMAN_LOG_ON_NFS_IS_ERROR` is
     ``True`` (and not ignored), the DAG will abort during the
     initialization process. If not defined,
     :macro:`DAGMAN_LOG_ON_NFS_IS_ERROR` defaults to ``False``.
@@ -762,7 +761,7 @@ Debug output
     the cache size and be emitted in addition to bracketing log lines
     explaining that the flushing was happening. The legal range of
     values is 0 to INT_MAX. If defined with a value less than 0, the
-    value 0 will be used. If not defined, it defaults to 5 Megabytes.
+    value 0 will be used. If not defined, it defaults to 5 megabytes.
 
 :macro-def:`DAGMAN_PENDING_REPORT_INTERVAL`
     An integer value representing the number of seconds that controls

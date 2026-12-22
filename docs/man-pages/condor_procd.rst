@@ -106,9 +106,9 @@ If a retried read is incomplete (according to either method), the
 General Remarks
 ---------------
 
-This program may be used in a stand alone mode, independent of HTCondor,
+This program may be used in a standalone mode, independent of HTCondor,
 to track process families. The programs *procd_ctl* and *gidd_alloc*
-are used with the *condor_procd* in stand alone mode to interact with
+are used with the *condor_procd* in standalone mode to interact with
 the daemon and to inquire about certain state of running processes on
 the machine, respectively.
 

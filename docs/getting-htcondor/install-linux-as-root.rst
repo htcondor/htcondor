@@ -40,7 +40,7 @@ the command above without the ``sudo``.
 .. admonition:: Inspecting the Script
     :class: tip
 
-    If you would like to inspect the script before you running it on
+    If you would like to inspect the script before you run it on
     your system as root, you can:
 
     * `read the script <https://get.htcondor.org>`_;

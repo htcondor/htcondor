@@ -271,13 +271,13 @@ use by the job.
 
 ARC CE allows sites to define Runtime Environment (RTE) labels that alter
 the environment in which a job runs.
-Jobs can request one or move of these labels.
+Jobs can request one or more of these labels.
 For example, the ``ENV/PROXY`` label makes the user's X.509 proxy
 available to the job when it executes.
 Some of these labels have optional parameters for customization.
 The submit description file command
 :subcom:`arc_rte[arc_resources]`
-can be used to request one of more of these labels.
+can be used to request one or more of these labels.
 It is a comma-delimited list. If a label supports optional parameters, they
 can be provided after the label separated by spaces.
 Here is an example showing use of two standard RTE labels, one with
@@ -635,7 +635,7 @@ for either :subcom:`ec2_access_key_id` or :subcom:`ec2_secret_access_key`, and
 HTCondor will use the instance's credentials. (AWS grants an EC2
 instance access to temporary credentials, renewed over the instance's
 lifetime, based on the instance's assigned IAM (instance) profile and
-the corresponding IAM role. You may specify the this information when
+the corresponding IAM role. You may specify this information when
 launching an instance or later, during its lifetime.)
 
 HTCondor can use the EC2 API to create an SSH key pair that allows
@@ -644,7 +644,7 @@ secure log in to the virtual machine once it is running. If the command
 is set in the submit description file, HTCondor will write an SSH
 private key into the indicated file. The key can be used to log into the
 virtual machine. Note that modification will also be needed of the
-firewall rules for the job to incoming SSH connections.
+firewall rules to allow incoming SSH connections to the job.
 
 An EC2 service uses a firewall to restrict network access to the virtual
 machine instances it runs. Typically, no incoming connections are
@@ -675,7 +675,7 @@ be mapped to kernel device names in order to be used. The
 :subcom:`ec2_block_device_mapping[definition]`
 submit description file command allows specification of these maps. A
 map is a device name followed by a colon, followed by kernel name; maps
-are separated by a commas, and/or spaces. For example, to specify that
+are separated by commas, and/or spaces. For example, to specify that
 the first ephemeral device should be ``/dev/sdb`` and the second
 ``/dev/sdc``:
 
@@ -763,7 +763,7 @@ permitting the direct specification of instance creation parameters. To
 set an instance creation parameter, first list its name in the submit
 command
 :subcom:`ec2_parameter_names[definition]`
-a space or comma separated list. The parameter may need to be properly
+as a space or comma separated list. The parameter may need to be properly
 capitalized. Also tell HTCondor the parameter's value, by specifying it
 as a submit command whose name begins with **ec2_parameter_**; dots
 within the parameter name must be written as underscores in the submit
@@ -872,7 +872,7 @@ EC2 GAHP Statistics
 '''''''''''''''''''
 
 The EC2 GAHP tracks, and reports in the corresponding grid resource ad,
-statistics related to resource's rate limit.
+statistics related to the resource's rate limit.
 :index:`NumRequests<single: NumRequests; EC2 GAHP Statistics>`
 :index:`EC2 GAHP Statistics<single: EC2 GAHP Statistics; NumRequests>`
 
@@ -898,7 +898,7 @@ statistics related to resource's rate limit.
 
 ``NumExpiredSignatures``:
     The number of requests which the EC2 GAHP did not even attempt to
-    send to the service because signature expired. Signatures should
+    send to the service because the signature expired. Signatures should
     not, generally, expire; a request's retries will usually -
     eventually - succeed.
 
@@ -935,7 +935,7 @@ Since the HTCondor job is a virtual machine image, most of the submit
 description file commands specifying input or output files are not
 applicable. The
 :subcom:`executable[and GCE grid]`
-still required, but its value is ignored. It identifies different jobs
+is still required, but its value is ignored. It identifies different jobs
 in the output of :tool:`condor_q`.
 
 The VM image for the job must already reside in Google's Cloud Storage
@@ -1061,10 +1061,10 @@ Since the HTCondor job is a virtual machine image, most of the submit
 description file commands specifying input or output files are not
 applicable. The
 :subcom:`executable[and Azure grid]`
-still required, but its value is ignored. It identifies different jobs
+is still required, but its value is ignored. It identifies different jobs
 in the output of :tool:`condor_q`.
 
-The VM image for the job must already be registered a virtual machine
+The VM image for the job must already be registered as a virtual machine
 image in Azure. In the submit description file, provide the identifier
 for the image using the :subcom:`azure_image[definition]` command.
 
@@ -1104,7 +1104,7 @@ to use with the
 submit description file command.
 
 Azure creates an administrator account within each instance, which you
-can log into remote via SSH. You can select the name of the account with
+can log in remotely via SSH. You can select the name of the account with
 the
 :subcom:`azure_admin_username[definition]`
 command. You can supply the name of a file containing an SSH public key

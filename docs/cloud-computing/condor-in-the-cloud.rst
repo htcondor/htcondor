@@ -5,8 +5,7 @@ HTCondor in the Cloud
 
 Although any HTCondor pool for which each node was running on a cloud resource
 could fairly be described as a "HTCondor in the Cloud", in this section we
-concern ourselves with creating such pools using :tool:`htcondor annex`.  The basic
-idea is start only a single instance manually -- the "seed" node -- which
+concern ourselves with creating such pools using :tool:`htcondor annex`.  The basic idea is to start only a single instance manually -- the "seed" node -- which
 constitutes all of the HTCondor infrastructure required to run both
 :tool:`htcondor annex` and jobs.
 
@@ -25,7 +24,7 @@ interruptible instance for the seed node.
 Security
 --------
 
-Your cloud provider may allow you grant an instance privileges (e.g., the
+Your cloud provider may allow you to grant an instance privileges (e.g., the
 privilege of starting new instances).  This can be more convenient (because
 you don't have to manually copy credentials into the instance), but may be
 risky if you allow others to log into the instance (possibly allowing them
