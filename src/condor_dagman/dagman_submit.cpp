@@ -18,6 +18,7 @@
  ***************************************************************/
 
 #include "condor_common.h"
+#include <algorithm>
 #include "condor_attributes.h"
 #include "my_popen.h"
 #include "call_before_exit.h"
@@ -739,8 +740,8 @@ SubmitResult DirectSubmit::SubmitInternal(Node& node, CondorID& condorID, std::s
 
 				int total_procs = ssi.selected_job_count();
 				if (max_materialize <= 0) { max_materialize = INT_MAX; }
-				max_materialize = MIN(max_materialize, total_procs);
-				max_materialize = MAX(max_materialize, 1);
+				max_materialize = std::min(max_materialize, static_cast<long long>(total_procs));
+				max_materialize = std::max(max_materialize, 1LL);
 
 				// send the submit digest
 				rval = MyQ->set_Factory(cluster_id, (int)max_materialize, "", submit_digest.c_str());

@@ -18,6 +18,7 @@
  ***************************************************************/
 
 #include "condor_common.h"
+#include <algorithm>
 #include "condor_config.h"
 #include "condor_daemon_core.h"
 #include "authentication.h"
@@ -853,7 +854,7 @@ void main_init(int argc, char** const argv) {
 		             "Note:  DAGMAN_MAX_JOBS_IDLE has been changed from the default setting; if your submit files create "
 		             "multiple procs, you should probably set DAGMAN_MAX_SUBMITS_PER_INTERVAL to 1\n");
 
-		int submitsLimit = MAX(1, maxIdle / 10);
+		int submitsLimit = std::max(1, maxIdle / 10);
 		if (dagman.config[conf::i::SubmitsPerInterval] > submitsLimit) {
 			if (dagman.config[conf::i::SubmitsPerInterval] == MAX_SUBMITS_PER_INT_DEFAULT) {
 				// The user hasn't changed DAGMAN_MAX_SUBMITS_PER_INTERVAL,
