@@ -721,11 +721,13 @@ Security and CCB
 ''''''''''''''''
 
 The CCB server authorizes all daemons that register themselves with it
-(using :macro:`CCB_ADDRESS`) at the DAEMON
+(using :macro:`CCB_ADDRESS`) at the DAEMON, ADVERTISE_STARTD,
+ADVERTISE_SCHEDD or ADVERTISE_MASTER
 authorization level (these are playing the role of process A in the
-above description). It authorizes all connection requests (from process
-B) at the READ authorization level. As usual, whether process B
-authorizes process A to do whatever it is trying to do is up to the
+above description). It authorizes outbound proxy requests (from daemons
+that set :macro:`OUTBOUND_CCB_ADDRESS`) at the same levels. It authorizes
+all connection requests (from process B) at the READ authorization
+level. As usual, whether process B authorizes process A to do whatever it is trying to do is up to the
 security policy for process B; from the HTCondor security model's point
 of view, it is as if process A connected to process B, even though at
 the network layer, the reverse is true.
@@ -781,8 +783,8 @@ Outbound proxying
     targets directly. Instead it asks the named broker to dial the target on its
     behalf and splice the two connections into a transparent relay, over which the
     normal end-to-end CEDAR security handshake proceeds. The broker must opt in to
-    this role with :macro:`CCB_OUTBOUND_PROXY`, is subject to ``DAEMON``
-    authorization, and restricts which targets it will dial with
+    this role with :macro:`CCB_OUTBOUND_PROXY`, authorizes the request at the same
+    levels as a registration, and restricts which targets it will dial with
     :macro:`CCB_OUTBOUND_TARGET_ALLOWLIST`. Loopback and same-host targets are
     always connected directly. A request carries a decrementing time-to-live
     (:macro:`CCB_OUTBOUND_TTL`) so a misconfigured chain of brokers cannot loop.

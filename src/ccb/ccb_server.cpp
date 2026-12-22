@@ -389,23 +389,28 @@ CCBServer::RegisterHandlers()
 		// register upstream for inbound but silently reject the outbound requests its
 		// own node's daemons send it.  This is safe: a forwarding broker only ever
 		// reaches its single configured next hop (not arbitrary targets), and the
-		// command stays DAEMON-authorized; the SSRF-sensitive allow-list is enforced
-		// by whichever broker finally dials.
+		// command stays authorized as CCB_REGISTER is; the SSRF-sensitive allow-list
+		// is enforced by whichever broker finally dials.
 	std::string outbound_next_hop;
 	bool is_inside_ccb = param( outbound_next_hop, "CCB_OUTBOUND_NEXT_HOP" )
 		&& !outbound_next_hop.empty();
 	if( param_boolean("CCB_OUTBOUND_PROXY",false) || is_inside_ccb ) {
 			// Outbound-proxy mode: a requester asks us to dial a target on its
 			// behalf.  Unlike CCB_REVERSE_CONNECT (a raw rendezvous), this is an
-			// authenticated, authorized command -- registered at DAEMON, never
-			// ALLOW -- because it makes this broker an outbound proxy.
+			// authenticated, authorized command -- registered at the levels
+			// CCB_REGISTER accepts, never READ or ALLOW -- because it makes this
+			// broker an outbound proxy.  A daemon that may register with this
+			// broker may also tunnel out through it.
 		rc = daemonCore->Register_CommandWithPayload(
 			CCB_PROXY_CONNECT,
 			"CCB_PROXY_CONNECT",
 			(CommandHandlercpp)&CCBServer::HandleProxyConnect,
 			"CCBServer::HandleProxyConnect",
 			this,
-			DAEMON);
+			DAEMON,
+			false,
+			STANDARD_COMMAND_PAYLOAD_TIMEOUT,
+			&alternate_perms);
 		ASSERT( rc >= 0 );
 	}
 }
