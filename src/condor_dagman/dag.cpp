@@ -29,6 +29,7 @@
 
 // Local DAGMan includes
 #include "condor_common.h"
+#include <algorithm>
 #include "condor_attributes.h"
 #include "dag.h"
 #include "debug.h"
@@ -1013,12 +1014,8 @@ void Dag::ProcessPostTermEvent(const ULogEvent* event, Node* node, bool recovery
 void Dag::ProcessSubmitEvent(Node* node, bool recovery, bool& submitEventIsSane) {
 	if (!node) { return; }
 
-	// If we're in recovery mode, we need to keep track of the
-	// maximum subprocID for NOOP jobs, so we can start out at
-	// the next value instead of zero.
-	if (recovery) {
-		if (NodeIsNoop(node->GetID())) { _recoveryMaxfakeID = MAX(_recoveryMaxfakeID, GetIndexID(node->GetID())); }
-	}
+	// Note: the maximum fake (NOOP/PRE_SKIP) ID seen during recovery
+	// is tracked in LogEventNodeLookup() for every event type.
 
 	if (node->IsWaiting()) {
 		debug_printf(DEBUG_QUIET, "Error: DAG semantics violated! Node %s was submitted but has unfinished parents!\n",
@@ -2287,11 +2284,11 @@ void Dag::DFSVisit(Node* node, int depth) {
 
 	// the height of a node is the minumum recursion depth at which we first visited it
 	// the height of the graph is the maximum of the node depths
-	_graph_height = MAX(_graph_height, depth);
+	_graph_height = std::max(_graph_height, depth);
 
 	// with width is the sum of nodes at a given depth, the overall width is the max of those
 	_graph_widths[depth] += 1;
-	_graph_width = MAX(_graph_width, _graph_widths[depth] += 1);
+	_graph_width = std::max(_graph_width, _graph_widths[depth]);
 
 	// visit the children of the current node, marking their first visitation order
 	if (!node->NoChildren()) {
@@ -3266,6 +3263,17 @@ Node* Dag::LogEventNodeLookup(const ULogEvent* event, bool& submitEventIsSane) {
 
 	Node* node = nullptr;
 	CondorID condorID(event->cluster, event->proc, event->subproc);
+
+	// Every event DAGMan writes for NOOP nodes and PRE_SKIP nodes carries a
+	// fake ID handed out from a single counter. While recovering, remember the
+	// largest fake ID in the log so the counter restarts after it. This must
+	// happen here, for every event type and whether or not the node is found
+	// or the event is later rejected, because the IDs are entered into the
+	// NOOP ID hash table below. Otherwise a fake ID can be reused after
+	// recovery and trip the hash table ASSERTs.
+	if (_recovery && NodeIsNoop(condorID)) {
+		_recoveryMaxfakeID = std::max(_recoveryMaxfakeID, GetIndexID(condorID));
+	}
 
 	// if this is a job whose submit event we've already seen, we
 	// can simply use the job ID to look up the corresponding DAG

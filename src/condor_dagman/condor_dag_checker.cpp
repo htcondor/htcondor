@@ -29,6 +29,7 @@
 
 #include <limits>
 #include <memory>
+#include <algorithm>
 #include <set>
 #include <stdexcept>
 #include <vector>
