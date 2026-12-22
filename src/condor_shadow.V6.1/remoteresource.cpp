@@ -684,7 +684,11 @@ RemoteResource::closeClaimSock( void )
 void
 RemoteResource::disconnectClaimSock(const char *err_msg)
 {
-	abortFileTransfer();
+		// Abort a transfer that is under way, but keep the transfer server
+		// and its key registered: on reconnect, requestReconnect() hands the
+		// starter the same key, and FileTransfer::Init() does not register
+		// it again, so the starter's output upload would be refused.
+	filetrans.abortActiveTransfer();
 
 	if (!claim_sock) {
 		return;
@@ -1056,7 +1060,7 @@ RemoteResource::setStarterInfo( ClassAd* ad )
 		for( const auto & [cifName, commonInputFiles] : *common_file_catalogs ) {
 			// dprintf( D_ZKM, "%s = %s\n", cifName.c_str(), commonInputFiles.c_str() );
 
-			for( const auto & source : split(commonInputFiles) ) {
+			for( const auto & source : StringTokenIterator(commonInputFiles, ",") ) {
 				// dprintf( D_ZKM, "adding %s ...\n", source.c_str() );
 				filetrans.addInputFile( source.c_str() );
 			}

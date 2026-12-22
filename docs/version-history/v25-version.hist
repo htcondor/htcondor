@@ -1,9 +1,56 @@
-*** 25.15.16 bugs
+*** 25.15.18 bugs
+
+- Fixed a bug introduced in 25.14.1 in the python bindings
+  :py:meth:`htcondor2.Negotiator.getPriorities` and :py:meth:`htcondor2.Negotiator.getResourceUsage`.
+  When more than nine records were returned by the *condor_negotiator*,
+  multiple records would be merged into a single ClassAd.
+  :jira:`4078`
+
+*** 25.0.18 bugs
+
+- Fixed a bug where DAGMan could reuse the job ID of a ``NOOP`` node or
+  a node skipped via ``PRE_SKIP`` after being restarted in recovery mode.
+  This caused DAGMan to fail with an assertion error, and to keep failing
+  on every restart.
+  :jira:`4164`
+
+- Fixed a bug where a *condor_schedd* with a very large number of users
+  each with a large number of Unix supplementary groups could get into
+  a state where it could not start any jobs until the *condor_schedd* was
+  restarted.
+  :jira:`4155`
+
+- Fixed a bug where a job whose *condor_shadow* reconnected to its
+  *condor_starter* after a network interruption had its output transfer
+  refused, so that the job was evicted and ran again from the start.
+  :jira:`4140`
+
+- Update :macro:`SEC_FS_ENFORCE_CHANNEL_BINDING` in daemons to work with
+  clients that are version 25.14.1 or later.
+  :jira:`4098`
+
+- Fixed a bug where a job that wrote its output to an ``s3://`` URL
+  signed by the access point always went on hold with "Attempt to write
+  to illegal sandbox path", even though the upload had succeeded.
+  :jira:`4154`
+  
+- Fixed a bug where a job with :subcom:`preserve_relative_paths` set
+  would go on hold during input file transfer if
+  :subcom:`transfer_input_files` named both a directory and a subdirectory
+  of it (for example, ``a, a/b``).  Other such overlapping lists could
+  leave a stray empty directory at the top level of the job's sandbox.
+  :jira:`4132`
+
+*** 25.15.17 bugs
 
 - Fixed a bug where a large backlog of higher job priority jobs could
   exhaust the *condor_schedd*'s offer budget for a negotiation cycle and
   starve a lower priority auto cluster, even when matching slots were idle.
   :jira:`3855`
+
+- Fixed a bug in the :macro:`HOLD_IF_DISK_EXCEEDED` policy that prevented
+  it from ever evicting jobs.
+  :jira:`4090`
 
 - Fixed a bug in :tool:`condor_userprio` where using both ``-allusers`` and ``-name`` 
   options would result in no output.
@@ -13,27 +60,24 @@
   the shadow had difficulty communicating with a starter.
   :jira:`3967`
 
-- Fixed a bug in the :macro:`HOLD_IF_DISK_EXCEEDED` policy that prevented
-  it from ever evicting jobs.
-  :jira:`4090`
+*** 25.0.17 bugs
 
-*** 25.0.16 bugs
+- Fixed a bug where :tool:`condor_watch_q` would show a self-checkpointing
+  job as stuck transferring output after a checkpoint was transferred, rather
+  than returning the job to the running state.
+  :jira:`4049`
 
 - Fixed a bug where multiple *condor_shadow* processes could rotate the
   :macro:`JOB_EPOCH_HISTORY` file at the same time, losing job epoch records.
   :jira:`3977`
 
-- Fixed a bug that could cause the *condor_schedd* to exit when ``$$()``
-  macro expansion in the job ad failed.
-  :jira:`3988`
-
 - Fixed a bug that could cause *condor_userprio* to print bogus values for
   a user's resoruce usage when they haven't used any resources.
   :jira:`4018`
 
-- Improve the validation rules when examining an X.509 host certificate
-  during SSL authentication.
-  :jira:`4074`
+- Fixed a bug that could cause the *condor_schedd* to exit when ``$$()``
+  macro expansion in the job ad failed.
+  :jira:`3988`
 
 - HTCondor daemons now close the job event log with the job owner's identity,
   matching the identity used to open it. Previously, the *condor_schedd* and
@@ -41,10 +85,9 @@
   to fail on the metadata server and leak open file handles.
   :jira:`4058`
 
-- Fixed a bug where :tool:`condor_watch_q` would show a self-checkpointing
-  job as stuck transferring output after a checkpoint was transferred, rather
-  than returning the job to the running state.
-  :jira:`4049`
+- Improve the validation rules when examining an X.509 host certificate
+  during SSL authentication.
+  :jira:`4074`
 
 - Fixed a bug where reading a JSON or XML formatted job event log could crash
   or read freed memory when an event contained structured submit notes or
@@ -56,6 +99,7 @@
 - In some situations, HTCondor no longer needs to transfer the same file to the same EP once for
   each job that uses it.  This can be done automatically for (some) container images, and with the
   help of the submitter for other immutable input files.
+  :jira:`3761`
 
 - Scheduler and Local universe jobs no longer use the Vanilla universe default values for
   :subcom:`request_cpus`, :subcom:`request_memory` and :subcom:`request_disk`.  Instead,
@@ -520,12 +564,6 @@
 *** 25.0.12 bugs
 
 *** 25.11.1 bugs
-
-- *Security Item*: This release of HTCondor fixes a security-related bug described at
-
-  - `http://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0001 <http://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0001>`_.
-
-  :jira:`3808`
 
 - Fixed a bug that could cause the *condor_negotiator* accountant log
   (``Accountantnew.log``) to grow without bound.  Records for slots that

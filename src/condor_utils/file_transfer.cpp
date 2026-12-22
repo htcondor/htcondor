@@ -1437,7 +1437,7 @@ FileTransfer::DetermineWhichFilesToSend() {
 	// won't specify a checkpoint list.
 	if( uploadCheckpointFiles ) {
 		if( ftcb.hasCheckpointFiles() ) {
-			CheckpointFiles = split(ftcb.getCheckpointFiles());
+			CheckpointFiles = split(ftcb.getCheckpointFiles(), ",");
 
 			// This should Just Work(TM), but I haven't tested it yet and
 			// I don't know that anybody will every actually use it.
@@ -2606,8 +2606,14 @@ FileTransfer::DoDownload(ReliSock *s)
 			dprintf(D_ERROR,"DoDownload: exiting at %d\n",__LINE__);
 			return_and_resetpriv( -1 );
 		}
-			// This check must come after we have called set_priv()
-		if( !LegalPathInSandbox(filename.c_str(),outputDirectory.c_str()) ) {
+
+		// This check must come after we have called set_priv().
+		//
+		// LegalPathInSandbox() allowed the path to be empty until
+		// HTCONDOR-3499 (7c6f4f71e58), which is required when dealing
+		// with pre-signed S3 URLs (via `TransferCommand::Other`).
+		if( (!filename.empty()) && !LegalPathInSandbox(filename.c_str(),outputDirectory.c_str()) ) {
+
 			// Our peer sent us an illegal path!
 
 			download_success = false;
@@ -6251,21 +6257,22 @@ FileTransfer::abortActiveTransfer()
 		TransThreadTable.erase(ActiveTransferTid);
 		ActiveTransferTid = -1;
 
-// This conditional makes me sad, but such is the life of bad abstractions.
-#ifndef   WINDOWS
-		// Given that we just shot the forked child in the head, we should
-		// consider splitting FileTransfer::Reap() into the section that
-		// prevents us from hanging and the section that we can/must do
-		// after we receive its SIGCHLD.
-		if( daemonCore && (TransferPipe[0] >= 0) ) {
-			if( registered_xfer_pipe ) {
-				registered_xfer_pipe = false;
-				daemonCore->Cancel_Pipe(TransferPipe[0]);
-			}
+			// The reaper no longer finds this object, so it will not drain
+			// and close the transfer pipe: close it here, so that a later
+			// transfer on this object makes its own pipe and no handler is
+			// left registered on the old one.
+		if( registered_xfer_pipe ) {
+			registered_xfer_pipe = false;
+			daemonCore->Cancel_Pipe(TransferPipe[0]);
+		}
+		if( TransferPipe[0] != -1 ) {
 			daemonCore->Close_Pipe(TransferPipe[0]);
 			TransferPipe[0] = -1;
 		}
-#endif /* WINDOWS */
+		if( TransferPipe[1] != -1 ) {
+			daemonCore->Close_Pipe(TransferPipe[1]);
+			TransferPipe[1] = -1;
+		}
 	}
 }
 
@@ -8292,10 +8299,23 @@ FileTransfer::ExpandFileTransferList( char const *src_path, char const *dest_dir
 			if(! fullpath(src_path)) {
 				// dprintf( D_ZKM, ">>> preserving relative path of relative path %s\n", src_path );
 
-				if( destination.length() > 0 ) { destination += DIR_DELIM_CHAR; }
-				destination += src_path;
+				// src_path is relative to the iwd, and when preserving
+				// relative paths, so is the destination.  When we're
+				// recursing, dest_dir is our parent's destination, which
+				// is already a prefix of src_path; don't add it twice.
+				// (Otherwise, dest_dir is empty.)
+				if( starts_with( src_path, destination ) ) {
+					destination = src_path;
+				} else {
+					destination += src_path;
+				}
 
-				if( pathsAlreadyPreserved.find( src_path ) == pathsAlreadyPreserved.end() ) {
+				if( pathsAlreadyPreserved.find( src_path ) != pathsAlreadyPreserved.end() ) {
+					// An earlier entry already created this directory
+					// in the correct place; don't send a duplicate (which
+					// would otherwise have the wrong destination).
+					expanded_list.pop_back();
+				} else {
 					// dprintf( D_ZKM, "Creating '%s' for '%s'\n", src_path, src_path );
 
 					// ExpandParentDirectories() adds this back in the correct place.
@@ -8397,7 +8417,7 @@ bool
 FileTransfer::ExpandInputFileList( char const *input_list, char const *iwd, std::string &expanded_list, std::string &error_msg )
 {
 	bool result = true;
-	for (auto& path: StringTokenIterator(input_list)) {
+	for (const auto& path: StringTokenIterator(input_list, ",")) {
 		bool needs_expansion = false;
 
 		size_t pathlen = path.length();

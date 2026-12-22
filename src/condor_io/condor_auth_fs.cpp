@@ -117,6 +117,17 @@ int Condor_Auth_FS::authenticate(const char * /* remoteHost */, CondorError* err
 					ext += SOCK_SUFFIX;
 					ext += sin.getSharedPortID();
 				}
+				// The shared_port id is taken from the address we were
+				// told to contact, which need not be trustworthy.  Don't
+				// let it turn the name into a path to some other
+				// directory (e.g. "?sock=x/../../name").
+				if (condor_basename(ext.c_str()) != ext.c_str()) {
+					dprintf(D_SECURITY, "AUTHENTICATE_FS%s: Refusing to add server address '%s' to directory name: it contains a directory separator\n", (remote_?"_REMOTE":""), ext.c_str());
+					errstack->push((remote_?"FS_REMOTE":"FS"), 1004,
+						"Server's network address contains a directory separator.");
+					ext.clear();
+					goto client_reply;
+				}
 				new_dir += ext;
 				dprintf(D_SECURITY|D_VERBOSE, "AUTHENTICATE_FS%s: Adding server ip:port to directory name: %s\n", (remote_?"_REMOTE":""), ext.c_str());
 			} else {
@@ -150,7 +161,8 @@ int Condor_Auth_FS::authenticate(const char * /* remoteHost */, CondorError* err
 		if (!mySock_->code( client_result ) || !(ext.empty() || mySock_->code(ext)) || !mySock_->end_of_message()) {
 			dprintf(D_SECURITY, "Protocol failure at %s, %d!\n",
 				__FUNCTION__, __LINE__);
-			if (!new_dir.empty()) {
+			// only remove the directory if we created it
+			if (client_result != -1) {
 				rmdir(new_dir.c_str());
 			}
 			return fail; 
@@ -161,7 +173,8 @@ int Condor_Auth_FS::authenticate(const char * /* remoteHost */, CondorError* err
 		if (!mySock_->code( server_result ) || !mySock_->end_of_message()) { 
 			dprintf(D_SECURITY, "Protocol failure at %s, %d!\n",
 				__FUNCTION__, __LINE__);
-			if (!new_dir.empty()) {
+			// only remove the directory if we created it
+			if (client_result != -1) {
 				rmdir(new_dir.c_str());
 			}
 			return fail; 
@@ -300,8 +313,10 @@ int Condor_Auth_FS::authenticate_continue(CondorError* errstack, bool non_blocki
 		// TCP_FORWARDING_HOST.
 		// This also checks whether the shared_port id used by the client
 		// matches ours.
+		const char* my_dc_sinful_str = nullptr;
 		if (!client_ext_matches && daemonCore && daemonCore->InfoCommandSinfulStringMyself(false)) {
-			Sinful myself(daemonCore->InfoCommandSinfulStringMyself(false));
+			my_dc_sinful_str = daemonCore->InfoCommandSinfulStringMyself(false);
+			Sinful myself(my_dc_sinful_str);
 			Sinful client_peer_sinful(client_ext.c_str());
 			if (sock_pos == std::string::npos) {
 				myself.setSharedPortID(nullptr);
@@ -317,6 +332,15 @@ int Condor_Auth_FS::authenticate_continue(CondorError* errstack, bool non_blocki
 				{
 					client_ext_matches = true;
 				}
+			} else if (client_peer.is_loopback()) {
+				// A loopback address says nothing about who is listening
+				// there: addressPointsToMe() treats every loopback
+				// address with our port as us, but another process may
+				// hold that port on a loopback address we aren't bound
+				// to (e.g. [::1] when we only listen on IPv4).  A client
+				// that reached us over loopback sees exactly our local
+				// address for this connection, which was checked above.
+				dprintf(D_SECURITY, "AUTHENTICATE_FS%s: Client extension (%s) names a loopback address other than our endpoint of this connection (%s)\n", (remote_?"_REMOTE":""), client_ext.c_str(), mySock_->my_addr().to_ip_and_port_string().c_str());
 			} else {
 				if (myself.addressPointsToMe(client_peer_sinful)) {
 					client_ext_matches = true;
@@ -325,6 +349,10 @@ int Condor_Auth_FS::authenticate_continue(CondorError* errstack, bool non_blocki
 		}
 		if (!client_ext_matches) {
 			dprintf(D_SECURITY, "AUTHENTICATE_FS%s: Client extension (%s) doesn't match our endpoint\n", (remote_?"_REMOTE":""), client_ext.c_str());
+			dprintf(D_SECURITY, "  My socket endpoint: %s\n", mySock_->get_sinful());
+			if (my_dc_sinful_str) {
+				dprintf(D_SECURITY, "  My DaemonCore sinful: %s\n", my_dc_sinful_str);
+			}
 			errstack->pushf((remote_?"FS_REMOTE":"FS"), 1004,
 		                "Client extension (%s) doesn't match our endpoint", client_ext.c_str());
 			server_result = -1;

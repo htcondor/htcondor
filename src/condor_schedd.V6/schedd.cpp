@@ -37,7 +37,6 @@
 #include "condor_uid.h"
 #include "get_daemon_name.h"
 #include "write_user_log.h"
-#include "access.h"
 #include "internet.h"
 #include "spooled_job_files.h"
 #include "generic_query.h"
@@ -7139,7 +7138,13 @@ Scheduler::updateGSICred(int cmd, Stream* s)
 			proxy_path = strdup(iwd.c_str());
 		}
 	}
-	if ( !proxy_path || strncmp(SpoolSpace.c_str(),proxy_path,SpoolSpace.length()) ) {
+		// The proxy must be a file directly in the job's spool directory
+		// (rewriteSpooledJobAd() leaves just the file name in the job ad).
+		// Comparing the beginning of the path is not enough: the job owner
+		// can edit the attribute, and SPOOLDIR/../.. begins with SPOOLDIR too.
+	const char *proxy_name = condor_basename(proxy_path);
+	if ( !proxy_path || condor_dirname(proxy_path) != SpoolSpace ||
+		 !proxy_name[0] || !strcmp(proxy_name,".") || !strcmp(proxy_name,"..") ) {
 		dprintf( D_AUDIT | D_ERROR_ALSO, *rsock, "updateGSICred(%d): failed, "
 			 "job %d.%d does not contain a gsi credential in SPOOL\n", 
 			 cmd, jobid.cluster, jobid.proc );
@@ -11951,25 +11956,6 @@ Scheduler::spawnJobHandlerRaw( shadow_rec* srec, const char* path,
 	}
 	env = &extra_env;
 
-	// Now add USERID_MAP to the environment so the child process does
-	// not have to look up stuff we already know.  In some
-	// environments (e.g. where NSS is used), we have observed cases
-	// where about half of the shadow's private memory was consumed by
-	// junk allocated inside of the first call to getpwuid(), so this
-	// is worth optimizing.  This may also reduce load on the ldap
-	// server.
-
-#ifndef WIN32
-	passwd_cache *p = pcache();
-	if( p ) {
-		std::string usermap;
-		p->getUseridMap(usermap);
-		if( !usermap.empty() ) {
-			extra_env.SetEnv("_condor_USERID_MAP",usermap.c_str());
-		}
-	}
-#endif
-
         /* Get the handler's nice increment.  For now, we just use the
 		   same config attribute for all handlers. */
     int niceness = param_integer( "SHADOW_RENICE_INCREMENT",0 );
@@ -12032,6 +12018,55 @@ Scheduler::spawnJobHandlerRaw( shadow_rec* srec, const char* path,
 			// as appropriate...
 		return false;
 	}
+#ifndef WIN32
+	// Add USERID_MAP to the environment so the child process does
+	// not have to look up stuff we already know.  In some
+	// environments (e.g. where NSS is used), we have observed cases
+	// where about half of the shadow's private memory was consumed by
+	// junk allocated inside of the first call to getpwuid(), so this
+	// is worth optimizing.  This may also reduce load on the ldap
+	// server.
+	//
+	// Pass only the entries this shadow will look up: the job's OS
+	// user (stripped of any domain, as init_user_ids_from_ad() does)
+	// and the condor user.  A recycled shadow only gets jobs of the
+	// same user.  The schedd's cache holds every user it has ever
+	// seen, with their supplementary groups.  Passing all of it once
+	// put one environment string over the kernel's MAX_ARG_STRLEN
+	// (128 KiB), and every shadow spawn then failed with E2BIG.
+	if (passwd_cache *p = pcache()) {
+		std::vector<std::string> users;
+		JobQueueJob *jq_job = GetJobAd(real_job_id);
+		if (jq_job && jq_job->ownerinfo && jq_job->ownerinfo->OsUser()) {
+			std::string buf;
+			const char *owner = name_of_user(jq_job->ownerinfo->OsUser(), buf);
+			if (owner && *owner) {
+				users.emplace_back(owner);
+			}
+		}
+		const char *condor_user = get_condor_username();
+		if (condor_user && *condor_user && std::ranges::find(users, condor_user) == users.end()) {
+			users.emplace_back(condor_user);
+		}
+
+		std::string usermap;
+		p->getUseridMap(usermap, users);
+			// A user in thousands of groups could still produce a
+			// string too long for execve().  The map is only an
+			// optimization, so if it is too long, leave it out and
+			// let the shadow do its own lookups.
+		const size_t max_usermap_len = 64 * 1024;
+		if (usermap.size() > max_usermap_len) {
+			dprintf(D_ALWAYS, "Not passing USERID_MAP to %s for job %d.%d: "
+					"it is %zu bytes, over the %zu byte limit\n",
+					name, real_job_id.cluster, real_job_id.proc,
+					usermap.size(), max_usermap_len);
+		} else if (!usermap.empty()) {
+			extra_env.SetEnv("_condor_USERID_MAP", usermap);
+		}
+	}
+#endif
+
 	std::string secret;
 	if (GetPrivateAttributeString(real_job_id.cluster, real_job_id.proc, ATTR_CLAIM_ID, secret) == 0) {
 		job_ad->Assign(ATTR_CLAIM_ID, secret);
@@ -17077,11 +17112,9 @@ Scheduler::Register()
 			(CommandHandlercpp)&Scheduler::receive_startd_alive,
 			"receive_startd_alive", this, READ);
 
-	// Command handler for testing file access.  I set this as WRITE as we
-	// don't want people snooping the permissions on our machine.
-	daemonCore->Register_CommandWithPayload( ATTEMPT_ACCESS, "ATTEMPT_ACCESS",
-								  &attempt_access_handler,
-								  "attempt_access_handler", WRITE );
+	// Command handler for testing file access: ATTEMPT_ACCESS was removed
+	// Not a good use of the schedd's time (was a new connection for each file...<sigh>)
+
 #ifdef WIN32
 	// Command handler for stashing credentials.
 	daemonCore->Register_CommandWithPayload( STORE_CRED, "STORE_CRED",
