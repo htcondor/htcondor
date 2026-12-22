@@ -31,6 +31,11 @@
 
 *** 26.3.1 bugs
 
+- Jobs which specify a sandbox containing a common file and a "normal" input
+  file in the same location will no longer go on hold; instead, HTCondor will
+  replace with common file with the uncommon file.
+  :jira:`4162`
+
 - Remote history queries are now answered as the condor user instead of root.
   :jira:`4006`
 

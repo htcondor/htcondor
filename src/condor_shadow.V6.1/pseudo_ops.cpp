@@ -982,7 +982,7 @@ UniShadow::before_common_file_transfer(
 bool
 UniShadow::after_common_file_transfer(
     const ClassAd & request,
-    const std::string & cifName,
+    const std::string & /* cifName */,
     std::string & stagingDir,
     long long & size
 ) {
@@ -1011,20 +1011,10 @@ UniShadow::after_common_file_transfer(
 	uLog.writeEvent( & cfFinishEvent, jobAd );
 	dprintf( D_ALWAYS, "Finished common files transfer: %s.\n", success ? "success" : "failure" );
 
-	SingleProviderSyndicate * cfLock = this->cfLocks[cifName];
-	// ASSERT(cfLock != NULL);
-
 	if( success ) {
 		// We'll assume that malformed replies are transients.
 		if(! LookupStringInContext( request, ATTR_STAGING_DIR, stagingDir )) {
 			dprintf( D_ALWAYS, "UniShadow::start_common_input_conversation(): malformed reply to doing common files transfer; aborting job.\n" );
-
-			// We can't just release the cfLock, because that won't do
-			// anything if another shadow is already waiting on us.
-			if( cfLock != NULL ) {
-				this->cfLocks.erase(cifName);
-				delete cfLock;
-			}
 
 			// Consider replacing this with a call to evictJob().
 			this->jobAd->Assign(ATTR_LAST_VACATE_TIME, time(nullptr));
@@ -1038,30 +1028,11 @@ UniShadow::after_common_file_transfer(
 		}
 
 		dprintf( D_TEST, "Staging successful, calling ready(%s)\n", stagingDir.c_str() );
-		if(cfLock != NULL && ! cfLock->ready( stagingDir )) {
-			// We failed to tell the jobs waiting on us that we're
-			// ready.  This job can continue, but the others can't.
-			//
-			// We can't just call release(), because that doesn't
-			// do anything if other jobs are waiting.  Deleting
-			// the keyfile, however, will select a new lockholder.
-			this->cfLocks.erase(cifName);
-			delete cfLock;
-		}
 
 		// Starters before 25.12 don't send this.
 		LookupIntInContext( request, ATTR_SIZE, size );
 	} else {
 		dprintf( D_ALWAYS, "UniShadow::start_common_input_conversation(): common file transfer failed, aborting job.\n" );
-
-		// See previous commentary.
-		SingleProviderSyndicate * cfLock = this->cfLocks[cifName];
-		// ASSERT(cfLock != NULL);
-		if( cfLock != NULL ) {
-			this->cfLocks.erase(cifName);
-			delete cfLock;
-		}
-
 
 		// Determine if the _request_ failed.  (If it succeeded, then we
 		// can check to see if the _transfer_ failed.)  If it failed,
@@ -1215,46 +1186,6 @@ join<ListOfCatalogs>(const ListOfCatalogs & list, const char* delim) {
 		}
 	}
 	return str;
-}
-
-
-//
-// Rather than maintain an array of timers, one for each provisioned
-// catalog, maintain an array of provisioned catalogs iterated over
-// by a single timer.
-//
-
-void
-UniShadow::set_provider_keep_alive( const std::string & cifName ) {
-	static std::vector<std::string> cifNames;
-	cifNames.push_back(cifName);
-
-	if( this->producer_keep_alive == -1 ) {
-		this->producer_keep_alive = daemonCore->Register_Timer(
-			0, 60,
-			[this] (int /* timerID */) -> void {
-				// If this timer happens to fire on our way out the door, don't asplode.
-				for( const auto & cifName : cifNames ) {
-					if( this->cfLocks.contains(cifName) ) {
-						SingleProviderSyndicate * cfLock = this->cfLocks[cifName];
-						if( cfLock == NULL ) { continue; }
-
-						// dprintf( D_ZKM, "Elected producer touch()ing keyfile.\n" );
-						if(! cfLock->touch()) {
-							// I boldly claim that the global destructor will delete
-							// the corresponding cfLock.
-							EXCEPT( "Elected producer touch() failed, aborting.\n" );
-						}
-					}
-				}
-			},
-			"SingleProviderSyndicate producer keep-alive"
-		);
-		if( this->producer_keep_alive == -1 ) {
-			// I boldly claim that the global destructor will delete the corresponding cfLock.
-			EXCEPT( "Elected producer couldn't register keep-alive, aborting.\n" );
-		}
-	}
 }
 
 
@@ -1529,6 +1460,23 @@ UniShadow::start_mapping_only_conversation(
 ) {
 	ClassAd guidance;
 
+	//
+	// If the starter is able-and-willing, do common file mapping _after_
+	// we do uncommon file transfer so that the latter's file will win.
+	//
+	if(! resume_job_setup) {
+		bool cmaut = false;
+		if(request.LookupBool(ATTR_CAN_MAP_AFTER_UNCOMMON_TRANSFER, cmaut) && cmaut) {
+			int when = 0;
+			if(! Shadow->getJobAd()->LookupInteger( "CommonFilesMappedTime", when )) {
+				this->resume_job_setup = true;
+				guidance.InsertAttr(ATTR_COMMAND, COMMAND_CARRY_ON);
+				co_return guidance;
+			}
+		}
+	}
+	resume_job_setup = false;
+
 
 	// Map each catalog.  The schedd has guaranteed they were available.
 	for( const auto & [cifName, commonInputFiles] : common_file_catalogs ) {
@@ -1641,275 +1589,6 @@ UniShadow::start_mapping_only_conversation(
 	guidance.InsertAttr(ATTR_COMMAND, COMMAND_CARRY_ON);
 	co_return guidance;
 }
-
-
-// The parameters are copies to simplify thinking about this coroutine.
-condor::cr::Piperator<ClassAd, ClassAd>
-UniShadow::start_common_input_conversation(
-	ClassAd request,
-	ListOfCatalogs common_file_catalogs,
-	bool print_waiting /* = true */
-) {
-	long long size = -1;
-	ClassAd guidance;
-
-
-	//
-	// We'll handle the (cifName, object location list) tuples in order.
-	// This means we can't `co_return` out of this function until we've
-	// gone through the whole list.  That means we can't switch to the
-	// uncommon input transfer until we've tried all the others.
-	//
-	// Check the git history for an extensive but now out-of-date
-	// explanation of what we're doing here.
-	//
-
-
-	bool success;
-	ListOfCatalogs unreadyCatalogs;
-	for( const auto & [cifName, commonInputFiles] : common_file_catalogs ) {
-		dprintf( D_ZKM, "%s = %s\n", cifName.c_str(), commonInputFiles.c_str() );
-
-		SingleProviderSyndicate * cfLock = new SingleProviderSyndicate(cifName);
-		auto [iter, inserted] = this->cfLocks.insert({cifName, cfLock});
-		if(! inserted) {
-			if( iter->first == cifName ) {
-				dprintf( D_ALWAYS, "Ignoring duplicate catalog name '%s'\n", cifName.c_str() );
-				continue;
-			} else {
-				EXCEPT("Failed to insert single provider syndicate into syndicate list, and it was not a duplicate catalog.\n" );
-			}
-		}
-
-		std::string stagingDir;
-
-		std::string message;
-		auto status = cfLock->acquire( message );
-		dprintf( D_ZKM, "start_common_input_conversation(): cfLock.acquire() = %d\n", (int)status );
-		switch( status ) {
-			//
-			// Check each catalog:
-			//   - if we're the provider, provide it immediately
-			//   - if the catalog is ready, map it immediately
-			//   - if the catalog is unready, record that and move on
-			//
-			// Once we exit the loop, we know that all catalogs are
-			// either ready-and-mapped or unready.  If no catalogs are
-			// unready, we're done: co_return CARRY_ON.  Otherwise,
-			// we'd like to do input file transfer while we're waiting.
-			// In that case, set this->resume_job_setup and co_yield CARRY_ON.
-			//
-			// When this coroutine resumes, it will loop over the unready
-			// catalogs (as above); if any catalog remains unready after
-			// the loop, it will co_yield RETRY_REQUEST, as currently.  It
-			// will never set this->resume_job_setup because that's been
-			// done already.
-			//
-			// When all the catalogs have been mapped, we co_return CARRY_ON.
-			// (Once we've sent COMMAND_JOB_SETUP, which we do after setting
-			// this->resume_job_setup and the starter asks for guidance after
-			// doing input file transfer, the starter will no longer trigger
-			// input file transfer; carrying on will just start the job.)
-			//
-
-			case SingleProviderSyndicate::PROVIDER:
-				dprintf( D_TEST, "Producer elected.\n" );
-				set_provider_keep_alive( cifName );
-
-				// This would be cleaner as a nested coroutine, but not
-				// so much so that I want to figure that out right now.
-				guidance = before_common_file_transfer( cifName, commonInputFiles );
-				request = co_yield guidance;
-				success = after_common_file_transfer( request, cifName, stagingDir, size );
-				if(! success) {
-					guidance.Clear();
-					guidance.InsertAttr(ATTR_COMMAND, COMMAND_ABORT);
-					co_return guidance;
-				}
-
-				// We could reorder the cases to fall-through here...
-				guidance = do_wiring_up( stagingDir, cifName );
-				request = co_yield guidance;
-				success = false;
-				LookupBoolInContext( request, ATTR_RESULT, success );
-				if(! success) {
-					co_return handle_wiring_failure();
-				}
-				// Do NOT add CommonFilesMappedTime to the list of attributes
-				// that gets passed through to the shadow.  It's only useful
-				// for a specific job epoch.
-				Shadow->getJobAd()->InsertAttr( "CommonFilesMappedTime", time(NULL) );
-
-				break;
-
-			case SingleProviderSyndicate::UNREADY:
-				unreadyCatalogs.push_back({cifName, commonInputFiles});
-				break;
-
-			case SingleProviderSyndicate::READY:
-				guidance = do_wiring_up(message, cifName);
-				request = co_yield guidance;
-
-				success = false;
-				LookupBoolInContext( request, ATTR_RESULT, success );
-				if(! success) {
-					co_return handle_wiring_failure();
-				}
-				Shadow->getJobAd()->InsertAttr( "CommonFilesMappedTime", time(NULL) );
-				break;
-
-			case SingleProviderSyndicate::INVALID:
-				EXCEPT("Something went terribly wrong in cfLock.acquire()." );
-				break;
-
-			case SingleProviderSyndicate::MIN:
-				EXCEPT("Invalid return value (MIN) from cfLock.acquire()." );
-				break;
-
-			case SingleProviderSyndicate::MAX:
-				EXCEPT("Invalid return value (MAX) from cfLock.acquire()." );
-				break;
-		} // end status switch
-	} // end common_file_catalogs loop
-
-
-	guidance.Clear();
-	guidance.InsertAttr(ATTR_COMMAND, COMMAND_CARRY_ON);
-
-	// If all the catalogs have been mapped, we have nothing more to do.
-	if( unreadyCatalogs.empty() ) {
-		dprintf( D_ZKM, "All catalogs mapped after the first pass.\n" );
-		co_return guidance;
-	}
-
-	// Transfer input files while we're waiting for common file transfer.
-	this->resume_job_setup = true;
-	request = co_yield guidance;
-
-
-	// I don't think we need to worry about this after the rewrite?
-	bool job_environment_ready = false;
-	LookupBoolInContext(
-		request, ATTR_JOB_ENVIRONMENT_READY, job_environment_ready
-	);
-	dprintf( D_ZKM, "job_environment_ready = %s\n", job_environment_ready ? "true" : "false" );
-
-
-	// Wait for (and deal with, if necessary) all the other common files.
-	std::set< std::string > readyCatalogs;
-	while(! unreadyCatalogs.empty()) {
-		dprintf( D_ZKM, "Checking unready catalogs...\n" );
-
-		// Check each unready catalog.  If it's READY or PROVIDER, do the
-		// right thing and record the catalog as ready.
-		for( const auto & [cifName, commonInputFiles] : unreadyCatalogs ) {
-			dprintf( D_ZKM, "Unready catalog named '%s' lists '%s'.\n", cifName.c_str(), commonInputFiles.c_str() );
-
-			SingleProviderSyndicate * cfLock = this->cfLocks[cifName];
-			ASSERT(cfLock != NULL);
-			std::string stagingDir;
-
-			std::string message;
-			auto status = cfLock->acquire( message );
-			dprintf( D_ZKM, "start_common_input_conversation(): cfLock.acquire() = %d\n", (int)status );
-			switch( status ) {
-				case SingleProviderSyndicate::PROVIDER:
-					dprintf( D_TEST, "Producer elected.\n" );
-					set_provider_keep_alive( cifName );
-
-					// This would be cleaner as a nested coroutine, but not
-					// so much so that I want to figure that out right now.
-					guidance = before_common_file_transfer( cifName, commonInputFiles );
-					request = co_yield guidance;
-					success = after_common_file_transfer( request, cifName, stagingDir, size );
-					if(! success) {
-						guidance.Clear();
-						guidance.InsertAttr(ATTR_COMMAND, COMMAND_ABORT);
-						co_return guidance;
-					}
-
-					// We could reorder the cases to fall-through here...
-					guidance = do_wiring_up( stagingDir, cifName );
-					request = co_yield guidance;
-					success = false;
-					LookupBoolInContext( request, ATTR_RESULT, success );
-					if(! success) {
-						co_return handle_wiring_failure();
-					}
-					Shadow->getJobAd()->InsertAttr( "CommonFilesMappedTime", time(NULL) );
-
-
-					readyCatalogs.insert( cifName );
-					break;
-
-				case SingleProviderSyndicate::UNREADY:
-					break;
-
-				case SingleProviderSyndicate::READY:
-					guidance = do_wiring_up(message, cifName);
-					request = co_yield guidance;
-
-					success = false;
-					LookupBoolInContext( request, ATTR_RESULT, success );
-					if(! success) {
-						co_return handle_wiring_failure();
-					}
-					Shadow->getJobAd()->InsertAttr( "CommonFilesMappedTime", time(NULL) );
-
-					readyCatalogs.insert( cifName );
-					break;
-
-				case SingleProviderSyndicate::INVALID:
-					EXCEPT("Something went terribly wrong in cfLock.acquire()." );
-					break;
-
-				case SingleProviderSyndicate::MIN:
-					EXCEPT("Invalid return value (MIN) from cfLock.acquire()." );
-					break;
-
-				case SingleProviderSyndicate::MAX:
-					EXCEPT("Invalid return value (MAX) from cfLock.acquire()." );
-					break;
-			}
-		}
-
-		// The ready catalogs are no longer unready.
-		dprintf( D_ZKM, "Found ready catalogs: %s.\n", join(readyCatalogs, ", ").c_str() );
-		std::erase_if( unreadyCatalogs,
-			[readyCatalogs](const ListOfCatalogs::value_type & k) {
-				auto [cifName, commonInputFiles] = k;
-				return readyCatalogs.contains(cifName);
-			}
-		);
-		readyCatalogs.clear();
-		dprintf( D_ZKM, "Unready catalogs are now: %s.\n", join(unreadyCatalogs, ", ").c_str() );
-
-		// If there are any unready catalogs, check again in five
-		// seconds after going back into the event loop.
-		if(! unreadyCatalogs.empty()) {
-			if( print_waiting ) {
-				print_waiting = false;
-				dprintf( D_ALWAYS, "Waiting for common files to be transferred (%s)\n", join(unreadyCatalogs, ", ").c_str() );
-
-				CommonFilesEvent cfe;
-				cfe.setType( CommonFilesEventType::WaitStarted );
-				uLog.writeEvent( & cfe, jobAd );
-			}
-			guidance.InsertAttr(ATTR_COMMAND, COMMAND_RETRY_REQUEST);
-			guidance.InsertAttr(ATTR_RETRY_DELAY, 5);
-			// It's a little clumsy to send the starter's own context
-			// ad back to it, but it's also easier than preserving it
-			// across invocations over there.
-			CopyAttribute(ATTR_CONTEXT_AD, guidance, request);
-			request = co_yield guidance;
-		}
-	}
-
-	guidance.Clear();
-	guidance.InsertAttr(ATTR_COMMAND, COMMAND_CARRY_ON);
-	co_return guidance;
-}
-
 
 
 extern bool use_guidance_in_job_ad;
@@ -2026,7 +1705,6 @@ UniShadow::pseudo_request_guidance( const ClassAd & request, ClassAd & guidance 
 				if(! this->resume_job_setup) {
 					guidance.InsertAttr(ATTR_COMMAND, COMMAND_START_JOB);
 				} else {
-					this->resume_job_setup = false;
 					guidance.InsertAttr(ATTR_COMMAND, COMMAND_JOB_SETUP);
 				}
 			} else if (
@@ -2050,20 +1728,20 @@ UniShadow::pseudo_request_guidance( const ClassAd & request, ClassAd & guidance 
 					static condor::cr::Piperator<ClassAd, ClassAd> the_coroutine;
 
 					if(! in_conversation) {
-						dprintf( D_ZKM, "Starting common input files conversation during environment setup.\n" );
+						dprintf( D_ZKM, "Starting input file transfer failure conversation.\n" );
 						in_conversation = true;
 						the_coroutine = std::move(
 							start_input_transfer_failure_conversation(request)
 						);
 						guidance = the_coroutine();
 					} else {
-						dprintf( D_ZKM, "Continuing common input files conversation during environment setup.\n" );
+						dprintf( D_ZKM, "Continuing input file transfer failure conversation.\n" );
 						the_coroutine.set_co_yield_value( request );
 						guidance = the_coroutine();
 					}
 
 					if( the_coroutine.handle.done() ) {
-						dprintf( D_ZKM, "Finishing common input files conversation during environment setup.\n" );
+						dprintf( D_ZKM, "Finishing input file transfer failure.\n" );
 						in_conversation = false;
 					}
 				}

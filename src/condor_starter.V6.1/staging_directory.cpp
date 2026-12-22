@@ -519,13 +519,21 @@ HardlinkStagingDirectory::entry_is_directory(
 	const std::filesystem::path & relative_path,
 	const std::string & log_prefix
 ) {
-    std::error_code ec;
+	std::error_code ec;
 
 	auto dir = sandbox / relative_path;
 	std::filesystem::create_directory( dir, ec );
-	if( ec.value() != 0 ) {
-		dprintf( D_ALWAYS, "%s: Failed to create_directory(%s): %s (%d)\n", log_prefix.c_str(), dir.string().c_str(), ec.message().c_str(), ec.value() );
-		return ec;
+	switch( ec.value() ) {
+		case 0:
+			break;
+
+		case EEXIST:
+			dprintf( D_ALWAYS, "%s: Not creating existing directory (%s)\n", log_prefix.c_str(), (stagingDir/relative_path).string().c_str() );
+			break;
+
+		default:
+			dprintf( D_ALWAYS, "%s: Failed to create_directory(%s): %s (%d)\n", log_prefix.c_str(), dir.string().c_str(), ec.message().c_str(), ec.value() );
+			return ec;
 	}
 	dprintf( D_TEST, "Created mapped directory '%s'\n", relative_path.string().c_str() );
 
@@ -551,16 +559,20 @@ HardlinkStagingDirectory::entry_is_file(
 ) {
     std::error_code ec;
 
-	// If this file already exists, it must have been written
-	// there by (the proc-specific) input file transfer.  Since that
-	// _should_ win, semantically, at some point we'll have to fix
-	// this to ignore E_EXISTS.
 	std::filesystem::create_hard_link(
 		stagingDir/relative_path, sandbox/relative_path, ec
 	);
-	if( ec.value() != 0 ) {
-		dprintf( D_ALWAYS, "%s: Failed to create_hard_link(%s, %s): %s (%d)\n", log_prefix.c_str(), (stagingDir/relative_path).string().c_str(), (sandbox/relative_path).string().c_str(), ec.message().c_str(), ec.value() );
-		return ec;
+	switch( ec.value() ) {
+		case 0:
+			break;
+
+		case EEXIST:
+			dprintf( D_ALWAYS, "%s: Not hardlinking over existing file (%s)\n", log_prefix.c_str(), (stagingDir/relative_path).string().c_str() );
+			break;
+
+		default:
+			dprintf( D_ALWAYS, "%s: Failed to create_hard_link(%s, %s): %s (%d)\n", log_prefix.c_str(), (stagingDir/relative_path).string().c_str(), (sandbox/relative_path).string().c_str(), ec.message().c_str(), ec.value() );
+			return ec;
 	}
 
 #ifdef WINDOWS
@@ -583,13 +595,19 @@ CopyStagingDirectory::entry_is_directory(
 	const std::filesystem::path & relative_path,
 	const std::string & log_prefix
 ) {
-    std::filesystem::path dir = sandbox/relative_path;
+	std::filesystem::path dir = sandbox/relative_path;
 
 	std::error_code ec;
 	std::filesystem::create_directory( dir, ec );
-	if( ec.value() != 0 ) {
-		dprintf( D_ALWAYS, "%s: Failed to create_directory(%s): %s (%d)\n", log_prefix.c_str(), dir.string().c_str(), ec.message().c_str(), ec.value() );
-		return ec;
+	switch( ec.value() ) {
+		case 0:
+			break;
+		case EEXIST:
+			dprintf( D_ALWAYS, "%s: Not creating existing directory (%s)\n", log_prefix.c_str(), (stagingDir/relative_path).string().c_str() );
+			break;
+		default:
+			dprintf( D_ALWAYS, "%s: Failed to create_directory(%s): %s (%d)\n", log_prefix.c_str(), dir.string().c_str(), ec.message().c_str(), ec.value() );
+			return ec;
 	}
 	dprintf( D_TEST, "Created mapped directory '%s'\n", relative_path.string().c_str() );
 
@@ -613,28 +631,34 @@ CopyStagingDirectory::entry_is_file(
 	const std::filesystem::path & relative_path,
 	const std::string & log_prefix
 ) {
-    std::error_code ec;
+	std::error_code ec;
 
 	std::filesystem::copy(
 		stagingDir / relative_path, sandbox / relative_path,
-		// The way common files are now implemented, this should
-		// never be necessary, but it's better to be consistent
-		// with the other StagingDirectory implementations so that
-		// if we ever do go back to transferring uncommon files
-		// while waiting for common files, the uncommon ones win.
-		/* std::filesystem::copy_options::overwrite_existing | */
 		std::filesystem::copy_options::copy_symlinks,
 		ec
 	);
-	if( ec.value() != 0 ) {
-		dprintf( D_ALWAYS,
-			"%s: Failed to copy %s to %s: %s (%d)\n", log_prefix.c_str(),
-			(stagingDir / relative_path).string().c_str(),
-			(sandbox / relative_path).string().c_str(),
-			ec.message().c_str(), ec.value()
-		);
+	switch( ec.value() ) {
+		case 0:
+			break;
 
-		return ec;
+		case EEXIST:
+			dprintf( D_ALWAYS,
+				"%s: Did not copy %s to %s: %s (%d)\n", log_prefix.c_str(),
+				(stagingDir / relative_path).string().c_str(),
+				(sandbox / relative_path).string().c_str(),
+				ec.message().c_str(), ec.value()
+			);
+			break;
+
+		default:
+			dprintf( D_ALWAYS,
+				"%s: Failed to copy %s to %s: %s (%d)\n", log_prefix.c_str(),
+				(stagingDir / relative_path).string().c_str(),
+				(sandbox / relative_path).string().c_str(),
+				ec.message().c_str(), ec.value()
+			);
+			return ec;
 	}
 
 	return ec_true;
