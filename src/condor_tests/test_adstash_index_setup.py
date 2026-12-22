@@ -23,7 +23,8 @@ else:
 
 from adstash.index_setup import init_index
 from adstash.interfaces.json_file import JSONFileInterface
-from adstash.mapping.functions import get_default_mappings, merge_properties, count_total_fields
+from adstash.mapping.common import ADSTASH_ONLY_KEY
+from adstash.mapping.functions import get_default_mappings, merge_properties, count_total_fields, strip_adstash_only_templates
 from adstash.mapping import job
 from adstash.settings import SearchEngineSettings, calculate_field_limit
 
@@ -113,9 +114,88 @@ class TestMergeProperties:
         # The original dict should not have been mutated
         assert existing["Owner"] == original_owner
 
+    def test_nested_field_suppresses_dotted_children(self):
+        """Regression: if an existing index maps a field as nested but the
+        defaults define it as object with explicit children, the flattened
+        dotted children (e.g. metadata.condor_adstash_hostname) must not
+        appear alongside the nested parent, or ES rejects the mapping."""
+        existing = {
+            "metadata": {
+                "type": "nested",
+                "dynamic": True,
+                "properties": {
+                    "adstash_runtime": {"type": "date"},
+                },
+            },
+        }
+        from adstash.mapping.common import METADATA_MAPPING
+        result = merge_properties(existing, METADATA_MAPPING)
+        # The existing nested type must be preserved
+        assert result["metadata"]["type"] == "nested"
+        # No dotted metadata.* keys should appear at the top level
+        dotted_metadata_keys = [k for k in result if k.startswith("metadata.")]
+        assert dotted_metadata_keys == [], f"Unexpected dotted keys: {dotted_metadata_keys}"
+
+    def test_nested_existing_object_default_warns(self, caplog):
+        """An existing nested field where defaults expect object is kept,
+        and only logged as a warning since it is an expected compat case."""
+        existing = {"TransferInputStats": {"type": "nested", "dynamic": True}}
+        default = {"TransferInputStats": {"type": "object", "dynamic": True}}
+        with caplog.at_level("WARNING"):
+            result = merge_properties(existing, default)
+        assert result["TransferInputStats"]["type"] == "nested"
+        assert [r.levelname for r in caplog.records] == ["WARNING"]
+
     def test_requires_at_least_two_dicts(self):
         with pytest.raises(ValueError):
             merge_properties({"Owner": {"type": "keyword"}})
+
+
+def _adstash_only_templates(dynamic_templates):
+    return [dt for dt in dynamic_templates if list(dt.values())[0].get(ADSTASH_ONLY_KEY)]
+
+
+class TestAdstashOnlyTemplates:
+    """Dynamic templates marked adstash-only are kept for the converter
+    but never pushed to the search engine."""
+
+    @pytest.fixture
+    def mappings(self):
+        return {
+            "properties": {"Owner": {"type": "keyword"}},
+            "dynamic_templates": [
+                {"a": {"match": "a*", "mapping": {"type": "long"}}},
+                {"b": {ADSTASH_ONLY_KEY: True, "match": "b*", "mapping": {"type": "long"}}},
+                {"c": {ADSTASH_ONLY_KEY: False, "match": "c*", "mapping": {"type": "long"}}},
+                {"DEFAULT": {"match_mapping_type": "string", "mapping": {"type": "keyword"}}},
+            ],
+        }
+
+    def test_only_marked_templates_removed_in_order(self, mappings):
+        dts = mappings["dynamic_templates"]
+        stripped = strip_adstash_only_templates(mappings)
+        assert stripped["dynamic_templates"] == [dts[0], dts[2], dts[3]]
+
+    def test_other_mapping_keys_kept(self, mappings):
+        stripped = strip_adstash_only_templates(mappings)
+        assert stripped["properties"] == mappings["properties"]
+
+    def test_original_not_mutated(self, mappings):
+        before = json.loads(json.dumps(mappings))
+        strip_adstash_only_templates(mappings)
+        assert mappings == before
+
+    def test_no_dynamic_templates(self):
+        assert strip_adstash_only_templates({"properties": {}}) == {"properties": {}}
+
+    def test_default_job_templates(self):
+        mappings = get_default_mappings(job)
+        assert _adstash_only_templates(mappings["dynamic_templates"])  # converter still sees them
+        stripped = strip_adstash_only_templates(mappings)
+        assert not _adstash_only_templates(stripped["dynamic_templates"])
+        names = [list(dt.keys())[0] for dt in stripped["dynamic_templates"]]
+        assert "floats_as_doubles" in names
+        assert names[-1] == "DEFAULT"
 
 
 class TestFieldLimitCalculation:
@@ -196,6 +276,14 @@ class TestInitIndex:
         with open(tmp_path / "htcondor-template.json") as f:
             template = json.load(f)
         assert template["index_patterns"] == ["htcondor-*"]
+
+    def test_template_excludes_adstash_only_templates(self, init_args, tmp_path):
+        init_index(ad_type="history", args=init_args)
+        with open(tmp_path / "htcondor-template.json") as f:
+            template = json.load(f)
+        dynamic_templates = template["template"]["mappings"]["dynamic_templates"]
+        assert dynamic_templates
+        assert not _adstash_only_templates(dynamic_templates)
 
     def test_initial_index_has_alias(self, init_args, tmp_path):
         init_index(ad_type="history", args=init_args)

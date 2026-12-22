@@ -207,6 +207,12 @@ class GenericClassAdConverter():
         """
         Return an ordered dict with keys containing the names of dynamic templates
         and values containing information on how to match and map field names.
+
+        Note that matching here differs from the search engine's: patterns are
+        tested against the full flattened attr name (e.g. "TransferInputStats.Foo"),
+        whereas the search engine tests "match" against the leaf name ("Foo").
+        Only "match" (regex or a single * wildcard) is supported here; "path_match",
+        "unmatch", and "match_mapping_type" are ignored.
         """
         matchers = OrderedDict()
         for dynamic_template in mapping.get("dynamic_templates", []):
@@ -322,7 +328,8 @@ class GenericClassAdConverter():
             elif isinstance(value, (dict, classad.ClassAd)):
 
                 # Make sure the mapping is expected
-                if known_mappings and field_type not in (dict, str,):
+                # list allows objects into nested fields (compat with older adstash mappings)
+                if known_mappings and field_type not in (dict, str, list):
                     self.log_once(f"Could not convert {field_name} to {field_type}, got a dict-like")
                     continue
 
@@ -337,7 +344,16 @@ class GenericClassAdConverter():
                 else:  # Otherwise recursively convert it, flattening the namespace
                     if not known_mappings:  # Preserve original case if we don't know what this is
                         field_name = attr  # because it might match a dynamic template later.
-                    doc.update(self.convert_ad_to_dict(value, field_name, preserve_case=known_mappings, plain_dict=plain_dict))
+                    if field_type is list:
+                        # Push un-flattened dict for nested compat, and also
+                        # flattened _AsObject so consumers can use dot notation
+                        try:  # safe JSONable-dict conversion
+                            doc[field_name] = json.loads(json.dumps(value, default=classad_json_serializer))
+                        except Exception:
+                            self.log_once(f"Failed to convert dict-like object in {attr} to JSON")
+                        doc.update(self.convert_ad_to_dict(value, f"{field_name}_AsObject", preserve_case=known_mappings, plain_dict=plain_dict))
+                    else:
+                        doc.update(self.convert_ad_to_dict(value, field_name, preserve_case=known_mappings, plain_dict=plain_dict))
                     continue  # Then at this point, this mapping is already done
 
             # 6. Handle everything else
@@ -428,13 +444,13 @@ class GenericClassAdConverter():
             if attr in self.ignore_attrs:
                 continue
 
-            # 4. Skip any attrs not in the projection.
-            # Use a prefix check so that sub-properties of projected object fields
-            # (e.g. TransferInputStats.FileCount when TransferInputStats is projected)
-            # are not filtered out during recursion.
-            if self.projection is not None:
-                attr_lower = attr.lower()
-                if attr_lower not in self.projection and not any(attr_lower.startswith(p + ".") for p in self.projection):
+            # 4. Skip any top-level attrs not in the projection.
+            # Sub-properties are not checked, since recursion only happens
+            # into fields that already passed the projection, and their
+            # flattened names may not share the parent's prefix
+            # (e.g. TransferInputStats_AsObject.FileCount).
+            if self.projection is not None and not parent_attr:
+                if attr.lower() not in self.projection:
                     continue
 
             # 5. Convert attr
