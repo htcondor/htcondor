@@ -52,7 +52,7 @@ def run_as(condor, user, *args):
         cp = subprocess.run(
             [str(a) for a in args],
             env=env,
-            text=True,
+            universal_newlines=True,  # Python 3.6 does not have text=
             timeout=60,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
