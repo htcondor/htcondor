@@ -15,6 +15,8 @@
 
 import logging
 
+from adstash.mapping.common import ADSTASH_ONLY_KEY
+
 
 def get_ignore_attrs(custom_mappings=None, custom_ignore_attrs=None, default_ignore_attrs=None) -> set:
     custom_mappings = custom_mappings or {}
@@ -43,6 +45,15 @@ def flatten_mapping_properties(properties: dict, parent="") -> dict:
     return flattened_properties
 
 
+def _has_nested_ancestor(field: str, properties: dict) -> bool:
+    """Return True if any dotted ancestor of field is mapped as nested in properties."""
+    parts = field.split(".")
+    return any(
+        properties.get(".".join(parts[:i]), {}).get("type") == "nested"
+        for i in range(1, len(parts))
+    )
+
+
 # Merging will add multi-fields where possible when there are conflicts.
 # Ideally, this function's arguments are in order of:
 # 1. Existing properties (since existing mappings cannot be mutated)
@@ -67,17 +78,9 @@ def merge_properties(*properties_in: dict) -> dict:
             # Skip dotted children whose parent (or any ancestor) is already
             # nested in the output, since ES would interpret the dotted key
             # as a conflicting non-nested object mapper on the same path.
-            if "." in field:
-                parts = field.split(".")
-                skip = False
-                for i in range(1, len(parts)):
-                    ancestor = ".".join(parts[:i])
-                    if ancestor in properties_out and properties_out[ancestor].get("type") == "nested":
-                        logging.debug(f"Skipping field {field} because ancestor {ancestor} is nested")
-                        skip = True
-                        break
-                if skip:
-                    continue
+            if _has_nested_ancestor(field, properties_out):
+                logging.debug(f"Skipping field {field} because an ancestor is nested")
+                continue
 
             # Add the field if it doesn't exist yet
             if field not in properties_out:
@@ -92,6 +95,12 @@ def merge_properties(*properties_in: dict) -> dict:
                     if key == "format" and "format" in properties_out[field]:
                         continue  # format is immutable on existing fields
                     properties_out[field][key] = value
+                continue
+
+            # Older adstash versions mapped some object fields as nested,
+            # keep the existing nested mapping for compatibility
+            if existing_field_type == "nested" and new_field_type == "object":
+                logging.warning(f"Field {field} is mapped as nested in the existing index instead of object, keeping nested mapping for compatibility")
                 continue
 
             # If the new or existing field types are object or nested, skip it
@@ -153,6 +162,17 @@ def merge_dynamic_templates(default_dts: list, custom_dts: list) -> list:
     dts_out += final_dt
 
     return dts_out
+
+
+def strip_adstash_only_templates(mappings: dict) -> dict:
+    """Return a copy of mappings without any adstash-only dynamic templates."""
+    mappings = mappings.copy()
+    if "dynamic_templates" in mappings:
+        mappings["dynamic_templates"] = [
+            dt for dt in mappings["dynamic_templates"]
+            if not list(dt.values())[0].get(ADSTASH_ONLY_KEY, False)
+        ]
+    return mappings
 
 
 # This will estimate the number of fields based on the

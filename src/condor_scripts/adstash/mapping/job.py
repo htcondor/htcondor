@@ -13,7 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from adstash.mapping.common import MAX_KEYWORD_LEN, METADATA_MAPPING, OTHER_MAPPING_SETTINGS
+from adstash.mapping.common import ADSTASH_ONLY_KEY, MAX_KEYWORD_LEN, METADATA_MAPPING, OTHER_MAPPING_SETTINGS
 
 
 # INDEXED_TEXT_ATTRS should only contain string attrs that
@@ -651,13 +651,29 @@ DYNAMIC_TEMPLATES = [
         "match": r"Num[A-Z].*",
         "mapping": {"type": "long"},
     }},
+    {"transfer_count_size_attrs": {  # Per-protocol file counts and byte totals
+        "match_pattern": "regex",  # in Transfer*Stats (must come before
+        "match": r".*(FilesCount|SizeBytes)(Total|LastRun)$",  # stats_attrs so adstash casts to int)
+        "mapping": {"type": "long"},
+    }},
+    # The search engine matches "match" against the leaf field name only
+    # (e.g. "Foo" in "TransferInputStats.Foo"), so these dotted-path
+    # templates can never match there and are kept adstash-only.
+    # They are still required: adstash matches them against the full
+    # flattened name to cast child values of object fields (e.g. all of
+    # DAG_Stats.*, Transfer*FileCounts.*). Without them, those values fall
+    # through to DEFAULT, get stringified, and end up mapped as keywords.
+    # stats_attrs also forces doubles so that an integer first value
+    # (e.g. ContainerDurationTotal = 0) cannot lock a field to long.
     {"stats_attrs": {  # Attrs ending with Stats are usually
-        "match_pattern": "regex",  # ClassAds containing floating point numbers
+        ADSTASH_ONLY_KEY: True,  # ClassAds containing floating point numbers
+        "match_pattern": "regex",
         "match": r".+Stats(_AsObject)?\..+",  # _AsObject suffix for nested compat
         "mapping": {"type": "double"},
     }},
     {"counts_attrs": {  # Attrs ending with Counts are usually
-        "match_pattern": "regex",  # ClassAds containing numbers
+        ADSTASH_ONLY_KEY: True,  # ClassAds containing numbers
+        "match_pattern": "regex",
         "match": r".+Counts(_AsObject)?\..+",  # _AsObject suffix for nested compat
         "mapping": {"type": "long"},
     }},
@@ -670,6 +686,10 @@ DYNAMIC_TEMPLATES = [
         "match_pattern": "regex",  # "Is" are usually boolean checks
         "match": r"(?i)^(Want|Has|Is).+$",
         "mapping": {"type": "boolean"},
+    }},
+    {"floats_as_doubles": {  # Search engines map JSON floats to 32-bit
+        "match_mapping_type": "double",  # float by default, which loses
+        "mapping": {"type": "double"},  # precision on large values
     }},
     {"DEFAULT": {  # DEFAULT MAPPING - will be evaluated last
         "match_mapping_type": "string",  # Store unknown attrs as indexed keywords

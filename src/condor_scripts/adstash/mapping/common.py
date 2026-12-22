@@ -16,6 +16,11 @@
 # MAX_KEYWORD_LEN is the value used for ignore_above
 MAX_KEYWORD_LEN = 32766
 
+# Dynamic templates marked with this key are only used by the adstash
+# converter to cast values. They must be removed before mappings are
+# pushed to a search engine, which rejects unknown template parameters.
+ADSTASH_ONLY_KEY = "adstash_only"
+
 # The metadata object should always be added to the mapping last
 # because adstash controls this field.
 METADATA_MAPPING = {

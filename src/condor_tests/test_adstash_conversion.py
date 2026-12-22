@@ -147,10 +147,18 @@ class TestNestedClassAds:
         assert "TransferInputStats.CedarFilesCountTotal" in completed_doc
 
     def test_transfer_input_stats_values(self, completed_doc):
-        assert isinstance(completed_doc["TransferInputStats.PELICANSizeBytesTotal"], float)
-        assert completed_doc["TransferInputStats.PELICANSizeBytesTotal"] == pytest.approx(5000000000.0)
-        assert isinstance(completed_doc["TransferInputStats.CedarFilesCountTotal"], float)
-        assert completed_doc["TransferInputStats.CedarFilesCountTotal"] == pytest.approx(20.0)
+        assert isinstance(completed_doc["TransferInputStats.PELICANSizeBytesTotal"], int)
+        assert completed_doc["TransferInputStats.PELICANSizeBytesTotal"] == 5000000000
+        assert isinstance(completed_doc["TransferInputStats.OSDFSizeBytesLastRun"], int)
+        assert completed_doc["TransferInputStats.OSDFSizeBytesLastRun"] == 500000000
+        assert isinstance(completed_doc["TransferInputStats.CedarFilesCountTotal"], int)
+        assert completed_doc["TransferInputStats.CedarFilesCountTotal"] == 20
+        assert isinstance(completed_doc["TransferInputStats.OSDFFilesCountLastRun"], int)
+        assert completed_doc["TransferInputStats.OSDFFilesCountLastRun"] == 2
+
+    def test_transfer_input_stats_other_values(self, completed_doc):
+        """Children not matching a more specific template fall back to stats_attrs (double)"""
+        assert isinstance(completed_doc["TransferInputStats.ContainerDurationTotal"], float)
 
 
 class TestNestedFieldCompat:
@@ -183,11 +191,29 @@ class TestNestedFieldCompat:
     def test_as_object_fields_created(self, nested_doc):
         """Flattened _AsObject fields are created for dot-notation querying."""
         assert "TransferInputStats_AsObject.PELICANSizeBytesTotal" in nested_doc
-        assert isinstance(nested_doc["TransferInputStats_AsObject.PELICANSizeBytesTotal"], float)
-        assert nested_doc["TransferInputStats_AsObject.PELICANSizeBytesTotal"] == pytest.approx(5000000000.0)
+        assert isinstance(nested_doc["TransferInputStats_AsObject.PELICANSizeBytesTotal"], int)
+        assert nested_doc["TransferInputStats_AsObject.PELICANSizeBytesTotal"] == 5000000000
         assert "TransferInputStats_AsObject.CedarFilesCountTotal" in nested_doc
-        assert isinstance(nested_doc["TransferInputStats_AsObject.CedarFilesCountTotal"], float)
-        assert nested_doc["TransferInputStats_AsObject.CedarFilesCountTotal"] == pytest.approx(20.0)
+        assert isinstance(nested_doc["TransferInputStats_AsObject.CedarFilesCountTotal"], int)
+        assert nested_doc["TransferInputStats_AsObject.CedarFilesCountTotal"] == 20
+        assert isinstance(nested_doc["TransferInputStats_AsObject.ContainerDurationTotal"], float)
+
+    def test_as_object_fields_with_projection(self, nested_mappings, ads):
+        """Regression: _AsObject children must not be dropped by the projection."""
+        converter = JobClassAdConverter(mapping=nested_mappings, projection={"TransferInputStats"})
+        doc = converter.convert_ad_to_doc(ads[0])
+        assert isinstance(doc["TransferInputStats"], dict)
+        assert "TransferInputStats_AsObject.PELICANSizeBytesTotal" in doc
+        assert "TransferInputStats_AsObject.CedarFilesCountTotal" in doc
+        # Attrs outside the projection are still dropped
+        assert "Owner" not in doc
+
+    def test_unserializable_value_keeps_as_object_fields(self, nested_converter):
+        """A JSON serialization failure skips only the nested dict, not the whole ad."""
+        ad = {"TransferInputStats": {"CedarFilesCountTotal": 20, "Bad": {1, 2}}}
+        doc = nested_converter.convert_ad_to_dict(ad, plain_dict=True)
+        assert "TransferInputStats" not in doc
+        assert doc["TransferInputStats_AsObject.CedarFilesCountTotal"] == 20
 
 
 class TestKnownAttrTypes:
