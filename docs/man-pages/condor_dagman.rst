@@ -72,7 +72,8 @@ Options
     Inform *condor_dagman* to execute the DAG without actually placing any
     jobs to the AP.
  **-Lockfile** *filename*
-    Path to a file to write *condor_dagman* process information. This prevents other *condor_dagman* instances from executing the same DAG(s) in the
+    Path to a file to write *condor_dagman* process information. This prevents
+    other *condor_dagman* instances from executing the same DAG(s) in the
     same directory.
  **-Priority** *priority*
     Set the minimum :ad-attr:`JobPrio` for jobs managed by *condor_dagman*.

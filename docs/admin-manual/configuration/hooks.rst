@@ -508,7 +508,8 @@ are probably the most common.
 
 :macro-def:`BENCHMARKS_<JobName>_PERIOD`
     The period specifies time intervals at which the job should be run.
-    For periodic jobs, this is the time interval between one execution of the job and the next. The value may be specified in
+    For periodic jobs, this is the time interval between one execution
+    of the job and the next. The value may be specified in
     seconds, minutes, or hours. Specify this time by appending the
     character ``s``, ``m``, or ``h`` to the value. As an example, 5m
     starts the execution of the job every five minutes. If no character

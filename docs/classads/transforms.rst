@@ -11,7 +11,8 @@ There is also a stand alone tool ``condor_transform_ads`` that can
 read ClassAds from a file or pipe, transform them, and write the
 resulting ClassAds to a file or pipe.
 
-The transform language is built on the same basic macro expansion engine used by HTCondor configuration and by :tool:`condor_submit` and
+The transform language is built on the same basic macro expansion
+engine used by HTCondor configuration and by :tool:`condor_submit` and
 shares many of the same features such as ``$()`` macro expansion
 and if statements.
 
@@ -63,7 +64,8 @@ Transform Commands
    in configuration and submit files, the value is everything after the ``=`` until the end of the line
    with leading and trailing whitespace removed.   Variables set in this way do not directly affect the
    resulting transformed ClassAd, but they can be used later in the transform by ``$(var)`` macro expansion. 
-   In the *condor_job_router* some macro variable names will affect the way the router behaves.  For a list of macro variable names that have special meaning to the *condor_job_router* see the 
+   In the *condor_job_router* some macro variable names will affect the way the router behaves.
+   For a list of macro variable names that have special meaning to the *condor_job_router* see the 
    :ref:`grid-computing/job-router:Routing Table Entry Commands and Macro values` section.
 
 ``REQUIREMENTS <expr>``

@@ -58,7 +58,8 @@ This tool by default does not check any external files that are used
 by the DAG (i.e. scripts, submit files, Sub-DAGs) because these can be
 dynamically generated during DAGMan's lifetime. Using **-CheckExternalFiles**
 will enable this tool to also process Sub-DAGs and submit files (akin to
-:tool:`condor_submit` *-dry-run*). This is best effort and only processes the external files if they exist. Use **-Strict** to report an error if
+:tool:`condor_submit` *-dry-run*). This is best effort and only processes
+the external files if they exist. Use **-Strict** to report an error if
 these external files do not exist.
 
 This tool will process files specified by the :dag-cmd:`INCLUDE` and

@@ -47,7 +47,8 @@ the job has created.
 If the job is a docker or container universe job, the interactive
 shell will be launched inside the container, and as much as possible
 should have all the access and visibility that the job proper does.
-Note this requires the container image to have a shell inside it. *condor_ssh_to_job* will fail if the container lacks a shell.
+Note this requires the container image to have a shell inside it.
+*condor_ssh_to_job* will fail if the container lacks a shell.
 
 The *ssh* session and all processes it creates are treated by HTCondor
 as though they are processes belonging to the job. If the slot is

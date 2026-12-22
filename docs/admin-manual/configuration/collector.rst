@@ -229,7 +229,8 @@ These macros affect the *condor_collector*.
     changed.
 
 :macro-def:`COLLECTOR_QUERY_WORKERS_RESERVE_FOR_HIGH_PRIO`
-    This macro defines the number of :macro:`COLLECTOR_QUERY_WORKERS` slots that will be held in reserve to only service high priority query
+    This macro defines the number of :macro:`COLLECTOR_QUERY_WORKERS`
+    slots that will be held in reserve to only service high priority query
     requests. Currently, high priority queries are defined as those
     coming from the *condor_negotiator* during the course of matchmaking,
     or via a "condor_sos condor_status" command. The idea here is the critical

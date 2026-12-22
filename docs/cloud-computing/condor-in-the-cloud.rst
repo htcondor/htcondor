@@ -5,7 +5,8 @@ HTCondor in the Cloud
 
 Although any HTCondor pool for which each node was running on a cloud resource
 could fairly be described as a "HTCondor in the Cloud", in this section we
-concern ourselves with creating such pools using :tool:`htcondor annex`.  The basic idea is to start only a single instance manually -- the "seed" node -- which
+concern ourselves with creating such pools using :tool:`htcondor annex`.
+The basic idea is to start only a single instance manually -- the "seed" node -- which
 constitutes all of the HTCondor infrastructure required to run both
 :tool:`htcondor annex` and jobs.
 

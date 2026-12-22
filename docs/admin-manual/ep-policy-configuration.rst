@@ -1475,7 +1475,8 @@ lease duration passes with no updates, the *condor_startd* drops the
 claim and evicts any jobs the *condor_schedd* sent over.
 
 The alive interval is the amount of time between, or the frequency at
-which the *condor_schedd* sends keep alive updates to all *condor_startd* daemons. An alive update resets the claim lease at the
+which the *condor_schedd* sends keep alive updates to all *condor_startd*
+daemons. An alive update resets the claim lease at the
 *condor_startd*. Updates are UDP packets.
 
 Initially, as when the *condor_schedd* starts up, the alive interval
@@ -4204,7 +4205,8 @@ Xen (via *libvirt*) or KVM. To do this, HTCondor must be informed of
 some details of the virtual machine installation, and the execution
 machines must be configured correctly.
 
-What follows is not a comprehensive list of the options that help set up the **vm** universe; rather, it is intended to serve as a
+What follows is not a comprehensive list of the options that help set up
+the **vm** universe; rather, it is intended to serve as a
 starting point for those users interested in getting **vm** universe
 jobs up and running quickly. Details of configuration variables are in
 the :ref:`virtual_machine_config_options` section.

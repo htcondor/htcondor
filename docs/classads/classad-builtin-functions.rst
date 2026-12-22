@@ -245,7 +245,7 @@ Optional parameters are given within square brackets.
 :classad-function-def:`Bool bool(AnyType Expr)`
     Returns the boolean that results from the evaluation of ``Expr``.
     Converts a non-boolean value to a bool. A string expression
-    that evaluates to the string "true" yields true, and "false" yields false
+    that evaluates to the string "true" yields true, and "false" yields false.
 
     This function returns ``ERROR`` if other than exactly 1 argument is
     given. 

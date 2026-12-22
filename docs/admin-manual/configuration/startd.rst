@@ -200,7 +200,8 @@ section.
 
 :macro-def:`UPDATE_INTERVAL`
     Determines how often the *condor_startd* should send a ClassAd
-    update to the *condor_collector*. The *condor_startd* also sends an update on any state or activity change, or if the value of its
+    update to the *condor_collector*. The *condor_startd* also sends
+    an update on any state or activity change, or if the value of its
     :macro:`START` expression changes. See
     :ref:`admin-manual/ep-policy-configuration:*condor_startd* policy configuration`
     on *condor_startd* states, *condor_startd* Activities, and

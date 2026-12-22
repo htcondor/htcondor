@@ -154,7 +154,8 @@ General
 :macro-def:`DAGMAN_RECORD_MACHINE_ATTRS`
     A comma separated list of machine attributes that DAGMan will insert into a node job's
     submit description for :subcom:`job_ad_information_attrs` and :subcom:`job_machine_attrs`.
-    This will result in the listed machine attributes being injected into the nodes' produced job ads and userlog. This knob is not set by default.
+    This will result in the listed machine attributes being injected into the nodes'
+    produced job ads and userlog. This knob is not set by default.
 
 :macro-def:`DAGMAN_METRICS_FILE_VERSION`
     An integer value that represents the version of metrics file to write (see info below).

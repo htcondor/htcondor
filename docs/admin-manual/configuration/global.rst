@@ -2423,7 +2423,8 @@ More information about networking in HTCondor can be found in
 :macro-def:`NEGOTIATOR_USE_NONBLOCKING_STARTD_CONTACT[Networking]`
     A boolean value that defaults to ``True``. When ``True``, the
     establishment of TCP connections from the *condor_negotiator*
-    daemon to the *condor_startd* daemon for a security-enabled pool is done in a nonblocking manner.
+    daemon to the *condor_startd* daemon for a security-enabled pool
+    is done in a nonblocking manner.
 
 :macro-def:`UDP_NETWORK_FRAGMENT_SIZE[Networking]`
     An integer value that defaults to 1000 and represents the maximum

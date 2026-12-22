@@ -2,7 +2,8 @@ Cloud Annex Customization Guide
 ===============================
 
 Aside from the configuration macros (see the
-:ref:`cloud_annex_config_options` section), the major way to customize :tool:`htcondor annex` is by customizing the default disk image. Because
+:ref:`cloud_annex_config_options` section), the major way to customize
+:tool:`htcondor annex` is by customizing the default disk image. Because
 the implementation of :tool:`htcondor annex` varies from service to service, and that
 implementation determines the constraints on the disk image, this section
 is divided by service.

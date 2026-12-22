@@ -196,14 +196,19 @@ Options
     additional columns after whatever standard format or **-print-format* file is in
     effect.
     Accepts the **-autoformat** V, r, T or Y format qualifiers which will affect only
-    the appended columns.  This option allows adding extra information to the default output without losing the standard columns. Appended columns will
+    the appended columns.  This option allows adding extra information to the default
+    output without losing the standard columns. Appended columns will
     use the column separator and row terminator characters from the format that is appended to.
 
  **-print-format** *file*
-    Read output formatting information from the given custom print format file. See :docman:`Print Format Tables </classads/print-formats>` for more information about custom print format files.
+    Read output formatting information from the given custom print format file.
+    See :docman:`Print Format Tables </classads/print-formats>` for more
+    information about custom print format files.
 
  **-banner-format** *file*
-    Read startd banner formatting information from the given custom print format file. See :docman:`Print Format Tables </classads/print-formats>` for more information about custom print format files.
+    Read startd banner formatting information from the given custom print format file.
+    See :docman:`Print Format Tables </classads/print-formats>` for more information
+    about custom print format files.
 
  **-ospool**
     Show ospool glide-in information in the output and banner.  

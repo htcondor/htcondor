@@ -1233,7 +1233,8 @@ Running Multiple Negotiators in One Pool
 ''''''''''''''''''''''''''''''''''''''''
 
 Usually, a single HTCondor pool will have a single *condor_collector* instance
-running and a single *condor_negotiator* instance running.  However, there are special situations where you may want to run more than one *condor_negotiator*
+running and a single *condor_negotiator* instance running.  However, there are
+special situations where you may want to run more than one *condor_negotiator*
 against a *condor_collector*, and still consider it one pool.
 
 In such a scenario, each *condor_negotiator* is responsible for some
@@ -1536,7 +1537,8 @@ When configuring *condor_had* to control the *condor_negotiator*, if
 the default backoff constant value is too small, it can result in a
 churning of the *condor_negotiator*, especially in cases in which the
 primary negotiator is unable to run due to misconfiguration. In these
-cases, the :tool:`condor_master` will kill the *condor_had* after the *condor_negotiator* exits, wait a short period, then restart
+cases, the :tool:`condor_master` will kill the *condor_had* after the
+*condor_negotiator* exits, wait a short period, then restart
 *condor_had*. The *condor_had* will then win the election, so the
 secondary *condor_negotiator* will be killed, and the primary will be
 restarted, only to exit again. If this happens too quickly, neither

@@ -239,7 +239,8 @@ Negotiator ClassAd Attributes
 
 :classad-attribute-def:`MyCurrentTime`
     The time, represented as the number of seconds elapsed since the Unix
-    epoch (00:00:00 UTC, Jan 1, 1970), at which the *condor_negotiator* daemon last sent a ClassAd update to the *condor_collector*.
+    epoch (00:00:00 UTC, Jan 1, 1970), at which the *condor_negotiator*
+    daemon last sent a ClassAd update to the *condor_collector*.
 
 :classad-attribute-def:`Name`
     The name of this resource; typically the same value as the

@@ -463,7 +463,8 @@ then # will be shown.  The example shows Cb for Claimed/Busy since all of the dy
 If one of the dynamic slots were Idle, then C# would be shown.
 
 The ``Jobs/Min`` shows the recent job start rate for the machine.  A large number here is normal for a
-machine that just came online, but if this number stays above 1 for more than a minute, that can be an indication that a machine is acting as a black hole for jobs, starting them quickly and then failing
+machine that just came online, but if this number stays above 1 for more than a minute, that can be an
+indication that a machine is acting as a black hole for jobs, starting them quickly and then failing
 them just as quickly. 
 
 The ``MaxSlotGb`` column shows the memory allocated to the largest slot in Gigabytes. If the memory allocated

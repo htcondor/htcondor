@@ -2301,7 +2301,8 @@ to modify these value will take effect in the DAGMan workflow.
     in a DAG since each Node has one cluster of jobs associated with it.
 
 :classad-attribute-def:`DAGMan_MaxIdle`
-    The maximum number of Idle job procs submitted by DAGMan. If this number is passed upon submitting a Node job then DAGMan will pause
+    The maximum number of Idle job procs submitted by DAGMan. If this
+    number is passed upon submitting a Node job then DAGMan will pause
     submitting new jobs.
 
 :classad-attribute-def:`DAGMan_MaxPreScripts`

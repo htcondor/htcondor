@@ -35,7 +35,8 @@ These settings affect the *condor_starter*.
 
     The ClassAd expression is evaluated in the context of the job ad to
     an integer value, which is set by the *condor_starter* daemon for
-    each job just before the job runs. The range of allowable values is integers in the range of 0 to 19 (inclusive), with a value of 19
+    each job just before the job runs. The range of allowable values
+    is integers in the range of 0 to 19 (inclusive), with a value of 19
     being the lowest priority. If the integer value is outside this
     range, then on a Unix machine, a value greater than 19 is
     auto-decreased to 19; a value less than 0 is treated as 0. For
