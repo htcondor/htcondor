@@ -25,7 +25,10 @@
 #  define GCC_DIAG_JOINSTR(X,Y) GCC_DIAG_STR(X ## Y)
 #  define GCC_DIAG_DO_PRAGMA(X) _Pragma (#X)
 #  define GCC_DIAG_PRAGMA(X) GCC_DIAG_DO_PRAGMA(GCC diagnostic X)
-#  if ((__GNUC__ * 100) + __GNUC_MINOR__) >= 406
+   // clang claims to be GCC 4.2, but has always supported diagnostic push/pop.
+   // Without push/pop, GCC_DIAG_ON() enables the warning even if it was
+   // disabled on the command line.
+#  if defined(__clang__) || ((__GNUC__ * 100) + __GNUC_MINOR__) >= 406
 #    define GCC_DIAG_OFF(X) GCC_DIAG_PRAGMA(push) \
         GCC_DIAG_PRAGMA(ignored GCC_DIAG_JOINSTR(-W,X))
 #    define GCC_DIAG_ON(X) GCC_DIAG_PRAGMA(pop)

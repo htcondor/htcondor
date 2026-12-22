@@ -773,8 +773,8 @@ bindMountContentsOfDirectoryInto(
 
 std::error_code
 bindMountContentsOfDirectoryInto(
-	const std::filesystem::path & location,
-	const std::filesystem::path & sandbox
+	[[maybe_unused]] const std::filesystem::path & location,
+	[[maybe_unused]] const std::filesystem::path & sandbox
 ) {
 	return ec_false;
 }

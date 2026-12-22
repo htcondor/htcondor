@@ -55,7 +55,7 @@ if (WINDOWS)
 	)
 endif()
 
-if (LINUX)
+if (UNIX)
 	set_source_files_properties(ResAttributes.cpp PROPERTIES COMPILE_FLAGS -Wno-float-equal)
 endif()
 
