@@ -1379,7 +1379,7 @@ extern bool moveStrAttr( PROC_ID job_id, const char* old_attr,
 extern bool moveIntAttr( PROC_ID job_id, const char* old_attr,  
 						 const char* new_attr, bool verbose );
 extern bool abortJob( int cluster, int proc, const char *reason, bool use_transaction );
-extern bool abortJobsByConstraint( const char *constraint, const char *reason, bool use_transaction );
+extern bool abortJobsByConstraint( const JobQueueUserRec *owner, const char *constraint, const char *reason, bool use_transaction );
 extern void incrementJobAdAttr(int cluster, int proc, const char* attrName, const char *nestedAdAttrName = nullptr);
 extern bool holdJob( int cluster, int proc, const char* reason = NULL, 
 					 int reason_code=0, int reason_subcode=0,

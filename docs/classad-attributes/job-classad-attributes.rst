@@ -1228,8 +1228,10 @@ all attributes.
 
 :classad-attribute-def:`OtherJobRemoveRequirements`
     A string that defines a list of jobs. When the job with this
-    attribute defined is removed, all other jobs defined by the list are
-    also removed. The string is an expression that defines a constraint
+    attribute defined is removed or completes, all other jobs defined by
+    the list that have the same owner are also removed. Jobs that belong to
+    other users are never removed, even if the owner of this job is a queue
+    superuser. The string is an expression that defines a constraint
     equivalent to the one implied by the command
 
     .. code-block:: console
@@ -1238,10 +1240,7 @@ all attributes.
 
     This attribute is used for jobs managed with :tool:`condor_dagman` to
     ensure that node jobs of the DAG are removed when the
-    :tool:`condor_dagman` job itself is removed. Note that the list of jobs
-    defined by this attribute must not form a cyclic removal of jobs, or
-    the *condor_schedd* will go into an infinite loop when any of the
-    jobs is removed.
+    :tool:`condor_dagman` job itself is removed.
 
 :classad-attribute-def:`OutputDestination`
     A URL, as defined by submit command :subcom:`output_destination`.
