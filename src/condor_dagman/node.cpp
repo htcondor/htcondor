@@ -286,6 +286,76 @@ JobStateCounts Node::CountJobStates() const {
 }
 
 //---------------------------------------------------------------------------
+JobStateCounts Node::GetJobTotals() const {
+	JobStateCounts counts = CountJobStates();
+	if (IsJobTrackingDone()) {
+		counts.terminated = NumJobsTerminated();
+		counts.succeeded = NumJobsSucceeded();
+	}
+	return counts;
+}
+
+//---------------------------------------------------------------------------
+int Node::NumWaitingParents(const Dag& dag) const {
+	if (!IsWaiting()) { return 0; }
+
+	if (HasSingleParent()) {
+		const Node* parent = dag.FindNodeByNodeID(m_parents);
+		return parent && parent->IsJoinNode() ? parent->NumWaitingParents(dag) : 1;
+	}
+
+	const Edge& edge = dag.edge_table.GetWaitEdge(m_parents);
+
+	std::vector<const Node*> joins;
+	std::set<node_id_t> waiting; // The same parent can be reached directly and via join nodes
+	for (const auto& arc : edge) {
+		if (arc.metadata & ARC_DONE) { continue; }
+		const Node* parent = dag.FindNodeByNodeID(arc.id);
+		if (parent && parent->IsJoinNode()) {
+			joins.push_back(parent);
+		} else {
+			waiting.insert(arc.id);
+		}
+	}
+
+	// Note: The parents of a join node are never join nodes, and there is always more than one
+	for (const Node* join : joins) {
+		if (!join->IsWaiting()) { continue; }
+		for (const auto& arc : dag.edge_table.GetWaitEdge(join->GetParentsID())) {
+			if (!(arc.metadata & ARC_DONE)) { waiting.insert(arc.id); }
+		}
+	}
+
+	return (int)waiting.size();
+}
+
+//---------------------------------------------------------------------------
+const char* Node::GetEffectiveStatusName() const {
+	switch (GetEffectiveStatus()) { // compiler should warn if missing enum case
+	case STATUS_NOT_READY: return "NOT_READY";
+	case STATUS_READY: return "READY";
+	case STATUS_PRERUN: return "PRERUN";
+	case STATUS_SUBMITTED: return "SUBMITTED";
+	case STATUS_POSTRUN: return "POSTRUN";
+	case STATUS_DONE: return "DONE";
+	case STATUS_ERROR: return "ERROR";
+	case STATUS_FUTILE: return "FUTILE";
+	}
+	return "UNKNOWN";
+}
+
+//---------------------------------------------------------------------------
+const char* Node::GetTypeName() const {
+	switch (_type) { // compiler should warn if missing enum case
+	case NodeType::JOB: return "JOB";
+	case NodeType::FINAL: return "FINAL";
+	case NodeType::PROVISIONER: return "PROVISIONER";
+	case NodeType::SERVICE: return "SERVICE";
+	}
+	return "UNKNOWN";
+}
+
+//---------------------------------------------------------------------------
 bool Node::CheckBatchFailed(int tolerance) {
 	int check = tolerance;
 

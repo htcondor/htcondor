@@ -1635,6 +1635,76 @@ int Dag::GetProvisionerJobAdState() {
 }
 
 //-------------------------------------------------------------------------
+std::string Dag::GetWaitReason(const Node& node, const Dagman& dm) const {
+	const Node::status_t status = node.GetEffectiveStatus();
+	const bool is_final = node.GetType() == NodeType::FINAL;
+	const time_t now = time(nullptr);
+	std::string reason;
+
+	if (status == Node::STATUS_PRERUN || status == Node::STATUS_POSTRUN) {
+		const bool is_pre = status == Node::STATUS_PRERUN;
+		const Script* script = is_pre ? node._scriptPre : node._scriptPost;
+		const ScriptQ* queue = is_pre ? _preScriptQ : _postScriptQ;
+		const Throttle throttle = is_pre ? Throttle::MAX_PRE : Throttle::MAX_POST;
+		const char* type = is_pre ? "PRE" : "POST";
+
+		// Script is running or has already finished
+		if (!script || !script->_waiting) { return reason; }
+
+		if (dm.paused) {
+			reason = "DAG is paused";
+		} else if (script->_nextRunTime > now) {
+			formatstr(reason, "%s script deferred for %lld more seconds", type, (long long)(script->_nextRunTime - now));
+		} else if (is_pre && IsHalted() && !is_final) {
+			reason = "DAG is halted";
+		} else if (!throttles.WithinLimit(throttle, queue->NumScriptsRunning())) {
+			formatstr(reason, "Max%s limit (%d) reached", is_pre ? "Pre" : "Post", throttles[throttle]);
+		} else {
+			formatstr(reason, "Waiting to start %s script", type);
+		}
+		return reason;
+	}
+
+	if (status != Node::STATUS_NOT_READY && status != Node::STATUS_READY) { return reason; }
+
+	// Nodes are never started once the final node has
+	if (FinalNodeRun() && !is_final) { return "Will not run because the final node has started"; }
+
+	if (status == Node::STATUS_NOT_READY) {
+		if (is_final) {
+			reason = "Waiting for all other nodes to finish";
+		} else if (const int parents = node.NumWaitingParents(*this); parents > 0) {
+			formatstr(reason, "Waiting on %d parent%s", parents, parents == 1 ? "" : "s");
+		} else if (node.IsWaiting()) { // Only the internal join node has yet to finish
+			reason = "Waiting for DAGMan to process finished parents";
+		}
+		return reason;
+	}
+
+	// Node is ready: same order of checks as SubmitReadyNodes()
+	if (dm.paused) {
+		reason = "DAG is paused";
+	} else if (_nextSubmitTime > now) {
+		reason = "Delaying submission after a failed submit attempt";
+	} else if (IsHalted() && !FinalNodeRun()) {
+		reason = "DAG is halted";
+	} else if (HasProvisionerNode() && !_provisioner_ready && node.GetType() == NodeType::JOB) {
+		reason = "Waiting on provisioner node";
+	} else if (!throttles.WithinLimit(Throttle::MAX_NODES, _numNodesSubmitted)) {
+		formatstr(reason, "MaxJobs limit (%d) reached", throttles[Throttle::MAX_NODES]);
+	} else if (!throttles.WithinLimit(Throttle::MAX_IDLE, _numIdleJobProcs)) {
+		formatstr(reason, "MaxIdle limit (%d) reached", throttles[Throttle::MAX_IDLE]);
+	} else if (node.HasCategory() && m_categories.at(node.GetCategory()).Throttle()) {
+		formatstr(reason, "Category %s limit (%d) reached", node.GetCategory().data(),
+		          m_categories.at(node.GetCategory()).GetLimit());
+	} else {
+		reason = "Waiting for next submit cycle";
+	}
+
+	return reason;
+}
+
+//-------------------------------------------------------------------------
 // returns number of nodes submitted
 int Dag::SubmitReadyNodes(const Dagman& dm) {
 	debug_printf(DEBUG_DEBUG_1, "Dag::SubmitReadyNodes()\n");
@@ -3781,6 +3851,7 @@ void Dag::ProcessFailedSubmit(Node* node, int max_submit_attempts, std::string e
 			node->_scriptPost->_retValJob = DAG_ERROR_CONDOR_SUBMIT_FAILED;
 			ranPostScript = RunPostScript(node, dagOpts[shallow::b::PostRun], 0);
 		} else {
+			node->SetSubmitFailed();
 			node->TerminateFailure();
 			// We consider service nodes to be best-effort
 			// Do not count failures in the overall dag count

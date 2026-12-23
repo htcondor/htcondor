@@ -197,6 +197,9 @@ public:
 	void CheckThrottleCats();
 
 	int SubmitReadyNodes(const Dagman &dm); // Submit node jobs in the ready queue
+	// Describe why a node's next step (job submission or script) has not started. Empty if the
+	// node is not waiting on DAGMan. Keep consistent with SubmitReadyNodes() and ScriptQ::Run()
+	std::string GetWaitReason(const Node& node, const Dagman& dm) const;
 	bool StartFinalNode(); // Start the Final node
 	bool StartServiceNodes(); // Start service nodes
 	bool RemoveServiceNodes(); // Remove running service nodes
@@ -239,6 +242,10 @@ public:
 	Category& CreateOrGetCategory(const std::string_view name);
 	// Get existing named category
 	Category& GetCategory(const std::string_view name) { return m_categories.at(name); }
+	// Get all service nodes (not included in any search for all nodes)
+	const std::vector<Node*>& GetServiceNodes() const { return _service_nodes; }
+	// Get all categories by name
+	const std::map<std::string_view, Category>& GetAllCategories() const { return m_categories; }
 	// Prefix all non-global category names with the provided splice scope
 	void PrefixAllCategoryNames(const std::string& prefix);
 

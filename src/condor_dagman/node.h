@@ -168,6 +168,8 @@ public:
 	void SetType(NodeType type) { _type = type; }
 	// Get Type of Node
 	NodeType GetType() const { return _type; }
+	// Get Type of Node as a string
+	const char* GetTypeName() const;
 
 	// Check that this node can have a parent node(s)
 	bool CanAddParent(std::string &whynot);
@@ -181,6 +183,9 @@ public:
 
 	// returns true if the job is waiting for other jobs to finish
 	bool IsWaiting() const { return (m_multiple_parents || m_parents != NO_ID) && !_parents_done; };
+	// number of parents this node is still waiting on. Internal join nodes are not counted, but
+	// rather the parents they are waiting on
+	int NumWaitingParents(const Dag& dag) const;
 	// visit child nodes calling the given function for each
 	int VisitChildren(Dag& dag, const std::function<int(Dag& dag, Node* me, Node* child)>& fn);
 	// notify children of parent completion, and call the optional callback for each child that is no longer waiting
@@ -219,6 +224,13 @@ public:
 
 	// Get current node status
 	inline status_t GetStatus() const { return _Status; }
+	// Get current node status, but NOT_READY if the node is still waiting on parents
+	// (STATUS_READY alone does not mean the node can be submitted)
+	status_t GetEffectiveStatus() const {
+		return _Status == STATUS_READY && !CanSubmit() ? STATUS_NOT_READY : _Status;
+	}
+	// Get the name of the effective node status (i.e. for display to users)
+	const char* GetEffectiveStatusName() const;
 	// Get current node status string
 	const char* GetStatusName() const { return status_t_names[_Status]; }
 	// Set node status
@@ -337,6 +349,8 @@ public:
 	const std::vector<JobDetails>& GetJobInfo() const { return jobs; }
 	// Count tracked job procs by current state (nothing is tracked once Cleanup() has run)
 	JobStateCounts CountJobStates() const;
+	// Same as CountJobStates(), but uses the recorded totals of finished procs once Cleanup() has run
+	JobStateCounts GetJobTotals() const;
 	// Record a job proc reaching a terminal state, surviving Cleanup()'s jobs.clear()
 	void RecordTermination(bool success) {
 		_finalJobsTerminated++;
@@ -389,6 +403,14 @@ public:
 	bool AddPreSkip(int exitCode, std::string &whynot);
 	bool HasPreSkip() const { return _preskip != PRE_SKIP_INVALID; }
 	int GetPreSkip() const { return _preskip; };
+
+	// Node was made internally to join multiple parents with multiple children
+	void SetJoinNode() { m_is_join = true; }
+	bool IsJoinNode() const { return m_is_join; }
+
+	// Node failed because its jobs could not be submitted (so there is no return value)
+	void SetSubmitFailed() { m_submit_failed = true; }
+	bool SubmitFailed() const { return m_submit_failed; }
 
 	void SetNoop( bool value ) { _noop = value; }
 	bool GetNoop() const { return _noop; }
@@ -478,6 +500,7 @@ public:
 		error_text.clear();
 		jobs.clear();
 		jobTrackingDone = false;
+		m_submit_failed = false;
 	}
 
 	void SetTolerance(const int tol, const DAG::ToleranceMode mode, const bool percentage = false) {
@@ -610,6 +633,8 @@ private:
 	bool _isSavePoint{false}; // Indicates that this node is going to write a save point file.
 	bool _noop{false}; // Indicate this is a noop node (job list is not placed to AP)
 	bool _hold{false}; // Indicate this node should place jobs on hold
+	bool m_is_join{false}; // Internal node joining multiple parents and children
+	bool m_submit_failed{false}; // Node failed because jobs could not be placed to AP
 };
 
 #endif /* ifndef NODE_H */

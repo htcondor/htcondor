@@ -22,6 +22,15 @@
 #include "debug.h"
 #include "parse.h"
 #include "dagman_commands.h"
+#include "stl_string_utils.h"
+
+#include <algorithm>
+#include <optional>
+#include <string>
+#include <unordered_set>
+#include <vector>
+
+namespace conf = DagmanConfigOptions;
 
 static void command_halt(const ClassAd& request, Dagman& dm) {
 	bool pause = false;
@@ -73,6 +82,178 @@ static void command_set_throttles(const ClassAd& request, ClassAd& response, Dag
 	for (size_t i = 0; i < static_cast<size_t>(Throttle::_SIZE); i++) { response.InsertAttr(THROTTLE_ATTR[i], dm.throttles[i]); }
 }
 
+static void insert_dag_stats(ClassAd& response, const Dagman& dm) {
+	const JobStateCounts counts = dm.dag->NumJobProcStates();
+
+	response.InsertAttr(ATTR_DAG_NODES_TOTAL, dm.dag->NumNodes(true));
+	response.InsertAttr(ATTR_DAG_NODES_DONE, dm.dag->NumNodesDone(true));
+	response.InsertAttr(ATTR_DAG_NODES_PRERUN, dm.dag->PreRunNodeCount());
+	response.InsertAttr(ATTR_DAG_NODES_QUEUED, dm.dag->NumNodesSubmitted());
+	response.InsertAttr(ATTR_DAG_NODES_POSTRUN, dm.dag->PostRunNodeCount());
+	response.InsertAttr(ATTR_DAG_NODES_HOLDRUN, dm.dag->HoldRunNodeCount());
+	response.InsertAttr(ATTR_DAG_NODES_READY, dm.dag->NumNodesReady());
+	response.InsertAttr(ATTR_DAG_NODES_FAILED, dm.dag->NumNodesFailed());
+	response.InsertAttr(ATTR_DAG_NODES_UNREADY, dm.dag->NumNodesUnready(true));
+	response.InsertAttr(ATTR_DAG_NODES_FUTILE, dm.dag->NumNodesFutile());
+	response.InsertAttr(ATTR_DAG_STATUS, (int)dm.dag->GetStatus());
+	response.InsertAttr(ATTR_DAG_IN_RECOVERY, dm.dag->Recovery());
+	if (dm.paused) { response.InsertAttr("DAG_Paused", dm.paused); }
+	response.InsertAttr(ATTR_DAG_JOBS_SUBMITTED, dm.dag->TotalJobsSubmitted());
+	response.InsertAttr(ATTR_DAG_JOBS_IDLE, counts.idle);
+	response.InsertAttr(ATTR_DAG_JOBS_HELD, counts.held);
+	response.InsertAttr(ATTR_DAG_JOBS_RUNNING, counts.running);
+	response.InsertAttr(ATTR_DAG_JOBS_COMPLETED, dm.dag->TotalJobsCompleted());
+
+	// Throttles in effect (0 means no limit)
+	for (size_t i = 0; i < static_cast<size_t>(Throttle::_SIZE); i++) { response.InsertAttr(THROTTLE_ATTR[i], dm.throttles[i]); }
+
+	// Only reported when tracking so that 0 always means no jobs are transferring
+	if (dm.config[conf::b::TrackTransfers]) {
+		response.InsertAttr(ATTR_DAG_JOBS_TRANSFERRING_INPUT, counts.transferring_input);
+		response.InsertAttr(ATTR_DAG_JOBS_TRANSFERRING_OUTPUT, counts.transferring_output);
+		response.InsertAttr(ATTR_DAG_JOBS_TRANSFER_QUEUED, counts.transfer_queued);
+	}
+}
+
+// Request attributes (any combination):
+//     DagStats   = boolean (default is true if no nodes are requested)
+//     AllNodes   = boolean (if true then Nodes and Categories are ignored)
+//     Nodes      = string of comma separated node names
+//     Categories = string of comma separated category names to get all nodes of
+// Response has DAG wide attributes at the top level, and Nodes is a list with one ad for each
+// requested node. Unknown names don't fail the request, but are listed in UnknownNodes and
+// UnknownCategories (strings of comma separated names).
+//
+// Note: The node ads are intentionally independent of the node status file, so changes to
+//       what can be queried never affect the file (and vice versa)
+// Returns an error message (empty on success)
+static std::string command_stats(const ClassAd& request, ClassAd& response, const Dagman& dm) {
+	std::string error;
+
+	// Get comma separated names from the request (names is not set if the attribute doesn't exist)
+	auto parse_names = [&](const char* attr, std::optional<std::vector<std::string>>& names) -> bool {
+		if (!request.Lookup(attr)) { return true; }
+
+		std::string list;
+		if (!request.LookupString(attr, list)) {
+			formatstr(error, "%s must be a string of comma separated names", attr);
+			return false;
+		}
+
+		names = split(list, ",");
+		return true;
+	};
+
+	auto fill_node_ad = [&](const Node& node, ClassAd& ad) {
+		const Node::status_t status = node.GetEffectiveStatus();
+		const JobStateCounts counts = node.GetJobTotals();
+
+		ad.InsertAttr("Node", node.GetNodeName());
+		ad.InsertAttr("NodeType", node.GetTypeName());
+		ad.InsertAttr("NodeStatus", (int)status);
+		ad.InsertAttr("NodeStatusName", node.GetEffectiveStatusName());
+		// Only nodes that can still run are waiting (i.e. not FUTILE)
+		if (status == Node::STATUS_NOT_READY) {
+			if (const int parents = node.NumWaitingParents(*dm.dag); parents > 0) { ad.InsertAttr("WaitingParents", parents); }
+		}
+		const std::string wait_reason = dm.dag->GetWaitReason(node, dm);
+		if (!wait_reason.empty()) { ad.InsertAttr("WaitReason", wait_reason); }
+		if (node.HasCategory()) { ad.InsertAttr(ATTR_DAG_NODE_CATEGORY, node.GetCategory().data()); }
+		if (node.GetErrorMsg()) { ad.InsertAttr("ErrorMsg", node.GetErrorMsg()); }
+
+		if (node.GetRetryMax() > 0) {
+			ad.InsertAttr("RetryCount", node.GetRetries());
+			ad.InsertAttr("RetryMax", node.GetRetryMax());
+		}
+		// Return value is only meaningful once the node has finished executing
+		if ((status == Node::STATUS_DONE && !node.IsPreDone()) || (status == Node::STATUS_ERROR && !node.SubmitFailed())) {
+			ad.InsertAttr("ReturnValue", node.GetReturnValue());
+		}
+
+		// Before submission the ID is not set or is from the previous attempt of a retried node
+		// (and is never valid for NOOP nodes). Note: the number of submitted jobs can't be used
+		// to check for this because it is not restored in recovery mode
+		const bool pre_submit = status == Node::STATUS_NOT_READY || status == Node::STATUS_READY || status == Node::STATUS_PRERUN;
+		if (!pre_submit && node.GetCluster() > 0) { ad.InsertAttr(ATTR_CLUSTER_ID, node.GetCluster()); }
+		if (node.GetLastEventTime() > 0) { ad.InsertAttr("LastEventTime", (long long)node.GetLastEventTime()); }
+
+		ad.InsertAttr("JobProcsSubmitted", node.NumSubmitted());
+		ad.InsertAttr("JobProcsQueued", counts.Queued());
+		ad.InsertAttr("JobProcsIdle", counts.idle);
+		ad.InsertAttr("JobProcsHeld", counts.held);
+		ad.InsertAttr("JobProcsRunning", counts.running);
+		// Only reported when tracking so that 0 always means no jobs are transferring
+		if (dm.config[conf::b::TrackTransfers]) {
+			ad.InsertAttr("JobProcsTransferringInput", counts.transferring_input);
+			ad.InsertAttr("JobProcsTransferringOutput", counts.transferring_output);
+			ad.InsertAttr("JobProcsTransferQueued", counts.transfer_queued);
+		}
+		ad.InsertAttr("JobProcsCompleted", counts.succeeded);
+		ad.InsertAttr("JobProcsFailed", counts.terminated - counts.succeeded);
+	};
+
+	bool all_nodes = false;
+	std::optional<std::vector<std::string>> node_names, category_names;
+
+	request.LookupBool("AllNodes", all_nodes);
+	if (!parse_names("Nodes", node_names) || !parse_names("Categories", category_names)) { return error; }
+
+	const bool want_nodes = all_nodes || node_names || category_names;
+	bool dag_stats = !want_nodes;
+	request.LookupBool("DagStats", dag_stats);
+	if (dag_stats) { insert_dag_stats(response, dm); }
+
+	if (!want_nodes) { return error; }
+
+	auto* nodes = new classad::ExprList();
+	response.Insert("Nodes", nodes); // Takes ownership
+
+	std::unordered_set<const Node*> added; // Nodes can be requested by both name and category
+	auto add_node = [&](const Node* node) {
+		if (!added.insert(node).second) { return; }
+		auto* ad = new ClassAd();
+		nodes->push_back(ad); // Takes ownership
+		fill_node_ad(*node, *ad);
+	};
+
+	if (all_nodes) {
+		for (const Node* node : dm.dag->FindAllNodes(DAG::ALL_NODES, ALL_NODES_EVERYTHING)) { add_node(node); }
+		for (const Node* node : dm.dag->GetServiceNodes()) { add_node(node); } // Stored separately
+	} else { // Names and categories can't add anything to all nodes
+		if (node_names) {
+			std::vector<std::string> unknown;
+			for (const auto& name : *node_names) {
+				// Check first since FindNodeByName() logs an error for unknown nodes
+				if (dm.dag->NodeExists(name.c_str())) {
+					add_node(dm.dag->FindNodeByName(name.c_str()));
+				} else {
+					unknown.push_back(name);
+				}
+			}
+			if (!unknown.empty()) { response.InsertAttr("UnknownNodes", join(unknown, ",")); }
+		}
+
+		if (category_names) {
+			const auto& categories = dm.dag->GetAllCategories();
+			std::vector<std::string> unknown;
+			for (const auto& name : *category_names) {
+				auto it = categories.find(name);
+				if (it == categories.end()) {
+					unknown.push_back(name);
+					continue;
+				}
+				// Category nodes are not ordered, so report them in the order they were created
+				std::vector<const Node*> members(it->second.Nodes().begin(), it->second.Nodes().end());
+				std::ranges::sort(members, {}, &Node::GetNodeID);
+				for (const Node* node : members) { add_node(node); }
+			}
+			if (!unknown.empty()) { response.InsertAttr("UnknownCategories", join(unknown, ",")); }
+		}
+	}
+
+	return error;
+}
+
 bool handle_command_generic(const ClassAd& request, ClassAd& response, Dagman& dm) {
 	int cmd = 0;
 	if (!request.LookupInteger("DagCommand", cmd)) {
@@ -94,6 +275,9 @@ bool handle_command_generic(const ClassAd& request, ClassAd& response, Dagman& d
 			break;
 		case DAG_GENERIC_CMD::SET_THROTTLES:
 			command_set_throttles(request, response, dm);
+			break;
+		case DAG_GENERIC_CMD::STATS:
+			error = command_stats(request, response, dm);
 			break;
 		default:
 			formatstr(error, "DAG command (%d) not implemented", cmd);

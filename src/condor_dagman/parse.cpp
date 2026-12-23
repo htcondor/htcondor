@@ -485,6 +485,7 @@ bool DagProcessor::ProcessDependencies(const ParentChildCommand* cmd, Dag& dag, 
 		ASSERT(node);
 
 		node->SetNoop(true);
+		node->SetJoinNode();
 
 		if (!dag.Add(node.release())) {
 			debug_printf(DEBUG_QUIET, "ERROR: Failed to add join node %s to DAG.\n", name.c_str());
