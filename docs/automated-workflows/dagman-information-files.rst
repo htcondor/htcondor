@@ -151,6 +151,9 @@ following additional metrics will be recorded:
           JobProcsHeld = 0;
           JobProcsIdle = 1;
           JobProcsRunning = 0;
+          JobProcsTransferringInput = 0;
+          JobProcsTransferringOutput = 0;
+          JobProcsTransferQueued = 0;
           JobProcsCompleted = 11;
         ]
         [
@@ -163,6 +166,9 @@ following additional metrics will be recorded:
           JobProcsQueued = 0;
           JobProcsRunning = 0;
           JobProcsIdle = 0;
+          JobProcsTransferringInput = 0;
+          JobProcsTransferringOutput = 0;
+          JobProcsTransferQueued = 0;
           JobProcsHeld = 0;
           JobProcsCompleted = 1;
           JobProcsFailed = 0;
@@ -178,6 +184,9 @@ following additional metrics will be recorded:
           JobProcsQueued = 1;
           JobProcsRunning = 0;
           JobProcsIdle = 1;
+          JobProcsTransferringInput = 0;
+          JobProcsTransferringOutput = 0;
+          JobProcsTransferQueued = 0;
           JobProcsHeld = 0;
           JobProcsCompleted = 0;
           JobProcsFailed = 0;
@@ -233,6 +242,12 @@ or more:
     :caption: Example DAG description declaring node status file
 
     NODE_STATUS_FILE my.dag.status 30
+
+Jobs transferring files are not counted as idle or running. A job counts as
+transferring input until it starts executing, and ``JobProcsTransferQueued`` is
+how many of the transferring jobs are waiting in the transfer queue. If
+:macro:`DAGMAN_TRACK_JOB_TRANSFERS` is ``False``, the transfer counts are omitted
+and these jobs are counted as idle (input) or running (output).
 
 .. _node-status-group-by-category:
 
@@ -359,7 +374,8 @@ are separated by a single space character.
     :dag-cmd:`JOB` command.
 
     The *EventName* is either the echoed job event name as found in the
-    :ad-attr:`UserLog` or one of the following meta events:
+    :ad-attr:`UserLog` (excluding file transfer events) or one of the following
+    meta events:
 
         - **PRE_SCRIPT_STARTED**: Node PRE script began execution
         - **PRE_SCRIPT_SUCCESS**: Node PRE script exited with zero exit code

@@ -158,27 +158,31 @@ Status Information for the DAG in a ClassAd
 The :tool:`condor_dagman` job places information about its status in its ClassAd
 as the following job ad attributes:
 
-+-----------------+-----------------------------+-----------------------------+
-|                 | :ad-attr:`DAG_Status`       | :ad-attr:`DAG_InRecovery`   |
-| DAG Info        +-----------------------------+-----------------------------+
-|                 | :ad-attr:`DAG_AdUpdateTime` |                             |
-+-----------------+-----------------------------+-----------------------------+
-|                 | :ad-attr:`DAG_NodesTotal`   | :ad-attr:`DAG_NodesDone`    |
-|                 +-----------------------------+-----------------------------+
-|                 | :ad-attr:`DAG_NodesPrerun`  | :ad-attr:`DAG_NodesPostrun` |
-|                 +-----------------------------+-----------------------------+
-| Node Info       | :ad-attr:`DAG_NodesReady`   | :ad-attr:`DAG_NodesUnready` |
-|                 +-----------------------------+-----------------------------+
-|                 | :ad-attr:`DAG_NodesFailed`  | :ad-attr:`DAG_NodesFutile`  |
-|                 +-----------------------------+-----------------------------+
-|                 | :ad-attr:`DAG_NodesQueued`  |                             |
-+-----------------+-----------------------------+-----------------------------+
-|                 | :ad-attr:`DAG_JobsSubmitted`| :ad-attr:`DAG_JobsCompleted`|
-|                 +-----------------------------+-----------------------------+
-| DAG Process Info| :ad-attr:`DAG_JobsIdle`     | :ad-attr:`DAG_JobsRunning`  |
-|                 +-----------------------------+-----------------------------+
-|                 | :ad-attr:`DAG_JobsHeld`     |                             |
-+-----------------+-----------------------------+-----------------------------+
++-----------------+---------------------------------------+----------------------------------------+
+|                 | :ad-attr:`DAG_Status`                 | :ad-attr:`DAG_InRecovery`              |
+| DAG Info        +---------------------------------------+----------------------------------------+
+|                 | :ad-attr:`DAG_AdUpdateTime`           |                                        |
++-----------------+---------------------------------------+----------------------------------------+
+|                 | :ad-attr:`DAG_NodesTotal`             | :ad-attr:`DAG_NodesDone`               |
+|                 +---------------------------------------+----------------------------------------+
+|                 | :ad-attr:`DAG_NodesPrerun`            | :ad-attr:`DAG_NodesPostrun`            |
+|                 +---------------------------------------+----------------------------------------+
+| Node Info       | :ad-attr:`DAG_NodesReady`             | :ad-attr:`DAG_NodesUnready`            |
+|                 +---------------------------------------+----------------------------------------+
+|                 | :ad-attr:`DAG_NodesFailed`            | :ad-attr:`DAG_NodesFutile`             |
+|                 +---------------------------------------+----------------------------------------+
+|                 | :ad-attr:`DAG_NodesQueued`            |                                        |
++-----------------+---------------------------------------+----------------------------------------+
+|                 | :ad-attr:`DAG_JobsSubmitted`          | :ad-attr:`DAG_JobsCompleted`           |
+|                 +---------------------------------------+----------------------------------------+
+| DAG Process Info| :ad-attr:`DAG_JobsIdle`               | :ad-attr:`DAG_JobsRunning`             |
+|                 +---------------------------------------+----------------------------------------+
+|                 | :ad-attr:`DAG_JobsHeld`               |                                        |
+|                 +---------------------------------------+----------------------------------------+
+|                 | :ad-attr:`DAG_JobsTransferringInput`  | :ad-attr:`DAG_JobsTransferringOutput`  |
+|                 +---------------------------------------+----------------------------------------+
+|                 | :ad-attr:`DAG_JobsTransferQueued`     |                                        |
++-----------------+---------------------------------------+----------------------------------------+
 
 .. note::
     Most of this information is also available in the ``dagman.out`` file, and

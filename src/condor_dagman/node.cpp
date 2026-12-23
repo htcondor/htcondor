@@ -149,31 +149,140 @@ bool Node::SetStatus(status_t newStatus) {
 }
 
 //---------------------------------------------------------------------------
-bool Node::GetProcIsIdle(int proc) {
-	CheckTrackingJob(proc);
-	return (jobs[proc].events & IDLE_MASK) != 0;
+static bool IsIdleState(ProcState state) {
+	return state == ProcState::Idle || state == ProcState::Held;
 }
 
 //---------------------------------------------------------------------------
-void Node::SetProcIsIdle(int proc, bool isIdle) {
-	SetStateChangeTime();
-
-	CheckTrackingJob(proc);
-
-	if (isIdle) {
-		jobs[proc].events |= IDLE_MASK;
-	} else {
-		jobs[proc].events &= ~IDLE_MASK;
+static const char* ProcStateName(ProcState state) {
+	switch (state) {
+	case ProcState::Idle: return "Idle";
+	case ProcState::Held: return "Held";
+	case ProcState::TransferInput: return "TransferInput";
+	case ProcState::Running: return "Running";
+	case ProcState::TransferOutput: return "TransferOutput";
+	case ProcState::Done: return "Done";
 	}
+	return "Invalid";
 }
 
 //---------------------------------------------------------------------------
-void Node::SetProcEvent(int proc, int event) {
+const JobDetails* Node::FindJob(int proc) const {
+	// Purposely not using CheckTrackingJob() since that starts tracking unknown procs
+	if (GetNoop()) { proc = 0; }
+	if (proc < 0 || static_cast<size_t>(proc) >= jobs.size()) { return nullptr; }
+	return &jobs[proc];
+}
+
+//---------------------------------------------------------------------------
+JobDetails* Node::FindTransferableJob(int proc) {
+	const JobDetails* job = FindJob(proc);
+	if (!job || job->state == ProcState::Held || job->state == ProcState::Done) { return nullptr; }
+	return const_cast<JobDetails*>(job); // Safe since this node is not const
+}
+
+//---------------------------------------------------------------------------
+void Node::SetProcState(JobDetails& job, ProcState state, bool xfer_queued) {
+	if (job.state == state && job.xferQueued == xfer_queued) { return; }
+
 	SetStateChangeTime();
 
+	if (job.state != ProcState::Held && state == ProcState::Held) {
+		++_jobProcsOnHold;
+	} else if (job.state == ProcState::Held && state != ProcState::Held) {
+		--_jobProcsOnHold;
+	}
+
+	job.state = state;
+	job.xferQueued = xfer_queued;
+}
+
+//---------------------------------------------------------------------------
+bool Node::GetProcIsIdle(int proc) const {
+	const JobDetails* job = FindJob(proc);
+	return job && IsIdleState(job->state);
+}
+
+//---------------------------------------------------------------------------
+void Node::SetProcIdle(int proc) {
 	CheckTrackingJob(proc);
 
-	jobs[proc].events |= event;
+	JobDetails& job = jobs[proc];
+	if (job.state == ProcState::Held || job.state == ProcState::Done) { return; }
+	SetProcState(job, ProcState::Idle);
+}
+
+//---------------------------------------------------------------------------
+void Node::SetProcRunning(int proc) {
+	CheckTrackingJob(proc);
+
+	JobDetails& job = jobs[proc];
+	if (job.state == ProcState::Held || job.state == ProcState::Done) { return; }
+	SetProcState(job, ProcState::Running);
+}
+
+//---------------------------------------------------------------------------
+void Node::SetProcDone(int proc) {
+	CheckTrackingJob(proc);
+	SetProcState(jobs[proc], ProcState::Done);
+}
+
+//---------------------------------------------------------------------------
+void Node::StartProcInputTransfer(int proc, bool queued) {
+	JobDetails* job = FindTransferableJob(proc);
+	if (job) { SetProcState(*job, ProcState::TransferInput, queued); }
+}
+
+//---------------------------------------------------------------------------
+void Node::StartProcOutputTransfer(int proc, bool queued) {
+	JobDetails* job = FindTransferableJob(proc);
+	if (job) { SetProcState(*job, ProcState::TransferOutput, queued); }
+}
+
+//---------------------------------------------------------------------------
+void Node::FinishProcInputTransfer(int proc) {
+	JobDetails* job = FindTransferableJob(proc);
+	// The started event can be skipped for short transfers, so the proc may still be marked as queued
+	if (job && job->state == ProcState::TransferInput) { SetProcState(*job, ProcState::TransferInput, false); }
+}
+
+//---------------------------------------------------------------------------
+void Node::FinishProcOutputTransfer(int proc) {
+	JobDetails* job = FindTransferableJob(proc);
+	if (job && job->state == ProcState::TransferOutput) { SetProcState(*job, ProcState::Running); }
+}
+
+//---------------------------------------------------------------------------
+JobStateCounts Node::CountJobStates() const {
+	JobStateCounts counts;
+
+	for (const auto& job : jobs) {
+		switch (job.state) {
+		case ProcState::Idle:
+			counts.idle++;
+			break;
+		case ProcState::Held:
+			counts.held++;
+			break;
+		case ProcState::TransferInput:
+			counts.transferring_input++;
+			break;
+		case ProcState::Running:
+			counts.running++;
+			break;
+		case ProcState::TransferOutput:
+			counts.transferring_output++;
+			break;
+		case ProcState::Done:
+			counts.terminated++;
+			if (job.exitVal == 0) { counts.succeeded++; }
+			break;
+		}
+
+		if (job.xferQueued) { counts.transfer_queued++; }
+	}
+
+	return counts;
 }
 
 //---------------------------------------------------------------------------
@@ -212,8 +321,8 @@ bool Node::RemoveOnBatchFailure(bool config_rm_on_fail) {
 //---------------------------------------------------------------------------
 void Node::PrintProcIsIdle() {
 	int proc = 0;
-	for (auto [state, _] : jobs) {
-		debug_printf(DEBUG_QUIET, "Node(%s)::_isIdle[%d]: %d\n", GetNodeName(), proc++, (state & IDLE_MASK) != 0);
+	for (const auto& job : jobs) {
+		debug_printf(DEBUG_QUIET, "Node(%s)::_isIdle[%d]: %d\n", GetNodeName(), proc++, IsIdleState(job.state));
 	}
 }
 
@@ -607,38 +716,35 @@ bool Node::SetCondorID(const CondorID& cid) {
 
 //---------------------------------------------------------------------------
 bool Node::Hold(int proc) {
-	SetStateChangeTime();
+	// A late event must not start tracking procs again
+	if (IsJobTrackingDone()) { return false; }
 
 	CheckTrackingJob(proc);
 
-	if ((jobs[proc].events & HOLD_MASK) != HOLD_MASK) {
-		jobs[proc].events |= HOLD_MASK;
+	JobDetails& job = jobs[proc];
+	if (job.state == ProcState::Done) { return false; }
 
-		++_jobProcsOnHold;
-		++_timesHeld;
-		return true;
-	} else {
+	if (job.state == ProcState::Held) {
 		dprintf(D_FULLDEBUG, "Received hold event for node %s, and job %d.%d is already on hold!\n", GetNodeName(), GetCluster(),
 		        proc);
+		return false;
 	}
 
-	return false;
+	SetProcState(job, ProcState::Held);
+	++_timesHeld;
+	return true;
 }
 
 //---------------------------------------------------------------------------
-bool Node::Release(int proc, bool warn) {
-	SetStateChangeTime();
-
-	if (proc >= static_cast<int>(jobs.size()) || (jobs[proc].events & HOLD_MASK) != HOLD_MASK) {
-		if (warn) {
-			dprintf(D_FULLDEBUG, "Received release event for node %s, but job %d.%d is not on hold\n", GetNodeName(), GetCluster(),
-			        GetProc());
-		}
+bool Node::Release(int proc) {
+	const JobDetails* job = FindJob(proc);
+	if (!job || job->state != ProcState::Held) {
+		dprintf(D_FULLDEBUG, "Received release event for node %s, but job %d.%d is not on hold\n", GetNodeName(), GetCluster(),
+		        proc);
 		return false; // We never marked this as being on hold
 	}
 
-	jobs[proc].events &= ~HOLD_MASK;
-	--_jobProcsOnHold;
+	SetProcState(const_cast<JobDetails&>(*job), ProcState::Idle); // Safe since this node is not const
 	return true;
 }
 
@@ -649,10 +755,10 @@ bool Node::Release(int proc, bool warn) {
 // but is called...  wenger 2015-11-05
 void Node::Cleanup() {
 	int proc = 0;
-	for (auto [state, _] : jobs) {
-		if (state != (EXEC_MASK | ABORT_TERM_MASK)) {
-			debug_printf(DEBUG_NORMAL, "Warning for node %s: unexpected job event value for proc %d: %d!\n", GetNodeName(), proc,
-			             (int)state);
+	for (const auto& job : jobs) {
+		if (job.state != ProcState::Done) {
+			debug_printf(DEBUG_NORMAL, "Warning for node %s: unexpected job state for proc %d: %s!\n", GetNodeName(), proc,
+			             ProcStateName(job.state));
 			check_warning_strictness(DAG_STRICT_2);
 		}
 		++proc;
@@ -665,7 +771,7 @@ void Node::Cleanup() {
 //---------------------------------------------------------------------------
 /*
     Verify internal job states agree with queue query such that jobs found in
-    queue don't have ABORT_TERM_MASK and jobs not found in queue do have ABORT_TERM_MASK
+    queue are not Done and jobs not found in queue are Done
     return True for everything matches
     return False for one job has differring state
 */
@@ -680,14 +786,14 @@ bool Node::VerifyJobStates(std::set<int>& queuedJobs) {
 		return false;
 	}
 
-	for (auto& [state, _] : jobs) {
+	for (const auto& job : jobs) {
 		if (queuedJobs.contains(proc)) {
-			if (state & ABORT_TERM_MASK) {
+			if (job.state == ProcState::Done) {
 				debug_printf(DEBUG_NORMAL, "ERROR: Node %s (%d.%d) located in queue but internally marked as exited.\n", nodeName,
 				             cluster, proc);
 				good_state = false;
 			}
-		} else if (!(state & ABORT_TERM_MASK)) { // If abort/term mask bit not set
+		} else if (job.state != ProcState::Done) {
 			debug_printf(DEBUG_NORMAL, "ERROR: Node %s (%d.%d) not located in queue and not internally marked as exited.\n",
 			             nodeName, cluster, proc);
 			good_state = false;

@@ -120,6 +120,17 @@ bool ScheddClassad::GetAttributeExpr(const char* attrName, std::string& attrVal)
 }
 
 //---------------------------------------------------------------------------
+void ScheddClassad::RemoveIntAttribute(const char* attrName) const {
+	int val = 0;
+	if (!GetAttribute(attrName, val, false)) { return; }
+
+	if (DeleteAttribute(_jobId._cluster, _jobId._proc, attrName) < 0) {
+		debug_printf(DEBUG_QUIET, "WARNING: failed to remove attribute %s\n", attrName);
+		check_warning_strictness(DAG_STRICT_3);
+	}
+}
+
+//---------------------------------------------------------------------------
 DagmanClassad::DagmanClassad(const CondorID& DAGManJobId, DCSchedd* schedd) {
 	CondorID defaultCondorId;
 	if (DAGManJobId == defaultCondorId) {
@@ -230,9 +241,8 @@ void DagmanClassad::Update(const Dagman& dagman) {
 	Qmgr_connection* queue = OpenConnection();
 	if (!queue) { return; }
 
-	// Get counts for DAG job process states: idle, held, running
-	int jobProcsIdle, jobProcsHeld, jobProcsRunning;
-	dagman.dag->NumJobProcStates(&jobProcsHeld, &jobProcsIdle, &jobProcsRunning);
+	// Get counts for DAG job process states: idle, held, transferring, running
+	const JobStateCounts counts = dagman.dag->NumJobProcStates();
 
 	SetAttribute(ATTR_DAG_AD_UPDATE_TIME, time(nullptr)); // Set the time that update occurred
 	SetAttribute(ATTR_DAG_NODES_TOTAL, dagman.dag->NumNodes(true));
@@ -248,9 +258,21 @@ void DagmanClassad::Update(const Dagman& dagman) {
 	SetAttribute(ATTR_DAG_STATUS, (int)dagman.dag->GetStatus());
 	SetAttribute(ATTR_DAG_IN_RECOVERY, dagman.dag->Recovery());
 	SetAttribute(ATTR_DAG_JOBS_SUBMITTED, dagman.dag->TotalJobsSubmitted());
-	SetAttribute(ATTR_DAG_JOBS_IDLE, jobProcsIdle);
-	SetAttribute(ATTR_DAG_JOBS_HELD, jobProcsHeld);
-	SetAttribute(ATTR_DAG_JOBS_RUNNING, jobProcsRunning);
+	SetAttribute(ATTR_DAG_JOBS_IDLE, counts.idle);
+	SetAttribute(ATTR_DAG_JOBS_HELD, counts.held);
+	SetAttribute(ATTR_DAG_JOBS_RUNNING, counts.running);
+	// Only advertised when tracking so that 0 always means no jobs are transferring
+	if (dagman.config[conf::b::TrackTransfers]) {
+		SetAttribute(ATTR_DAG_JOBS_TRANSFERRING_INPUT, counts.transferring_input);
+		SetAttribute(ATTR_DAG_JOBS_TRANSFERRING_OUTPUT, counts.transferring_output);
+		SetAttribute(ATTR_DAG_JOBS_TRANSFER_QUEUED, counts.transfer_queued);
+	} else if (!m_cleared_transfer_counts) {
+		// DAGMan may have been restarted after tracking was disabled
+		RemoveIntAttribute(ATTR_DAG_JOBS_TRANSFERRING_INPUT);
+		RemoveIntAttribute(ATTR_DAG_JOBS_TRANSFERRING_OUTPUT);
+		RemoveIntAttribute(ATTR_DAG_JOBS_TRANSFER_QUEUED);
+		m_cleared_transfer_counts = true;
+	}
 	SetAttribute(ATTR_DAG_JOBS_COMPLETED, dagman.dag->TotalJobsCompleted());
 
 	// Publish DAGMan stats to a classad, then update those also

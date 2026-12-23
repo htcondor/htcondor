@@ -888,6 +888,13 @@ customization=normal
 tags=dagman,dagman_main
 restart=never
 
+[DAGMAN_TRACK_JOB_TRANSFERS]
+default=true
+type=bool
+customization=normal
+tags=dagman,dagman_main
+restart=never
+
 [DAGMAN_NODE_RECORD_INFO]
 default=
 type=string

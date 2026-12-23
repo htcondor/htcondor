@@ -108,7 +108,8 @@ int Script::BackgroundRun(const Dag& dag, int reaperId) {
 	std::string exitCodes, exitFreq, exitList;
 
 	size_t proc = 0;
-	for (const auto [_, val] : _node->GetJobInfo()) {
+	for (const auto& job : _node->GetJobInfo()) {
+		const int val = job.exitVal;
 		if (!exitList.empty()) { exitList += ","; }
 		if (val == JOB_EXIT_UNKNOWN) {
 			debug_printf(DEBUG_NORMAL, "Error: Job proc %zu exit is unknown!\n", proc);

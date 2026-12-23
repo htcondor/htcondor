@@ -2285,6 +2285,22 @@ rescue and be retained when a DAG is run via recovery mode.
 :classad-attribute-def:`DAG_JobsRunning`
     The number of job processes currently executing within the DAG.
 
+:classad-attribute-def:`DAG_JobsTransferringInput`
+    The number of job processes within the DAG that have started input transfer
+    but not yet begun executing. This includes waiting in the transfer queue or for
+    common input files. Not counted in :ad-attr:`DAG_JobsIdle`. Not set when
+    :macro:`DAGMAN_TRACK_JOB_TRANSFERS` is ``False``.
+
+:classad-attribute-def:`DAG_JobsTransferringOutput`
+    The number of job processes within the DAG transferring output files or waiting
+    in the transfer queue to do so. Not counted in :ad-attr:`DAG_JobsRunning`. Not
+    set when :macro:`DAGMAN_TRACK_JOB_TRANSFERS` is ``False``.
+
+:classad-attribute-def:`DAG_JobsTransferQueued`
+    The number of job processes counted in :ad-attr:`DAG_JobsTransferringInput` or
+    :ad-attr:`DAG_JobsTransferringOutput` that are waiting in the transfer queue.
+    Not set when :macro:`DAGMAN_TRACK_JOB_TRANSFERS` is ``False``.
+
 :classad-attribute-def:`DAG_JobsCompleted`
     The total number of job processes within the DAG that have successfully
     completed.

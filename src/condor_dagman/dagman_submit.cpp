@@ -168,6 +168,12 @@ std::string DagSubmit::GetMask() {
 		m_eventmask += std::to_string(event);
 	}
 
+	// Multiple events are written per job execution, so only request when needed
+	if (dm.config[conf::b::TrackTransfers]) {
+		m_eventmask += "," + std::to_string(ULOG_FILE_TRANSFER);
+		m_eventmask += "," + std::to_string(ULOG_COMMON_FILES);
+	}
+
 	return m_eventmask;
 }
 

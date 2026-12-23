@@ -47,11 +47,15 @@ enum NodeType {
 	SERVICE
 };
 
-// Job proc event masks
-const int EXEC_MASK = (1 << 0);
-const int ABORT_TERM_MASK = (1 << 1);
-const int IDLE_MASK = (1 << 2); // Set if proc is idle
-const int HOLD_MASK = (1 << 3); // Set if proc is held
+// State of a job proc. A proc is always in exactly one state
+enum class ProcState : unsigned char {
+	Idle,           // Waiting for a slot (or suspended)
+	Held,
+	TransferInput,  // From start of input transfer (including any waiting) until the proc executes
+	Running,
+	TransferOutput, // Transferring output files (or queued to)
+	Done,           // Terminated or aborted
+};
 
 // Constant success value
 const int SUCCESS = 0;
@@ -60,8 +64,45 @@ const int JOB_EXIT_ABORT = std::numeric_limits<int>::max();
 
 // Information tracked for each job associated with this node
 struct JobDetails {
-	unsigned char events{0}; // State of job tracked via job proc event masks
+	ProcState state{ProcState::Idle};
+	bool xferQueued{false}; // Transfer is waiting in the transfer queue (only while transferring)
 	int exitVal{JOB_EXIT_UNKNOWN}; // Exit code of the job (or aborted value); int because Windows exit codes are 32-bit
+};
+
+// Number of job procs in each state. Every tracked proc is counted in exactly one
+// of held, idle, transferring_input, running, transferring_output, or terminated.
+struct JobStateCounts {
+	int held{0};
+	int idle{0};
+	int transferring_input{0};
+	int running{0};
+	int transferring_output{0};
+	int terminated{0}; // Terminated or aborted
+
+	int transfer_queued{0}; // Subset of transferring input & output waiting in the transfer queue
+	int succeeded{0}; // Subset of terminated that exited successfully
+
+	// Number of procs still in the queue
+	int Queued() const { return held + idle + transferring_input + running + transferring_output; }
+
+	// Count all procs still in the queue as terminated (i.e. for pending removes)
+	void TerminateQueued() {
+		terminated += Queued();
+		held = idle = transferring_input = running = transferring_output = 0;
+		transfer_queued = 0;
+	}
+
+	JobStateCounts& operator+=(const JobStateCounts& rhs) {
+		held += rhs.held;
+		idle += rhs.idle;
+		transferring_input += rhs.transferring_input;
+		running += rhs.running;
+		transferring_output += rhs.transferring_output;
+		terminated += rhs.terminated;
+		transfer_queued += rhs.transfer_queued;
+		succeeded += rhs.succeeded;
+		return *this;
+	}
 };
 
 /*
@@ -223,16 +264,35 @@ public:
 	inline bool CanSubmit() const { return (_Status == STATUS_READY) && ! IsWaiting(); }
 	void AttemptedSubmit() { _submitTries++; } // Increment attempts to place job list to AP
 	int GetSubmitAttempts() const { return _submitTries; } // Get job list placement attempts
-	// Check if specified job proc is idle
-	bool GetProcIsIdle(int proc);
-	// Set whether the specified job proc is idle or not
-	void SetProcIsIdle(int proc, bool isIdle);
-	// Set an event for the specified job proce
-	void SetProcEvent( int proc, int event );
-	// Mark specified job proc as held (return false if proc was already in hold state)
+	// Check if specified job proc counts as idle (for the MaxIdle throttle). Held procs are
+	// idle, but procs transferring files are not since they are already matched to a slot
+	bool GetProcIsIdle(int proc) const;
+	// Can job proc events still change the state of this node's procs? A node can be STATUS_ERROR
+	// either with procs still queued (node job failure tolerance) or after Cleanup(). Late events
+	// must not start tracking procs again in the latter case.
+	bool CanUpdateProcs() const {
+		return !jobTrackingDone && (_Status == STATUS_SUBMITTED || _Status == STATUS_ERROR);
+	}
+	// Set the state of the specified job proc, which ends any file transfer. Finished procs never
+	// change state, and held procs stay held until released or finished
+	void SetProcIdle(int proc);
+	void SetProcRunning(int proc);
+	void SetProcDone(int proc);
+	// The specified job proc started (or queued for) a transfer, replacing any transfer in progress.
+	// Like all functions updating transfers, this is ignored for procs that are not tracked, held,
+	// or already finished, so late events can't resurrect a proc
+	void StartProcInputTransfer(int proc, bool queued);
+	void StartProcOutputTransfer(int proc, bool queued);
+	// Input transfer finished; proc is no longer in the transfer queue, but is considered to be
+	// transferring input until another event (i.e. execute or evict) says otherwise
+	void FinishProcInputTransfer(int proc);
+	// Output transfer finished; proc is running since self-checkpointing jobs carry on without
+	// another execute event
+	void FinishProcOutputTransfer(int proc);
+	// Mark specified job proc as held (return false if proc can't be held or was already)
 	bool Hold(int proc);
 	// Mark specified job proc as released (return false if proc wasn't in hold state)
-	bool Release(int proc, bool warn=true);
+	bool Release(int proc);
 	// Check if internally all tracked job procs are done
 	inline bool AllProcsDone() const { return !is_factory && _queuedNodeJobProcs == 0; }
 
@@ -275,6 +335,8 @@ public:
 	}
 	// Get vector of job information
 	const std::vector<JobDetails>& GetJobInfo() const { return jobs; }
+	// Count tracked job procs by current state (nothing is tracked once Cleanup() has run)
+	JobStateCounts CountJobStates() const;
 	// Record a job proc reaching a terminal state, surviving Cleanup()'s jobs.clear()
 	void RecordTermination(bool success) {
 		_finalJobsTerminated++;
@@ -446,11 +508,18 @@ private:
 	// Unconditionally cascade FUTILE to all descendants -- used once a node itself
 	// never executed, so even its weak children can't be satisfied (non-transitive).
 	int CascadeFutile(Dag& dag);
+	// Get job details without starting to track the proc (nullptr if not tracked)
+	const JobDetails* FindJob(int proc) const;
+	// Get job details for a proc that can transfer files (nullptr if not tracked, held, or finished)
+	JobDetails* FindTransferableJob(int proc);
+	// All proc state changes go through here to keep the transfer details and hold count consistent
+	void SetProcState(JobDetails& job, ProcState state, bool xfer_queued = false);
 	// Check if a proc is already being tracked if not start (also translate NOOP proc id -> 0)
 	void CheckTrackingJob(int& proc) {
 		if (GetNoop()) { proc = 0; }
 		if ((size_t)proc >= jobs.size()) {
 			jobs.resize(proc + 1);
+			SetStateChangeTime(); // New procs start idle, so becoming idle isn't seen as a change
 		}
 	}
 

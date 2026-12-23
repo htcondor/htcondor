@@ -48,6 +48,7 @@ namespace DagmanConfigOptions {
 		ParseTimingDebug,              // Undocumented: report wall-clock time and peak RSS for DAG parse and edge-processing phases
 		RemoveJobListOnFailure,        // Job batch should be removed once the list is determined to be failed
 		SubmitSendReschedule,          // Submit is supposed to do reschedule to schedd (i.e. SUBMIT_SEND_RESCHEDULE)
+		TrackTransfers,                // Track job input/output file transfers as distinct job states
 		_SIZE // MUST BE FINAL ITEM
 	};
 
@@ -102,6 +103,7 @@ public:
 		boolOpts[static_cast<size_t>(b::UseJoinNodes)] = true;
 		boolOpts[static_cast<size_t>(b::RemoveTempSubFiles)] = true;
 		boolOpts[static_cast<size_t>(b::SubmitSendReschedule)] = false;
+		boolOpts[static_cast<size_t>(b::TrackTransfers)] = true;
 
 		intOpts[static_cast<size_t>(i::MaxSubmitAttempts)] = 6;
 		intOpts[static_cast<size_t>(i::SubmitsPerInterval)] = 100;
