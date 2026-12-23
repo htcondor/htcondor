@@ -6821,6 +6821,9 @@ Matchmaker::pslotMultiMatch(ClassAd *job, ClassAd *machine, const char *submitte
 	return false;
 }
 
+// Estimate how many jobs like this request the schedd will fit into this offer.
+// Guessing low only costs extra matches, but guessing high leaves jobs idle
+// until the next negotiation cycle, even when other machines could run them.
 static int jobsInSlot(ClassAd &request, ClassAd &offer) {
 	int requestCpus = 1;
 	int requestMemory = 1;
@@ -6836,8 +6839,32 @@ static int jobsInSlot(ClassAd &request, ClassAd &offer) {
 	if (requestCpus < 1) requestCpus = 1;
 	if (requestMemory < 1) requestMemory = 1;
 
-	return MIN( availCpus / requestCpus,
-	            availMemory / requestMemory );
+	int jobs = std::min(availCpus / requestCpus, availMemory / requestMemory);
+
+	int requestGpus = 0;
+	EvalInteger(ATTR_REQUEST_GPUS, &request, &offer, requestGpus);
+	if (requestGpus > 0) {
+		int availGpus = 0;
+		offer.LookupInteger("GPUs", availGpus);
+
+			// Not all of the GPUs in the slot may be acceptable to the job, so count
+			// them the same way the Requirements that submit generates do.
+		if (request.Lookup(ATTR_REQUIRE_GPUS)) {
+			static ConstraintHolder eligibleGpus;
+			if (eligibleGpus.empty()) {
+				eligibleGpus.parse("countMatches(MY." ATTR_REQUIRE_GPUS ", TARGET.AvailableGPUs)");
+			}
+			classad::Value val;
+			int numEligible = 0;
+			if (EvalExprToNumber(eligibleGpus.Expr(), &request, &offer, val) && val.IsIntegerValue(numEligible)) {
+				availGpus = std::min(availGpus, numEligible);
+			}
+		}
+		jobs = std::min(jobs, availGpus / requestGpus);
+	}
+
+		// We just matched this offer, so at least one job fits.
+	return std::max(jobs, 1);
 }
 
 GCC_DIAG_ON(float-equal)
