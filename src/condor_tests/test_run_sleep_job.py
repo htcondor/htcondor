@@ -2,6 +2,7 @@
 
 import logging
 
+from htcondor2 import JobEventType
 
 from ornithology import (
     config,
@@ -13,6 +14,7 @@ from ornithology import (
     SetAttribute,
     SetJobStatus,
     JobStatus,
+    ClusterState,
     in_order,
 )
 
@@ -55,6 +57,22 @@ def job_queue_events_for_sleep_job(default_condor, finished_sleep_jobid):
     return default_condor.job_queue.by_jobid[finished_sleep_jobid]
 
 
+@action
+def finished_noop_job(test_dir, default_condor, path_to_sleep):
+    job = default_condor.submit(
+        {
+            "executable": path_to_sleep,
+            "arguments": "1",
+            "noop_job": "true",
+            "noop_job_exit_code": "17",
+            "log": (test_dir / "noop_job.log").as_posix(),
+        }
+    )
+    assert job.wait(condition=ClusterState.all_complete, timeout=60)
+
+    return job
+
+
 class TestCanRunSleepJob:
     def test_submit_cmd_succeeded(self, submit_sleep_job_cmd):
         assert submit_sleep_job_cmd.returncode == 0
@@ -74,3 +92,14 @@ class TestCanRunSleepJob:
 
     def test_job_executed_successfully(self, job_queue_events_for_sleep_job):
         assert SetAttribute("ExitCode", "0") in job_queue_events_for_sleep_job
+
+
+class TestNoopJob:
+    # The schedd must complete a noop job itself, without ever running it
+    def test_noop_job_completes_without_running(self, finished_noop_job):
+        events = finished_noop_job.event_log.events
+        assert [e.type for e in events] == [
+            JobEventType.SUBMIT,
+            JobEventType.JOB_TERMINATED,
+        ]
+        assert events[-1]["ReturnValue"] == 17
