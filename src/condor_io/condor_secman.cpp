@@ -589,6 +589,7 @@ SecMan::FillInSecurityPolicyAd( DCpermission auth_level, ClassAd* ad,
 
 	ad->Assign ( ATTR_SEC_ENACT, "NO" );
 
+	ad->Assign(ATTR_PROTOCOL_VERSION, 2);
 
 	// subsystem
 	ad->Assign ( ATTR_SEC_SUBSYSTEM, get_mySubSystem()->getName() );
@@ -865,6 +866,12 @@ SecMan::ReconcileSecurityPolicyAds(const ClassAd &cli_ad, const ClassAd &srv_ad)
 
 	// make a classad with the results
 	ClassAd * action_ad = new ClassAd();
+
+	int cli_version = 1;
+	cli_ad.LookupInteger(ATTR_PROTOCOL_VERSION, cli_version);
+	if (cli_version >= 2) {
+		action_ad->Assign(ATTR_PROTOCOL_VERSION, 2);
+	}
 
 	action_ad->Assign(ATTR_SEC_AUTHENTICATION, SecMan::sec_feat_act_rev[authentication_action]);
 
