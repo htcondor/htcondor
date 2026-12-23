@@ -119,6 +119,12 @@
   that node's job again.  This bug was introduced in HTCondor 23.5.2.
   :jira:`4134`
 
+- Fixed a bug where, when :macro:`NEGOTIATOR_DEPTH_FIRST` is true, the
+  *condor_negotiator* ignored GPUs when estimating how many jobs fit in a
+  partitionable slot.  Jobs requesting GPUs could stay idle until a later
+  negotiation cycle, even though another machine had GPUs available.
+  :jira:`4168`
+
 - Fixed a problem with handling of :subcom:`container_image` that can result
   in the container being transferred twice if containers are treated as common files
   but not all input files are common files.

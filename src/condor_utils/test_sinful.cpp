@@ -242,5 +242,32 @@ int main( int, char ** ) {
 		}
 	}
 
+	// A well-formed V1 address, to be sure that the malformed ones below
+	// are rejected for the intended reason.
+	t = Sinful( "{[ p=\"IPv4\"; a=\"1.2.3.4\"; port=5; n=\"Internet\"; ]}" );
+	REQUIRE( t.valid() );
+
+	// A V1 value too short to hold both quotes and the semicolon is invalid.
+	t = Sinful( "{[ p=\"IPv4\"; a=\"1.2.3.4\"; port=5; n=\"; ]}" );
+	REQUIRE( ! t.valid() );
+
+	// sscanf() will match a V1 route with fewer spaces than we generate, if
+	// the name exactly fills its buffer; that must be rejected as invalid.
+	std::string few_spaces = "{[p=\"IPv4\"; a=\"1.2.3.4\"; port=5; n=\"";
+	few_spaces += std::string( 61, 'x' );
+	few_spaces += "\";]}";
+	t = Sinful( few_spaces.c_str() );
+	REQUIRE( ! t.valid() );
+
+	// Optional V1 attributes must each have an '=' and a semicolon.
+	t = Sinful( "{[ p=\"IPv4\"; a=\"1.2.3.4\"; port=5; n=\"Internet\"; alias=\"foo\"; noUDP=true; ]}" );
+	REQUIRE( t.valid() );
+	REQUIRE( t.getAlias() != NULL && strcmp( t.getAlias(), "foo" ) == 0 );
+	REQUIRE( t.noUDP() );
+	t = Sinful( "{[ p=\"IPv4\"; a=\"1.2.3.4\"; port=5; n=\"Internet\"; alias= ]}" );
+	REQUIRE( ! t.valid() );
+	t = Sinful( "{[ p=\"IPv4\"; a=\"1.2.3.4\"; port=5; n=\"Internet\"; foo alias=\"bar\"; ]}" );
+	REQUIRE( ! t.valid() );
+
 	return 0;
 }

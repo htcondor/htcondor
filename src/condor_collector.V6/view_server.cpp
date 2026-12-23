@@ -512,6 +512,7 @@ int ViewServer::SendDataReply(Stream* sock,const std::string& FileName, time_t F
 			char OutLine[200];
 
 			const char *tmp = strchr(InpLine.c_str(),':');
+			if (!tmp) continue; // malformed line
 			OutTime=float(T-FromDate)/float(ToDate-FromDate);
 			NewTime=(int)rint(1000*OutTime);
 			if (NewTime==OldTime) continue;
@@ -663,21 +664,21 @@ time_t ViewServer::ReadTime(const char* Line)
 
 time_t ViewServer::ReadTimeAndName(const std::string &line, std::string& Name)
 {
-	time_t t=-1;
-
 	// Line contains int, tab, a string, tab then junk
-	char *endOfInt = nullptr;
-	t = strtol(line.c_str(), &endOfInt, 10);
-	if (endOfInt) {
-		endOfInt++; // skip past tabl
-		char *endOfString = endOfInt;
-		while (*endOfString != '\t') endOfString++;
-		Name = std::string(endOfInt, endOfString);
-		return t;
-	} else {
-		// Some kind of error
+	char *end_of_int = nullptr;
+	time_t t = strtol(line.c_str(), &end_of_int, 10);
+	if (end_of_int == line.c_str() || *end_of_int != '\t') {
 		return -1;
 	}
+
+	size_t name_start = (end_of_int - line.c_str()) + 1;
+	size_t name_end = line.find('\t', name_start);
+	if (name_end == std::string::npos) {
+		return -1;
+	}
+
+	Name = line.substr(name_start, name_end - name_start);
+	return t;
 }
 
 //-------------------------------------------------------------------
@@ -686,18 +687,9 @@ time_t ViewServer::ReadTimeAndName(const std::string &line, std::string& Name)
 
 time_t ViewServer::ReadTimeChkName(const std::string &line, const std::string& Name)
 {
-	time_t t=-1;
-	//if (sscanf(Line,"%d %s",&t,tmp)!=2) return -1;
-	char *p = nullptr;
-	t = strtol(line.c_str(), &p, 10);
-	if (p) {
-		p++; // skip the tab separator
-		char *endOfString = p;
-		while (*endOfString != '\t') endOfString++;
-
-		if (Name != "*" && Name != std::string(p, endOfString)) return -1;
-		return t;
-	}
+	std::string line_name;
+	time_t t = ReadTimeAndName(line, line_name);
+	if (Name != "*" && Name != line_name) return -1;
 	return t;
 }
 
