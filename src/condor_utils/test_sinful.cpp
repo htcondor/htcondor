@@ -242,5 +242,14 @@ int main( int, char ** ) {
 		}
 	}
 
+	// A well-formed V1 address, to be sure that the malformed ones below
+	// are rejected for the intended reason.
+	t = Sinful( "{[ p=\"IPv4\"; a=\"1.2.3.4\"; port=5; n=\"Internet\"; ]}" );
+	REQUIRE( t.valid() );
+
+	// A V1 value too short to hold both quotes and the semicolon is invalid.
+	t = Sinful( "{[ p=\"IPv4\"; a=\"1.2.3.4\"; port=5; n=\"; ]}" );
+	REQUIRE( ! t.valid() );
+
 	return 0;
 }

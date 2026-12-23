@@ -706,7 +706,9 @@ SourceRoute * simpleRouteFromSinful( const Sinful & s, char const * n = PUBLIC_N
 }
 
 bool stripQuotesAndSemicolon( char * str ) {
-	unsigned length = strlen( str );
+	size_t length = strlen( str );
+	// The shortest valid input is an empty quoted string: "";
+	if( length < 3 ) { return false; }
 	if( str[length - 1] != ';' ) { return false; }
 	if( str[length - 2] != '"' ) { return false; }
 	if( str[0] != '"' ) { return false; }
