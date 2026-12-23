@@ -251,5 +251,13 @@ int main( int, char ** ) {
 	t = Sinful( "{[ p=\"IPv4\"; a=\"1.2.3.4\"; port=5; n=\"; ]}" );
 	REQUIRE( ! t.valid() );
 
+	// sscanf() will match a V1 route with fewer spaces than we generate, if
+	// the name exactly fills its buffer; that must be rejected as invalid.
+	std::string few_spaces = "{[p=\"IPv4\"; a=\"1.2.3.4\"; port=5; n=\"";
+	few_spaces += std::string( 61, 'x' );
+	few_spaces += "\";]}";
+	t = Sinful( few_spaces.c_str() );
+	REQUIRE( ! t.valid() );
+
 	return 0;
 }

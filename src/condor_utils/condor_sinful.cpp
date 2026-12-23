@@ -783,7 +783,7 @@ bool Sinful::getSourceRoutes( std::vector< SourceRoute > & v, std::string * host
 		const char * parsed = open;
 		for( unsigned i = 0; i < 5; ++i ) {
 			parsed = strchr( parsed, ' ' );
-			assert( parsed != NULL );
+			if( parsed == NULL ) { return false; }
 			++parsed;
 		}
 
