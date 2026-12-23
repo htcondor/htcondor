@@ -1,5 +1,16 @@
 *** 26.3.1 features
 
+- Added :meth:`htcondor2.DAGMan.status` to query a running *condor_dagman*
+  directly for the current status of the DAG, specific nodes, or all nodes in
+  a category, including why a node has not started yet.
+  :jira:`4169`
+
+- *condor_dagman* now tracks information about managed jobs doing input
+  and output file transfer. This also allows :tool:`condor_watch_q` to
+  track job transfers when watching *condor_dagman* jobs. This behavior
+  can disabled by setting :macro:`DAGMAN_TRACK_JOB_TRANSFERS` = ``False``.
+  :jira:`4167`
+
 - Set TCP socket option IP_BIND_ADDRESS_NO_PORT to allow for more shadows
   to run without *condor_shared_port* and to avoid problems with TIME_WAIT
   sockets on restart.

@@ -506,6 +506,11 @@ bool Dag::ProcessLogEvents(bool recovery) {
 }
 
 //---------------------------------------------------------------------------
+static bool IsTransferEvent(const ULogEvent* event) {
+	return event->eventNumber == ULOG_FILE_TRANSFER || event->eventNumber == ULOG_COMMON_FILES;
+}
+
+//---------------------------------------------------------------------------
 // Developer's Note: returning false tells main_timer to abort the DAG
 bool Dag::ProcessOneEvent(ULogEventOutcome outcome, const ULogEvent* event, bool recovery, bool& done) {
 	bool result = true;
@@ -557,7 +562,9 @@ bool Dag::ProcessOneEvent(ULogEventOutcome outcome, const ULogEvent* event, bool
 		// level events (ULOG_CLUSTER_SUBMIT/REMOVE) also carry proc id -1 but
 		// must NOT be skipped -- they are dispatched normally below.
 		if (isTransferShadowProcID(event->proc)) {
-			debug_printf(DEBUG_NORMAL, "Warning: Skipping event due to non-job proc id %d: Common Transfer Shadow\n", event->proc);
+			// Transfer events are expected from a transfer shadow
+			debug_printf(IsTransferEvent(event) ? DEBUG_DEBUG_1 : DEBUG_NORMAL,
+			             "Warning: Skipping event due to non-job proc id %d: Common Transfer Shadow\n", event->proc);
 			break;
 		}
 
@@ -567,8 +574,10 @@ bool Dag::ProcessOneEvent(ULogEventOutcome outcome, const ULogEvent* event, bool
 			break;
 		}
 
-		// Log this event if necessary.
-		_jobstateLog.WriteEvent(event, node);
+		// Log this event if necessary.  File transfer events are left out because
+		// the job state log is parsed by external tools (i.e. Pegasus) that don't
+		// expect them, and the event name alone doesn't say what the transfer did.
+		if (!IsTransferEvent(event)) { _jobstateLog.WriteEvent(event, node); }
 		node->SetLastEventTime(event);
 
 		_validatedState = _validatedStateTime == node->GetLastStateChange();
@@ -588,13 +597,13 @@ bool Dag::ProcessOneEvent(ULogEventOutcome outcome, const ULogEvent* event, bool
 
 		case ULOG_JOB_ABORTED:
 			// Make sure we don't count finished jobs as idle.
-			ProcessNotIdleEvent(node, event->proc);
+			ProcessNotIdleEvent(node, event->proc, NotIdleReason::Exited);
 			ProcessAbortEvent(event, node, recovery);
 			break;
 
 		case ULOG_JOB_TERMINATED:
 			// Make sure we don't count finished jobs as idle.
-			ProcessNotIdleEvent(node, event->proc);
+			ProcessNotIdleEvent(node, event->proc, NotIdleReason::Exited);
 			ProcessTerminatedEvent(event, node, recovery);
 			break;
 
@@ -620,15 +629,24 @@ bool Dag::ProcessOneEvent(ULogEventOutcome outcome, const ULogEvent* event, bool
 			break;
 
 		case ULOG_JOB_UNSUSPENDED:
-			ProcessNotIdleEvent(node, event->proc);
+			ProcessNotIdleEvent(node, event->proc, NotIdleReason::Executing);
 			break;
 
 		case ULOG_EXECUTE:
-			ProcessNotIdleEvent(node, event->proc);
+			ProcessNotIdleEvent(node, event->proc, NotIdleReason::Executing);
 			break;
 
 		case ULOG_JOB_RELEASED:
 			ProcessReleasedEvent(node, event);
+			break;
+
+		case ULOG_FILE_TRANSFER:
+			// Jobs submitted before tracking was disabled still write these events
+			if (config[conf::b::TrackTransfers]) { ProcessFileTransferEvent(node, event); }
+			break;
+
+		case ULOG_COMMON_FILES:
+			if (config[conf::b::TrackTransfers]) { ProcessCommonFilesEvent(node, event); }
 			break;
 
 		case ULOG_PRESKIP:
@@ -680,16 +698,10 @@ void Dag::ProcessAbortEvent(const ULogEvent* event, Node* node, bool recovery) {
 	if (node) {
 		_totalJobsCompleted++;
 
-		node->SetProcEvent(event->proc, ABORT_TERM_MASK);
+		node->SetProcDone(event->proc);
 		node->RecordJobAbort(event->proc);
 		node->RecordTermination(false);
 		node->JobFailure();
-
-		// This code is here because if a held job is removed, we
-		// don't get a released event for that job.  This may not
-		// work exactly right if some procs of a cluster are held
-		// and some are not.  wenger 2010-08-26
-		if (node->GetJobsOnHold() > 0) { node->Release(event->proc, false); }
 
 		DecrementProcCount(node);
 
@@ -726,7 +738,7 @@ void Dag::ProcessAbortEvent(const ULogEvent* event, Node* node, bool recovery) {
 //---------------------------------------------------------------------------
 void Dag::ProcessTerminatedEvent(const ULogEvent* event, Node* node, bool recovery) {
 	if (node) {
-		node->SetProcEvent(event->proc, ABORT_TERM_MASK);
+		node->SetProcDone(event->proc);
 		_totalJobsCompleted++;
 
 		DecrementProcCount(node);
@@ -1094,21 +1106,32 @@ void Dag::ProcessSubmitEvent(Node* node, bool recovery, bool& submitEventIsSane)
 }
 
 //---------------------------------------------------------------------------
+// Comparing the state before and after a change means a proc is never counted
+// twice if, for example, we get a hold event for a job that's already idle.
+void Dag::UpdateIdleCount(const Node& node, int proc, bool was_idle) {
+	const bool is_idle = node.GetProcIsIdle(proc);
+	if (is_idle && !was_idle) {
+		_numIdleJobProcs++;
+	} else if (!is_idle && was_idle) {
+		_numIdleJobProcs--;
+	}
+}
+
+//---------------------------------------------------------------------------
 void Dag::ProcessIsIdleEvent(Node* node, int proc) {
 	if (!node) { return; }
 
-	// Note:  we need to make sure here that the job proc isn't already
-	// idle so we don't count it twice if, for example, we get a hold
-	// event for a job that's already idle.
-	// Note:  the node state has to be tested *before* GetProcIsIdle(), which
-	// starts tracking the proc as a side effect.  A late or duplicate event
+	const bool was_idle = node->GetProcIsIdle(proc);
+
+	// Note:  the node has to be tested since SetProcIdle() starts
+	// tracking the proc as a side effect.  A late or duplicate event
 	// for a node that already finished (e.g. an eviction written after the
 	// terminate event by a starter orphaned across an AP crash) must not
 	// resurrect per-proc info that Cleanup() has already discarded.
-	if ((node->GetStatus() == Node::STATUS_SUBMITTED) && !node->GetProcIsIdle(proc)) {
-		node->SetProcIsIdle(proc, true);
-		_numIdleJobProcs++;
-	}
+	// This also ends any transfer (there is no finished event if interrupted).
+	if (node->CanUpdateProcs()) { node->SetProcIdle(proc); }
+
+	UpdateIdleCount(*node, proc, was_idle);
 
 	// Do some consistency checks here.
 	if (_numIdleJobProcs > 0 && TotalSubmittedNodes() < 1) {
@@ -1124,19 +1147,24 @@ void Dag::ProcessIsIdleEvent(Node* node, int proc) {
 }
 
 //---------------------------------------------------------------------------
-void Dag::ProcessNotIdleEvent(Node* node, int proc) {
+void Dag::ProcessNotIdleEvent(Node* node, int proc, NotIdleReason reason) {
 	if (!node) { return; }
 
-	// See ProcessIsIdleEvent():  IsJobTrackingDone()/GetStatus() have to be
-	// tested before GetProcIsIdle(), which starts tracking the proc as a side
-	// effect.  A node can be STATUS_ERROR either with procs still queued (node
-	// job failure tolerance) or after Cleanup(), hence both tests.
-	if (!node->IsJobTrackingDone() &&
-	    (node->GetStatus() == Node::STATUS_SUBMITTED || node->GetStatus() == Node::STATUS_ERROR) &&
-	    node->GetProcIsIdle(proc)) {
-		node->SetProcIsIdle(proc, false);
-		_numIdleJobProcs--;
+	const bool was_idle = node->GetProcIsIdle(proc);
+
+	// See ProcessIsIdleEvent() for why the node has to be tested.
+	if (node->CanUpdateProcs()) {
+		switch (reason) {
+		case NotIdleReason::Executing:
+			node->SetProcRunning(proc);
+			break;
+		case NotIdleReason::Exited:
+			node->SetProcDone(proc);
+			break;
+		}
 	}
+
+	UpdateIdleCount(*node, proc, was_idle);
 
 	// Do some consistency checks here.
 	if (_numIdleJobProcs < 0) {
@@ -1152,10 +1180,6 @@ void Dag::ProcessNotIdleEvent(Node* node, int proc) {
 		_numIdleJobProcs = 0;
 	}
 
-	// Only record the event while this node is still tracking its procs;
-	// after Cleanup() this would resurrect a proc the node has finished with.
-	if (!node->IsJobTrackingDone()) { node->SetProcEvent(proc, EXEC_MASK); }
-
 	debug_printf(DEBUG_VERBOSE, "Number of idle job procs: %d\n", _numIdleJobProcs);
 }
 
@@ -1170,7 +1194,12 @@ void Dag::ProcessHeldEvent(Node* node, const ULogEvent* event) {
 	const char* reason = heldEvent->getReason();
 	debug_printf(DEBUG_VERBOSE, "  Hold reason: %s\n", (reason && reason[0]) ? reason : "(unknown)");
 
-	if (node->Hold(event->proc)) {
+	// Held procs count as idle, but procs that were running or transferring files don't
+	const bool was_idle = node->GetProcIsIdle(event->proc);
+	const bool newly_held = node->Hold(event->proc);
+	UpdateIdleCount(*node, event->proc, was_idle);
+
+	if (newly_held) {
 		if (config[conf::i::MaxJobHolds] > 0 && node->GetJobsOnHold() >= config[conf::i::MaxJobHolds]) {
 			debug_printf(DEBUG_VERBOSE,
 			             "Total hold count for job %d (node %s)has reached DAGMAN_MAX_JOB_HOLDS (%d); all job "
@@ -1185,6 +1214,84 @@ void Dag::ProcessHeldEvent(Node* node, const ULogEvent* event) {
 		// TODO: Does running a HOLD script warrant a separate helper function?
 		RunHoldScript(node, true);
 	}
+}
+
+//---------------------------------------------------------------------------
+// Note:  a job transferring files is neither idle nor executing.  It already has a
+// slot, so it doesn't count towards the MaxIdle throttle.
+void Dag::ProcessFileTransferEvent(Node* node, const ULogEvent* event) {
+	if (!node) { return; }
+	ASSERT(event);
+
+	const FileTransferEvent* transferEvent = (const FileTransferEvent*)event;
+	const bool was_idle = node->GetProcIsIdle(event->proc);
+
+	switch (transferEvent->getType()) {
+	case FileTransferEvent::IN_QUEUED:
+		node->StartProcInputTransfer(event->proc, true);
+		break;
+	case FileTransferEvent::IN_STARTED:
+		node->StartProcInputTransfer(event->proc, false);
+		break;
+	case FileTransferEvent::OUT_QUEUED:
+		node->StartProcOutputTransfer(event->proc, true);
+		break;
+	case FileTransferEvent::OUT_STARTED:
+		node->StartProcOutputTransfer(event->proc, false);
+		break;
+	case FileTransferEvent::IN_FINISHED:
+		// Still considered transferring until the job executes or is interrupted
+		node->FinishProcInputTransfer(event->proc);
+		break;
+	case FileTransferEvent::OUT_FINISHED:
+		// Unlike input, the job can return to executing (i.e. self-checkpointing)
+		// without another event being written
+		node->FinishProcOutputTransfer(event->proc);
+		break;
+	case FileTransferEvent::NONE:
+	case FileTransferEvent::MAX:
+		break;
+	}
+
+	UpdateIdleCount(*node, event->proc, was_idle);
+	debug_printf(DEBUG_VERBOSE, "Number of idle job procs: %d\n", _numIdleJobProcs);
+}
+
+//---------------------------------------------------------------------------
+// Common input files are transferred once per EP on behalf of many jobs, so a
+// job is either doing the transfer itself or waiting for another one to do it.
+void Dag::ProcessCommonFilesEvent(Node* node, const ULogEvent* event) {
+	if (!node) { return; }
+	ASSERT(event);
+
+	const CommonFilesEvent* commonEvent = (const CommonFilesEvent*)event;
+	auto type = CommonFilesEventType::_from_string_nocase_nothrow(commonEvent->getType().c_str());
+	if (!type) { return; }
+
+	const bool was_idle = node->GetProcIsIdle(event->proc);
+
+	switch (type->_to_integral()) {
+	case CommonFilesEventType::TransferQueued:
+		node->StartProcInputTransfer(event->proc, true);
+		break;
+	case CommonFilesEventType::TransferStarted:
+		node->StartProcInputTransfer(event->proc, false);
+		break;
+	case CommonFilesEventType::WaitStarted:
+		// Waiting on another job to transfer the files
+		node->StartProcInputTransfer(event->proc, false);
+		break;
+	case CommonFilesEventType::TransferFinished:
+	case CommonFilesEventType::WaitFinished:
+		// Still considered transferring until the job executes or is interrupted
+		node->FinishProcInputTransfer(event->proc);
+		break;
+	default:
+		break;
+	}
+
+	UpdateIdleCount(*node, event->proc, was_idle);
+	debug_printf(DEBUG_VERBOSE, "Number of idle job procs: %d\n", _numIdleJobProcs);
 }
 
 //---------------------------------------------------------------------------
@@ -1525,6 +1632,76 @@ int Dag::GetProvisionerJobAdState() {
 	int provisionerState = -1;
 	if (_provisionerClassad) { provisionerState = _provisionerClassad->GetProvisionerState(); }
 	return provisionerState;
+}
+
+//-------------------------------------------------------------------------
+std::string Dag::GetWaitReason(const Node& node, const Dagman& dm) const {
+	const Node::status_t status = node.GetEffectiveStatus();
+	const bool is_final = node.GetType() == NodeType::FINAL;
+	const time_t now = time(nullptr);
+	std::string reason;
+
+	if (status == Node::STATUS_PRERUN || status == Node::STATUS_POSTRUN) {
+		const bool is_pre = status == Node::STATUS_PRERUN;
+		const Script* script = is_pre ? node._scriptPre : node._scriptPost;
+		const ScriptQ* queue = is_pre ? _preScriptQ : _postScriptQ;
+		const Throttle throttle = is_pre ? Throttle::MAX_PRE : Throttle::MAX_POST;
+		const char* type = is_pre ? "PRE" : "POST";
+
+		// Script is running or has already finished
+		if (!script || !script->_waiting) { return reason; }
+
+		if (dm.paused) {
+			reason = "DAG is paused";
+		} else if (script->_nextRunTime > now) {
+			formatstr(reason, "%s script deferred for %lld more seconds", type, (long long)(script->_nextRunTime - now));
+		} else if (is_pre && IsHalted() && !is_final) {
+			reason = "DAG is halted";
+		} else if (!throttles.WithinLimit(throttle, queue->NumScriptsRunning())) {
+			formatstr(reason, "Max%s limit (%d) reached", is_pre ? "Pre" : "Post", throttles[throttle]);
+		} else {
+			formatstr(reason, "Waiting to start %s script", type);
+		}
+		return reason;
+	}
+
+	if (status != Node::STATUS_NOT_READY && status != Node::STATUS_READY) { return reason; }
+
+	// Nodes are never started once the final node has
+	if (FinalNodeRun() && !is_final) { return "Will not run because the final node has started"; }
+
+	if (status == Node::STATUS_NOT_READY) {
+		if (is_final) {
+			reason = "Waiting for all other nodes to finish";
+		} else if (const int parents = node.NumWaitingParents(*this); parents > 0) {
+			formatstr(reason, "Waiting on %d parent%s", parents, parents == 1 ? "" : "s");
+		} else if (node.IsWaiting()) { // Only the internal join node has yet to finish
+			reason = "Waiting for DAGMan to process finished parents";
+		}
+		return reason;
+	}
+
+	// Node is ready: same order of checks as SubmitReadyNodes()
+	if (dm.paused) {
+		reason = "DAG is paused";
+	} else if (_nextSubmitTime > now) {
+		reason = "Delaying submission after a failed submit attempt";
+	} else if (IsHalted() && !FinalNodeRun()) {
+		reason = "DAG is halted";
+	} else if (HasProvisionerNode() && !_provisioner_ready && node.GetType() == NodeType::JOB) {
+		reason = "Waiting on provisioner node";
+	} else if (!throttles.WithinLimit(Throttle::MAX_NODES, _numNodesSubmitted)) {
+		formatstr(reason, "MaxJobs limit (%d) reached", throttles[Throttle::MAX_NODES]);
+	} else if (!throttles.WithinLimit(Throttle::MAX_IDLE, _numIdleJobProcs)) {
+		formatstr(reason, "MaxIdle limit (%d) reached", throttles[Throttle::MAX_IDLE]);
+	} else if (node.HasCategory() && m_categories.at(node.GetCategory()).Throttle()) {
+		formatstr(reason, "Category %s limit (%d) reached", node.GetCategory().data(),
+		          m_categories.at(node.GetCategory()).GetLimit());
+	} else {
+		reason = "Waiting for next submit cycle";
+	}
+
+	return reason;
 }
 
 //-------------------------------------------------------------------------
@@ -2161,7 +2338,7 @@ void Dag::TerminateNode(Node* node, bool recovery, bool bootstrap) {
 	if (node->GetType() == NodeType::SERVICE) {
 		_metrics->NodeFinished(METRIC::TYPE::SERVICE, true);
 		node->MarkDone();
-		node->SetProcEvent(node->GetProc(), ABORT_TERM_MASK);
+		node->SetProcDone(node->GetProc());
 		node->SetReturnValue(SUCCESS);
 		return;
 	}
@@ -2617,8 +2794,9 @@ void Dag::DumpNodeStatus(bool held, bool removed) {
 	int nodesPost = PostRunNodeCount();
 	int nodesFailed = NumNodesFailed();
 
-	int jobsHeld = 0, jobsIdle = 0, jobsRunning = 0;
-	NumJobProcStates(&jobsHeld, &jobsIdle, &jobsRunning);
+	JobStateCounts dagCounts = NumJobProcStates();
+	// Only report transfers when tracking so that 0 always means no jobs are transferring
+	const bool trackTransfers = config[conf::b::TrackTransfers];
 
 	if (markNodesError) {
 		// Adjust state counts to reflect "pending" removes of node jobs, etc.
@@ -2626,7 +2804,7 @@ void Dag::DumpNodeStatus(bool held, bool removed) {
 		nodesPre = nodesQueued = nodesPost = 0;
 
 		// Adjust states for all queued jobs to be terminated/aborted
-		jobsRunning = jobsIdle = jobsHeld = 0;
+		dagCounts.TerminateQueued();
 	}
 
 	statusAd.InsertAttr("NodesTotal", NumNodes(true));
@@ -2640,9 +2818,14 @@ void Dag::DumpNodeStatus(bool held, bool removed) {
 	statusAd.InsertAttr("NodesFailed", nodesFailed);
 
 	statusAd.InsertAttr("JobProcsSubmitted", TotalJobsSubmitted());
-	statusAd.InsertAttr("JobProcsHeld", jobsHeld);
-	statusAd.InsertAttr("JobProcsIdle", jobsIdle);
-	statusAd.InsertAttr("JobProcsRunning", jobsRunning);
+	statusAd.InsertAttr("JobProcsHeld", dagCounts.held);
+	statusAd.InsertAttr("JobProcsIdle", dagCounts.idle);
+	statusAd.InsertAttr("JobProcsRunning", dagCounts.running);
+	if (trackTransfers) {
+		statusAd.InsertAttr("JobProcsTransferringInput", dagCounts.transferring_input);
+		statusAd.InsertAttr("JobProcsTransferringOutput", dagCounts.transferring_output);
+		statusAd.InsertAttr("JobProcsTransferQueued", dagCounts.transfer_queued);
+	}
 	statusAd.InsertAttr("JobProcsCompleted", TotalJobsCompleted());
 
 	node_status_printer(statusAd);
@@ -2662,6 +2845,11 @@ void Dag::DumpNodeStatus(bool held, bool removed) {
 	remaining.InsertAttr("JobProcsQueued", 0);
 	remaining.InsertAttr("JobProcsRunning", 0);
 	remaining.InsertAttr("JobProcsIdle", 0);
+	if (trackTransfers) {
+		remaining.InsertAttr("JobProcsTransferringInput", 0);
+		remaining.InsertAttr("JobProcsTransferringOutput", 0);
+		remaining.InsertAttr("JobProcsTransferQueued", 0);
+	}
 	remaining.InsertAttr("JobProcsHeld", 0);
 	remaining.InsertAttr("JobProcsCompleted", 0);
 	remaining.InsertAttr("JobProcsFailed", 0);
@@ -2684,7 +2872,6 @@ void Dag::DumpNodeStatus(bool held, bool removed) {
 
 		std::string nodeNote;
 		Node::status_t status = node->GetStatus();
-		int idle = 0, held = 0, run = 0, term = 0, success = 0;
 
 		ad.InsertAttr(ATTR_MY_TYPE, "NodeStatus");
 
@@ -2692,35 +2879,26 @@ void Dag::DumpNodeStatus(bool held, bool removed) {
 		// tracking data rather than off the node status:  a node can be marked
 		// STATUS_ERROR while sibling procs are still queued (node job failure
 		// tolerance), and per-proc info is gone once Cleanup() has run.
-		for (const auto [procEvent, ec] : node->GetJobInfo()) {
-			if ((procEvent & HOLD_MASK) != 0) {
-				held++;
-			} else if ((procEvent & IDLE_MASK) != 0) {
-				idle++;
-			} else if ((procEvent & ABORT_TERM_MASK) != 0) {
-				term++;
-				if (ec == 0) { success++; }
-			} else {
-				run++;
-			}
-		}
+		JobStateCounts counts = node->CountJobStates();
 
 		if (node->IsJobTrackingDone()) {
 			// No per-job info once Cleanup() has run; use the counts recorded as each job terminated
-			term = node->NumJobsTerminated();
-			success = node->NumJobsSucceeded();
+			counts.terminated = node->NumJobsTerminated();
+			counts.succeeded = node->NumJobsSucceeded();
 		}
+
+		const int failed = counts.terminated - counts.succeeded;
 
 		// Sanity-check the hand counts against the node's own counters, but only
 		// warn:  the node status file is a reporting path, and killing the whole
 		// workflow over a questionable status snapshot is far worse than writing
 		// one.  (This matches how NumJobProcStates() reports the same skews.)
-		if (held != node->GetJobsOnHold() || term - success != node->TotalJobsFailed() ||
-		    run + held + idle != node->GetQueuedJobs()) {
+		if (counts.held != node->GetJobsOnHold() || failed != node->TotalJobsFailed() ||
+		    counts.Queued() != node->GetQueuedJobs()) {
 			debug_printf(DEBUG_NORMAL,
 			             "Warning: Node %s job proc counts for the node status file (held=%d, failed=%d, queued=%d) are not "
 			             "equivalent to the node's internal counts (held=%d, failed=%d, queued=%d).\n",
-			             node->GetNodeName(), held, term - success, run + held + idle, node->GetJobsOnHold(),
+			             node->GetNodeName(), counts.held, failed, counts.Queued(), node->GetJobsOnHold(),
 			             node->TotalJobsFailed(), node->GetQueuedJobs());
 		}
 
@@ -2736,17 +2914,21 @@ void Dag::DumpNodeStatus(bool held, bool removed) {
 				nodeNote = "Was STATUS_SUBMITTED";
 
 				// Treat these as terminated
-				term += run + held + idle;
-				run = held = idle = 0;
-			} else if (idle + held > 0 && run == 0) {
+				counts.TerminateQueued();
+			} else if (counts.running == 0 && counts.transferring_input + counts.transferring_output > 0) {
+				formatstr(nodeNote, "transferring: %d input, %d output", counts.transferring_input, counts.transferring_output);
+				if (counts.held) {
+					formatstr_cat(nodeNote, ", %d held", counts.held);
+				}
+			} else if (counts.idle + counts.held > 0 && counts.running == 0) {
 				nodeNote = "idle";
-				if (held) {
-					formatstr_cat(nodeNote, ": %d held", held);
+				if (counts.held) {
+					formatstr_cat(nodeNote, ": %d held", counts.held);
 				}
 			} else {
 				nodeNote = "running";
-				if (term - success > 0) {
-					formatstr_cat(nodeNote, ": %d job(s have failed)", term - success);
+				if (failed > 0) {
+					formatstr_cat(nodeNote, ": %d job(s have failed)", failed);
 				}
 			}
 
@@ -2803,12 +2985,17 @@ void Dag::DumpNodeStatus(bool held, bool removed) {
 			}
 
 			increment_classad_int(group, "JobProcsSubmitted", node->NumSubmitted());
-			increment_classad_int(group, "JobProcsQueued", idle + held + run);
-			increment_classad_int(group, "JobProcsRunning", run);
-			increment_classad_int(group, "JobProcsIdle", idle);
-			increment_classad_int(group, "JobProcsHeld", held);
-			increment_classad_int(group, "JobProcsCompleted", success);
-			increment_classad_int(group, "JobProcsFailed", term - success);
+			increment_classad_int(group, "JobProcsQueued", counts.Queued());
+			increment_classad_int(group, "JobProcsRunning", counts.running);
+			increment_classad_int(group, "JobProcsIdle", counts.idle);
+			if (trackTransfers) {
+				increment_classad_int(group, "JobProcsTransferringInput", counts.transferring_input);
+				increment_classad_int(group, "JobProcsTransferringOutput", counts.transferring_output);
+				increment_classad_int(group, "JobProcsTransferQueued", counts.transfer_queued);
+			}
+			increment_classad_int(group, "JobProcsHeld", counts.held);
+			increment_classad_int(group, "JobProcsCompleted", counts.succeeded);
+			increment_classad_int(group, "JobProcsFailed", counts.terminated - counts.succeeded);
 		} else {
 			ad.InsertAttr("Node", node->GetNodeName());
 			ad.InsertAttr("NodeStatus", status);
@@ -2817,12 +3004,17 @@ void Dag::DumpNodeStatus(bool held, bool removed) {
 			ad.InsertAttr("RetryCount", node->GetRetries());
 
 			ad.InsertAttr("JobProcsSubmitted", node->NumSubmitted());
-			ad.InsertAttr("JobProcsQueued", idle + held + run);
-			ad.InsertAttr("JobProcsRunning", run);
-			ad.InsertAttr("JobProcsIdle", idle);
-			ad.InsertAttr("JobProcsHeld", held);
-			ad.InsertAttr("JobProcsCompleted", success);
-			ad.InsertAttr("JobProcsFailed", term - success);
+			ad.InsertAttr("JobProcsQueued", counts.Queued());
+			ad.InsertAttr("JobProcsRunning", counts.running);
+			ad.InsertAttr("JobProcsIdle", counts.idle);
+			if (trackTransfers) {
+				ad.InsertAttr("JobProcsTransferringInput", counts.transferring_input);
+				ad.InsertAttr("JobProcsTransferringOutput", counts.transferring_output);
+				ad.InsertAttr("JobProcsTransferQueued", counts.transfer_queued);
+			}
+			ad.InsertAttr("JobProcsHeld", counts.held);
+			ad.InsertAttr("JobProcsCompleted", counts.succeeded);
+			ad.InsertAttr("JobProcsFailed", counts.terminated - counts.succeeded);
 
 			node_status_printer(ad);
 		}
@@ -2971,58 +3163,37 @@ void Dag::CheckAllJobs() {
 }
 
 //-------------------------------------------------------------------------
-void Dag::NumJobProcStates(int* n_held, int* n_idle, int* n_running, int* n_terminated) {
-	// These are total counters
-	int held = 0, idle = 0, run = 0, term = 0;
-	// These are per node counters
-	int node_held = 0;
+JobStateCounts Dag::NumJobProcStates() const {
+	JobStateCounts total;
 
 	// This is to count jobs from all nodes including service nodes
-	static const std::vector<const std::vector<Node*>*> all_nodes = {&_nodes, &_service_nodes};
+	const std::array<const std::vector<Node*>*, 2> all_nodes = {&_nodes, &_service_nodes};
 
-	for (const auto& collection : all_nodes) {
-		// For each node in the dag look a job proc events vector
+	for (const auto* collection : all_nodes) {
 		for (const auto& node : *collection) {
-			// Reset state counters
-			node_held = 0;
-			// For each Job Proc event
-			for (const auto [procEvent, _] : node->GetJobInfo()) {
-				// Check recorded job states
-				if ((procEvent & HOLD_MASK) != 0) {
-					held++;
-					node_held++;
-				} else if ((procEvent & IDLE_MASK) != 0) {
-					idle++;
-				} else if ((procEvent & ABORT_TERM_MASK) != 0) {
-					term++;
-				} else {
-					run++;
-				}
-			}
+			const JobStateCounts counts = node->CountJobStates();
+			total += counts;
 
 			// Perform some sanity checks per Node
-			if (node_held != node->GetJobsOnHold()) { // Held job procs check
+			if (counts.held != node->GetJobsOnHold()) { // Held job procs check
 				debug_printf(DEBUG_NORMAL,
 				             "Warning: Number of counted held job processes (%d) is not equivalent to Node %s's internal count of "
 				             "held job processes count (%d).\n",
-				             held, node->GetNodeName(), node->GetJobsOnHold());
+				             counts.held, node->GetNodeName(), node->GetJobsOnHold());
 			}
 		}
 	}
 
 	// Perform whole DAG sanity checks
 	// Internal DAG counts held job procs as idle
-	if ((idle + held) != NumIdleJobProcs()) { // Idle job procs check
+	if ((total.idle + total.held) != NumIdleJobProcs()) { // Idle job procs check
 		debug_printf(DEBUG_NORMAL,
 		             "Warning: Number of counted idle job processes (%d) is not equivalent to DAGs internal idle job processes "
 		             "count (%d).\n",
-		             idle + held, NumIdleJobProcs());
+		             total.idle + total.held, NumIdleJobProcs());
 	}
-	// If passed counter then set to totals found in DAG
-	if (n_held) { *n_held = held; }
-	if (n_idle) { *n_idle = idle; }
-	if (n_terminated) { *n_terminated = term; }
-	if (n_running) { *n_running = run; }
+
+	return total;
 }
 
 //-------------------------------------------------------------------------
@@ -3680,6 +3851,7 @@ void Dag::ProcessFailedSubmit(Node* node, int max_submit_attempts, std::string e
 			node->_scriptPost->_retValJob = DAG_ERROR_CONDOR_SUBMIT_FAILED;
 			ranPostScript = RunPostScript(node, dagOpts[shallow::b::PostRun], 0);
 		} else {
+			node->SetSubmitFailed();
 			node->TerminateFailure();
 			// We consider service nodes to be best-effort
 			// Do not count failures in the overall dag count

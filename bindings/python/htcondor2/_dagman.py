@@ -1,4 +1,4 @@
-from typing import Optional, Union, Tuple
+from typing import Iterable, Optional, Union, Tuple
 
 from ._common_imports import classad
 from .htcondor2_impl import _send_generic_payload_command
@@ -41,6 +41,7 @@ class DAGMan():
         HALT = 1
         RESUME = 2
         SET_THROTTLES = 3
+        STATS = 4
 
     class Failure(enum.IntEnum):
         """
@@ -200,6 +201,81 @@ class DAGMan():
             throttles[attr] = result.get(attr)
 
         return throttles
+
+
+    def status(
+        self,
+        dag: Optional[bool] = None,
+        nodes: Union[bool, str, Iterable[str]] = False,
+        categories: Union[None, str, Iterable[str]] = None,
+    ) -> Union[dict, str]:
+        """
+        Query DAGMan directly for the current status of the DAG.  Any combination
+        of information can be requested at once.
+
+        :param dag: Request information about the entire DAG. Defaults to ``True``
+                    when no nodes are requested.
+        :param nodes: Request information about specific nodes by an iterable of names
+                      (or a single name), or ``True`` for all nodes.
+        :param categories: Request information about all nodes in specific categories
+                           by an iterable of category names (or a single name).
+                           Ignored when requesting all nodes.
+
+        .. note::
+            DAGMan makes no progress on the DAG while it responds, so avoid
+            frequently requesting all nodes of a very large DAG.
+
+        :return: Dictionary of the requested information or an error message. DAG
+                 information uses the DAGMan job ad attribute names. ``Nodes`` maps
+                 node names to a :class:`classad2.ClassAd`, which only has attributes
+                 that apply to the node. Names that don't exist are listed in
+                 ``UnknownNodes`` and ``UnknownCategories``.
+        """
+        def name_list(names):
+            # A string is also an iterable of strings, but is meant as a single name
+            # Note: dict removes duplicates while keeping the order
+            names = [names] if isinstance(names, str) else list(dict.fromkeys(names))
+            # DAGMan expects comma separated names, so it would see this as multiple names
+            for name in names:
+                if "," in name:
+                    raise ValueError(f"Can not query name containing a comma: {name}")
+            return ",".join(names)
+
+        request = classad.ClassAd({"DagCommand" : self.Command.STATS})
+
+        if isinstance(nodes, bool):
+            request["AllNodes"] = nodes
+        else:
+            request["Nodes"] = name_list(nodes)
+
+        if categories is not None:
+            request["Categories"] = name_list(categories)
+
+        if dag is not None:
+            request["DagStats"] = dag
+
+        result, ret, err = self.__contact_dagman(self._CMD_DAGMAN_GENERIC, request)
+
+        if ret != self._SUCCESS:
+            return err
+
+        if not result.get("Result", False):
+            return result.get('ErrorString', 'Unknown')
+
+        # Remove details about the command itself
+        info = {attr: value for attr, value in result.items() if attr not in ("Result", "Trusted")}
+
+        # DAGMan sends a list of node ads, so convert it to a dictionary to allow looking up
+        # nodes by name. This (and thus the result holding it) can't be a ClassAd because its
+        # attribute names are case-insensitive, but node names are not (i.e. nodes "a" and "A")
+        if "Nodes" in info:
+            info["Nodes"] = {ad["Node"]: ad for ad in info["Nodes"]}
+
+        for attr in ("UnknownNodes", "UnknownCategories"):
+            if attr in info:
+                info[attr] = info[attr].split(",")
+
+        return info
 
 
     def __contact_dagman(self, cmd: int, request: classad.ClassAd) -> Tuple[classad.ClassAd, int, Optional[str]]:

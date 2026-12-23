@@ -25,6 +25,7 @@ enum class DAG_GENERIC_CMD {
 	HALT,
 	RESUME,
 	SET_THROTTLES,
+	STATS,
 	MAX, // Must be last!
 };
 

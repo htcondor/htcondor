@@ -65,10 +65,12 @@ ScriptExecResult ScriptQ::Run(Script* script, ScriptDeferAction act) {
 
 	if (deferScript) {
 		_scriptDeferredCount++;
+		script->_waiting = true; // Callers not pushing to the queue keep the script in it
 		if (act == ScriptDeferAction::PUSH_QUEUE) { _waitingQueue.push_back(script); }
 		return ScriptExecResult::DEFERRED;
 	}
 
+	script->_waiting = false;
 	debug_printf(DEBUG_NORMAL, "Running %s script of Node %s...\n", prefix, script->GetNodeName());
 	_dag->GetJobstateLog().WriteScriptStarted(script->GetNode(), script->_type);
 	if (int pid = script->BackgroundRun(*_dag, _scriptReaperId)) {
@@ -189,6 +191,7 @@ int ScriptQ::ScriptReaper(int pid, int status) {
 	if (script->_deferStatus != SCRIPT_DEFER_STATUS_NONE && WEXITSTATUS(status) == script->_deferStatus) {
 		++_scriptDeferredCount;
 		script->_nextRunTime = time(nullptr) + script->_deferTime;
+		script->_waiting = true;
 		_waitingQueue.push_back(script);
 		debug_printf(DEBUG_NORMAL, "Deferring %s script of node %s for %ld seconds (exit status was %d)...\n",
 		             script->GetScriptName(), script->GetNodeName(), script->_deferTime, script->_deferStatus);

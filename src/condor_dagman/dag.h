@@ -197,6 +197,9 @@ public:
 	void CheckThrottleCats();
 
 	int SubmitReadyNodes(const Dagman &dm); // Submit node jobs in the ready queue
+	// Describe why a node's next step (job submission or script) has not started. Empty if the
+	// node is not waiting on DAGMan. Keep consistent with SubmitReadyNodes() and ScriptQ::Run()
+	std::string GetWaitReason(const Node& node, const Dagman& dm) const;
 	bool StartFinalNode(); // Start the Final node
 	bool StartServiceNodes(); // Start service nodes
 	bool RemoveServiceNodes(); // Remove running service nodes
@@ -239,6 +242,10 @@ public:
 	Category& CreateOrGetCategory(const std::string_view name);
 	// Get existing named category
 	Category& GetCategory(const std::string_view name) { return m_categories.at(name); }
+	// Get all service nodes (not included in any search for all nodes)
+	const std::vector<Node*>& GetServiceNodes() const { return _service_nodes; }
+	// Get all categories by name
+	const std::map<std::string_view, Category>& GetAllCategories() const { return m_categories; }
 	// Prefix all non-global category names with the provided splice scope
 	void PrefixAllCategoryNames(const std::string& prefix);
 
@@ -328,16 +335,13 @@ public:
 	inline int TotalJobsSuccessful() const { return _totalJobsSuccessful; }
 	inline int TotalJobsCompleted() const { return _totalJobsCompleted; }
 
-	/** Count number of Job Procs throughout the entire DAG
-		in states held, idle, running, and terminated.
-		@param n_held: pointer to set number of held job processes
-		@param n_idle: pointer to set number of idle job processes
-		@param n_running: pointer to set number of 'running' job processes
-		@param n_terminated: pointer to set number of terminated/aborted job processes
-	
-		Note: running job process = number of processes not idle, held, or terminated
+	/** Count number of Job Procs in each state throughout the entire DAG
+		(including service nodes).
+
+		Note: running job process = number of processes not idle, held,
+		      transferring files, or terminated
 	*/
-	void NumJobProcStates(int* n_held=NULL, int* n_idle=NULL, int* n_running=NULL, int* n_terminated=NULL);
+	JobStateCounts NumJobProcStates() const;
 	int NumIdleJobProcs() const { return _numIdleJobProcs; }
 	int NumHeldJobProcs();
 
@@ -442,9 +446,18 @@ private:
 	void ProcessJobProcEnd(Node *node, bool recovery, bool failed); // Common Work for all jobs that have left queue
 	void ProcessPostTermEvent(const ULogEvent *event, Node *node, bool recovery); // POST Script Terminate
 	void ProcessSubmitEvent(Node *node, bool recovery, bool &submitEventIsSane); // Job Submit event
+	// Update idle job procs count given whether the proc was idle before its state changed
+	void UpdateIdleCount(const Node& node, int proc, bool was_idle);
 	void ProcessIsIdleEvent(Node *node, int proc); // Job is not actively running
-	void ProcessNotIdleEvent(Node *node, int proc); // Job is actively running
+	// Why a job proc is no longer idle
+	enum class NotIdleReason {
+		Executing, // Started (or resumed) running
+		Exited,    // Left the queue (terminated or aborted)
+	};
+	void ProcessNotIdleEvent(Node *node, int proc, NotIdleReason reason); // Job is actively running or exited the queue
 	void ProcessHeldEvent(Node *node, const ULogEvent *event); // Job held
+	void ProcessFileTransferEvent(Node *node, const ULogEvent *event); // Job file transfer changed state
+	void ProcessCommonFilesEvent(Node *node, const ULogEvent *event); // Job common input files transfer changed state
 	void ProcessReleasedEvent(Node *node, const ULogEvent *event); // Job released
 	void ProcessClusterSubmitEvent(Node *node); // Cluster submit (late materialization)
 	void ProcessClusterRemoveEvent(Node *node, bool recovery); // Cluster removed (late materialization)
@@ -580,7 +593,7 @@ private:
 	int _totalJobsSubmitted{0}; // Total number of batch system jobs submitted
 	int _totalJobsCompleted{0}; // Total number of batch system jobs that exited AP
 	int _totalJobsSuccessful{0}; // Total number of batch system jobs that exited AP w/ success
-	int _numIdleJobProcs{0}; // Number of DAG managed jobs currently idle
+	int _numIdleJobProcs{0}; // Number of DAG managed jobs currently idle or held (not transferring files)
 
 	int _preRunNodeCount{0}; // Number of nodes currently running PRE Scripts (STATUS_PRERUN)
 	int _postRunNodeCount{0}; // Number of nodes currently running POST Scripts (STATUS_POSTRUN)
