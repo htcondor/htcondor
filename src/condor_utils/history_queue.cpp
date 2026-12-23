@@ -44,6 +44,24 @@ sendHistoryErrorAd(Stream *stream, int errorCode, std::string errorString)
 	return false;
 }
 
+// Final ad for a query whose time limit passed before a helper was launched for it:
+// no ads, results incomplete
+static bool
+sendHistoryTimedOutAd(Stream *stream)
+{
+	ClassAd ad;
+	ad.InsertAttr(ATTR_OWNER, 0);
+	ad.InsertAttr(ATTR_NUM_MATCHES, 0);
+	ad.InsertAttr(ATTR_HISTORY_TIMED_OUT, true);
+
+	stream->encode();
+	if (!putClassAd(stream, ad) || !stream->end_of_message())
+	{
+		dprintf(D_ALWAYS, "Failed to send timed out ad for remote history query\n");
+	}
+	return false;
+}
+
 
 void HistoryHelperQueue::setup(int request_max, int concurrency_max) {
 	m_max_requests = request_max;
@@ -231,6 +249,12 @@ int HistoryHelperQueue::command_handler(int cmd, Stream* stream)
 		for (auto &v : values) { workflow_filters.emplace_back(wf.flag, std::move(v)); }
 	}
 
+	long long timeout = 0; // 0 (or not requested): no limit
+	if (queryAd.Lookup(ATTR_HISTORY_QUERY_TIMEOUT) &&
+		( ! queryAd.EvaluateAttrInt(ATTR_HISTORY_QUERY_TIMEOUT, timeout) || timeout < 0)) {
+		return sendHistoryErrorAd(stream, 13, ATTR_HISTORY_QUERY_TIMEOUT " must be a non-negative integer");
+	}
+
 	if (m_requests >= m_max_concurrency) {
 		if (m_queue.size() >= static_cast<size_t>(m_max_requests)) {
 			return sendHistoryErrorAd(stream, 9, "Cowardly refusing to queue more than " + std::to_string(m_max_requests) + " requests.");
@@ -246,7 +270,12 @@ int HistoryHelperQueue::command_handler(int cmd, Stream* stream)
 		state.m_daemonSubsys = daemon_subsys;
 		state.m_jobspecs = std::move(jobspecs);
 		state.m_workflowFilters = std::move(workflow_filters);
+		state.m_timeout = timeout;
 		m_queue.push_back(state);
+		if (timeout > 0) {
+			// Reply as soon as the limit passes rather than when a helper slot frees up
+			scheduleExpiration();
+		}
 		return KEEP_STREAM;
 	} else {
 		HistoryHelperState state(*stream, requirements_str, since_str, proj_str, match_limit, record_src);
@@ -259,7 +288,59 @@ int HistoryHelperQueue::command_handler(int cmd, Stream* stream)
 		state.m_daemonSubsys = daemon_subsys;
 		state.m_jobspecs = std::move(jobspecs);
 		state.m_workflowFilters = std::move(workflow_filters);
+		state.m_timeout = timeout;
 		return launcher(state);
+	}
+}
+
+void HistoryHelperQueue::expireQueued() {
+	// Not std::erase_if() or erase(): they assign later entries over the removed ones,
+	// so the removed entries' destructors never Cancel_Socket() their streams, leaving
+	// freed sockets registered with DaemonCore. Instead, copy the entries to keep and
+	// let the old queue be destroyed: only the expired entries are the last owners of
+	// their streams, so only their sockets are cancelled.
+	std::deque<HistoryHelperState> kept;
+	for (const auto &state : m_queue) {
+		if (state.TimedOut()) {
+			dprintf(D_FULLDEBUG, "Remote history query reached its time limit while queued\n");
+			sendHistoryTimedOutAd(state.GetStream());
+		} else {
+			kept.push_back(state);
+		}
+	}
+	m_queue.swap(kept);
+	kept.clear();
+
+	scheduleExpiration();
+}
+
+void HistoryHelperQueue::scheduleExpiration() {
+	// Firing early is harmless (the timer is just set again), so cap the delay to
+	// keep a huge client supplied time limit from overflowing the timer.
+	const time_t max_delay = 24 * 60 * 60;
+	time_t delay = max_delay;
+	bool has_deadline = false;
+	for (const auto &state : m_queue) {
+		if (state.m_timeout <= 0) { continue; }
+		has_deadline = true;
+		delay = std::min(delay, std::max<time_t>(state.SecondsRemaining(), 0));
+	}
+
+	if ( ! has_deadline) {
+		if (m_expire_tid >= 0) {
+			daemonCore->Cancel_Timer(m_expire_tid);
+			m_expire_tid = -1;
+		}
+		return;
+	}
+
+	delay += 1; // covers the timer firing early within the second
+	if (m_expire_tid >= 0) {
+		daemonCore->Reset_Timer(m_expire_tid, delay);
+	} else {
+		m_expire_tid = daemonCore->Register_Timer(delay, 0,
+			[this](int /* timerID */) { expireQueued(); },
+			"HistoryHelperQueue::expireQueued");
 	}
 }
 
@@ -274,6 +355,13 @@ int HistoryHelperQueue::reaper(int, int) {
 }
 
 int HistoryHelperQueue::launcher(const HistoryHelperState &state) {
+
+	const bool has_timeout = state.m_timeout > 0;
+	const time_t timeout_remaining = state.SecondsRemaining();
+	if (has_timeout && timeout_remaining <= 0) {
+		dprintf(D_FULLDEBUG, "Remote history query reached its time limit while queued\n");
+		return sendHistoryTimedOutAd(state.GetStream());
+	}
 
 	auto_free_ptr history_helper(param("HISTORY_HELPER"));
 	if ( ! history_helper) {
@@ -330,6 +418,11 @@ int HistoryHelperQueue::launcher(const HistoryHelperState &state) {
 		}
 		if (state.m_noLibrarian) {
 			args.AppendArg("-no-librarian");
+		}
+		// Only passed when there is a limit, so a HISTORY_HELPER that predates -timeout still works
+		if (has_timeout) {
+			args.AppendArg("-timeout");
+			args.AppendArg(std::to_string(timeout_remaining));
 		}
 		args.AppendArg("-scanlimit");
 		if (state.m_scanLimit.empty()) {

@@ -112,6 +112,45 @@ py_new_classad2_classad_via_copy(ClassAd * classAd) {
 }
 
 
+//
+// Returns a new reference to a Python list of classad2.ClassAds, each a copy
+// of the corresponding ad in `classAds`, which can be any range of ClassAd
+// (e.g., std::vector<ClassAd>).  An empty range results in an empty list.
+//
+// Returns NULL if and only if a Python exception has been set.
+//
+template<typename ClassAdRange>
+PyObject *
+py_new_classad2_classad_list(ClassAdRange & classAds) {
+	PyObject * list = PyList_New(0);
+	if( list == NULL ) {
+		// PyList_New() has already set an exception for us.
+		return NULL;
+	}
+
+	for( auto & classAd : classAds ) {
+		PyObject * pyClassAd = py_new_classad2_classad_via_copy(& classAd);
+		if( pyClassAd == NULL ) {
+			// py_new_classad2_classad_via_copy() has already set an exception for us.
+			Py_DecRef(list);
+			return NULL;
+		}
+
+		// PyList_Append() takes its own reference to pyClassAd.
+		auto rv = PyList_Append(list, pyClassAd);
+		Py_DecRef(pyClassAd);
+
+		if( rv != 0 ) {
+			// PyList_Append() has already set an exception for us.
+			Py_DecRef(list);
+			return NULL;
+		}
+	}
+
+	return list;
+}
+
+
 PyObject *
 py_new_datetime_datetime(long secs) {
 	static PyObject * py_datetime_module = NULL;

@@ -21,6 +21,11 @@
   of job events, and has new **-alt-screen**/**-no-alt-screen** options.
   :jira:`4148`
 
+- Added a **-timeout** option to :tool:`condor_history`, and a ``timeout``
+  parameter to the :mod:`htcondor2` history query methods, to limit how long
+  a query may run. Results found before the limit remain available.
+  :jira:`3951`
+
 - Container universe jobs can now run without file transfer, by setting
   :subcom:`should_transfer_files` to ``NO``, when the Access Point and
   Execution Point share a filesystem.  The :subcom:`container_image` is

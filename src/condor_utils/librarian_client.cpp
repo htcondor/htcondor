@@ -40,6 +40,7 @@ struct LibrarianClient::Impl {
 	sqlite3* db{nullptr};
 	std::string history_base{}; // basename of HISTORY, to recognize rotated archive files
 	int schema_version{0};      // PRAGMA user_version read at open
+	std::function<bool()> should_stop{}; // see SetInterruptCheck()
 
 	~Impl() {
 		if (db) {
@@ -157,6 +158,23 @@ LibrarianClient::LibrarianClient() : m_impl(std::make_unique<Impl>()) {
 }
 
 LibrarianClient::~LibrarianClient() = default;
+
+void LibrarianClient::SetInterruptCheck([[maybe_unused]] std::function<bool()> should_stop) {
+#ifdef HAVE_SQLITE3_H
+	if ( ! IsValid()) { return; }
+
+	m_impl->should_stop = std::move(should_stop);
+	if ( ! m_impl->should_stop) {
+		sqlite3_progress_handler(m_impl->db, 0, nullptr, nullptr);
+		return;
+	}
+	// A non-zero return makes the running query fail with SQLITE_INTERRUPT
+	const int vm_steps_between_checks = 10000;
+	sqlite3_progress_handler(m_impl->db, vm_steps_between_checks,
+		[](void* impl) -> int { return static_cast<Impl*>(impl)->should_stop() ? 1 : 0; },
+		m_impl.get());
+#endif
+}
 
 bool LibrarianClient::IsTrackingFile([[maybe_unused]] const std::string& path) const {
 #ifdef HAVE_SQLITE3_H
