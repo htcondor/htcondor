@@ -8797,7 +8797,8 @@ Scheduler::enqueueActOnJobMyself( PROC_ID job_id, JobAction action, bool log )
 
 /**
  * Remove any jobs that match the specified job's OtherJobRemoveRequirements
- * attribute, if it has one.
+ * attribute, if it has one.  Only jobs that have the same owner as the
+ * specified job are removed.
  * @param: the cluster of the "controlling" job
  * @param: the proc of the "controlling" job
  * @return: true if successful, false otherwise
@@ -8821,8 +8822,11 @@ bool removeOtherJobs( int cluster, int proc )
 					"removed because <%s = %s> fired when job (%d.%d)"
 					" was removed", ATTR_OTHER_JOB_REMOVE_REQUIREMENTS,
 					removeConstraint.c_str(), cluster, proc );
-		result = abortJobsByConstraint(removeConstraint.c_str(),
-					reason.c_str(), true);
+			// The constraint is supplied by the user, so it may only be
+			// applied to jobs that belong to the same user.
+		JobQueueJob *job = GetJobAd( cluster, proc );
+		result = abortJobsByConstraint(job ? job->ownerinfo : nullptr,
+					removeConstraint.c_str(), reason.c_str(), true);
 	}
 
 	return result;
@@ -19763,8 +19767,17 @@ abortJob( int cluster, int proc, const char *reason, bool use_transaction )
 	return result;
 }
 
+/*
+Abort all jobs that match the constraint and belong to the given owner.
+There is deliberately no exception for queue superusers.
+
+We run as the schedd itself (there is no Q_SOCK), so none of the usual queue
+management permission checks apply.  A null owner is an error and removes no
+jobs, it does NOT mean all owners.
+*/
 bool
-abortJobsByConstraint( const char *constraint,
+abortJobsByConstraint( const JobQueueUserRec *owner,
+					   const char *constraint,
 					   const char *reason,
 					   bool use_transaction )
 {
@@ -19775,13 +19788,25 @@ abortJobsByConstraint( const char *constraint,
 
 	dprintf(D_FULLDEBUG, "abortJobsByConstraint: '%s'\n", constraint);
 
+	if ( ! owner ) {
+		dprintf(D_ERROR, "abortJobsByConstraint: no owner given, refusing to remove jobs matching '%s' (%s)\n",
+				constraint, reason ? reason : "no reason given");
+		return false;
+	}
+
 	if ( use_transaction ) {
 		BeginTransaction();
 	}
 
 	job_count = 0;
-	ClassAd *ad = GetNextJobByConstraint(constraint, 1);
+	JobQueueJob *ad = GetNextJobByConstraint(constraint, 1);
 	while ( ad ) {
+		// never touch jobs that belong to another user
+		if (ad->ownerinfo != owner) {
+			ad = GetNextJobByConstraint(constraint, 0);
+			continue;
+		}
+
 		int cluster, proc;
 		if (!ad->LookupInteger(ATTR_CLUSTER_ID, cluster) ||
 			!ad->LookupInteger(ATTR_PROC_ID, proc)) {
@@ -19789,6 +19814,15 @@ abortJobsByConstraint( const char *constraint,
 			result = false;
 			job_count = 0;
 			break;
+		}
+
+		// don't abort jobs that are already removed.  Otherwise we would overwrite
+		// the reason that they were removed and signal their shadows again.
+		int status = -1;
+		if (ad->LookupInteger(ATTR_JOB_STATUS, status) && status == REMOVED) {
+			dprintf(D_FULLDEBUG, "remove by constraint matched: %d.%d but will be ignored because it is already removed\n", cluster, proc);
+			ad = GetNextJobByConstraint(constraint, 0);
+			continue;
 		}
 
 		// don't abort jobs that are already termination pending.  This fixes a race
