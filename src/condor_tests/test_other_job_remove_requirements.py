@@ -113,7 +113,7 @@ class TestOtherJobRemoveRequirements:
     def test_trigger_completes(self, condor, test_dir):
         other = submit(condor, test_dir, "bob")
         mine = submit(condor, test_dir, "alice")
-        trigger = submit(condor, test_dir, "alice", f"hold = false\nnoop_job = true\n{MATCH_ALL}")
+        trigger = submit(condor, test_dir, "alice", f"hold = false\nnoop_job = true\nuniverse = local\n{MATCH_ALL}")
         assert wait_gone(condor, trigger)
         assert wait_gone(condor, mine)
         assert query(condor, other) == HELD
