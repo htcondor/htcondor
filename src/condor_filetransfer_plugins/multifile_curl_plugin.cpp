@@ -666,6 +666,13 @@ MultiFileCurlPlugin::DownloadFile( const std::string &url, const std::string &lo
 		if (r != CURLE_OK) {
 			fprintf(stderr, "Can't setopt CURLOPT_RANGE\n");
 		}
+    } else {
+        // The handle is reused, so clear any range left behind by an earlier
+        // resume or by ServerSupportsResume().
+        r = curl_easy_setopt( _handle, CURLOPT_RANGE, NULL );
+		if (r != CURLE_OK) {
+			fprintf(stderr, "Can't setopt CURLOPT_RANGE\n");
+		}
     }
 
     // Update some statistics
@@ -967,6 +974,20 @@ MultiFileCurlPlugin::ServerSupportsResume( const std::string &url ) {
     r = curl_easy_setopt( _handle, CURLOPT_RANGE, "0-0" );
 	if (r != CURLE_OK) {
 		fprintf(stderr, "Can't setopt CURLOPT_RANGE\n");
+		return 0;
+	}
+
+    // Discard the body of the response; otherwise it would be written to the
+    // partially downloaded file. InitializeCurlHandle() sets these options
+    // again before the next transfer.
+    r = curl_easy_setopt( _handle, CURLOPT_WRITEFUNCTION, &CurlWriteCallback );
+	if (r != CURLE_OK) {
+		fprintf(stderr, "Can't setopt CURLOPT_WRITEFUNCTION\n");
+		return 0;
+	}
+    r = curl_easy_setopt( _handle, CURLOPT_WRITEDATA, NULL );
+	if (r != CURLE_OK) {
+		fprintf(stderr, "Can't setopt CURLOPT_WRITEDATA\n");
 		return 0;
 	}
 
