@@ -114,6 +114,7 @@ class Status(Verb):
             "DAG_NodesTotal", "DAG_NodesDone", "DAG_NodesFailed", "DAG_NodesPostrun", "DAG_NodesPrerun", "DAG_NodesQueued", "DAG_NodesReady", "DAG_NodesUnready", "DAG_NodesFutile",
             # DAG job information
             "DAG_JobsSubmitted", "DAG_JobsIdle", "DAG_JobsHeld", "DAG_JobsRunning", "DAG_JobsCompleted",
+            "DAG_JobsTransferringInput", "DAG_JobsTransferringOutput", "DAG_JobsTransferQueued",
             # General DAG information
             "DAG_InRecovery", "DAG_Status", "DAG_AdUpdateTime"
         ]
@@ -170,15 +171,22 @@ class Status(Verb):
             if JobStatus[dag[0]['JobStatus']] == "HELD":
                 logger.info(f"Hold Reason: {dag[0]['HoldReason']}")
 
-        # Query for subjobs of this DAG that are in a file transfer state.
+        # DAGMan only advertises transfer counts when it is tracking them. These jobs are
+        # not included in DAG_JobsIdle or DAG_JobsRunning. Queued transfers are also counted
+        # as transferring input or output.
+        tracks_xfers = all(
+            attr in ad for attr in ["DAG_JobsTransferringInput", "DAG_JobsTransferringOutput", "DAG_JobsTransferQueued"]
+        )
+        n_xfer_queued = ad.get("DAG_JobsTransferQueued", 0)
+        n_xfer_input = ad.get("DAG_JobsTransferringInput", 0)
+        n_xfer_output = ad.get("DAG_JobsTransferringOutput", 0)
+
+        # Otherwise, query for subjobs of this DAG that are in a file transfer state.
         # TransferQueued, TransferringInput, and TransferringOutput are boolean attributes
         # set on the job ad (used by condor_q -io); JobStatus==6 is never actually set.
         # These jobs are likely already counted in DAG_JobsIdle or DAG_JobsRunning, so
         # they are shown as supplementary context rather than separate totals.
-        n_xfer_queued = 0
-        n_xfer_input = 0
-        n_xfer_output = 0
-        if ad.get('DAG_JobsSubmitted', 0) > 0:
+        if not tracks_xfers and ad.get('DAG_JobsSubmitted', 0) > 0:
             try:
                 xfer_jobs = schedd.query(
                     constraint=f"DAGManJobId == {dag_id} && (TransferQueued =?= true || TransferringInput =?= true || TransferringOutput =?= true)",
@@ -197,6 +205,8 @@ class Status(Verb):
         # Show some information about the jobs running under this DAG
         if ad.get('DAG_JobsSubmitted') != None:
             failed_jobs = ad.get('DAG_JobsSubmitted', 0) - ad.get('DAG_JobsIdle', 0) - ad.get('DAG_JobsHeld', 0) - ad.get('DAG_JobsRunning', 0) - ad.get('DAG_JobsCompleted', 0)
+            if tracks_xfers:
+                failed_jobs -= n_xfer_input + n_xfer_output
             logger.info(f"DAG has submitted {dag[0]['DAG_JobsSubmitted']} job(s), of which:")
             if ad.get('DAG_JobsIdle', 0) > 0:
                 logger.info(f"\t    {self.multi(ad.get('DAG_JobsIdle'))} submitted and waiting for resources.")

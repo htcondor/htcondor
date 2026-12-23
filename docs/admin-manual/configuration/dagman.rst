@@ -119,6 +119,13 @@ General
     per node with the *FAIL-FAST* and *WAIT* modes of the :dag-cmd:`TOLERANCE` command.
     This value defaults to ``True``.
 
+:macro-def:`DAGMAN_TRACK_JOB_TRANSFERS`
+    A boolean value that defaults to ``True``. When ``True``, DAGMan reports jobs
+    transferring input or output files separately from idle and running jobs, and
+    these jobs do not count towards :macro:`DAGMAN_MAX_JOBS_IDLE`. When ``False``,
+    these jobs are treated as idle and running respectively. Disabling this reduces
+    the number of events written to the DAG's ``*.nodes.log`` file.
+
 :macro-def:`DAGMAN_DEFAULT_APPEND_VARS`
     A boolean value that defaults to ``False``. When ``True``, variables
     parsed in the DAG file :dag-cmd:`VARS` line will be appended to the given Job
@@ -336,7 +343,9 @@ Throttling
     ``queue 5000`` and :macro:`DAGMAN_MAX_JOBS_IDLE` is set to 250, this will
     result in 5000 procs being submitted to the *condor_schedd*, not
     250; in this case, no further jobs will then be submitted by
-    :tool:`condor_dagman` until the number of idle procs falls below 250. The
+    :tool:`condor_dagman` until the number of idle procs falls below 250.
+    Held procs count as idle. Procs transferring files do not, unless
+    :macro:`DAGMAN_TRACK_JOB_TRANSFERS` is ``False``. The
     default value is 1000. To disable this limit, set the value to 0.
     This configuration option can be overridden by the
     :tool:`condor_submit_dag` **-maxidle** command-line argument (see

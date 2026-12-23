@@ -1,5 +1,11 @@
 *** 26.3.1 features
 
+- *condor_dagman* now tracks information about managed jobs doing input
+  and output file transfer. This also allows :tool:`condor_watch_q` to
+  track job transfers when watching *condor_dagman* jobs. This behavior
+  can disabled by setting :macro:`DAGMAN_TRACK_JOB_TRANSFERS` = ``False``.
+  :jira:`4167`
+
 - Set TCP socket option IP_BIND_ADDRESS_NO_PORT to allow for more shadows
   to run without *condor_shared_port* and to avoid problems with TIME_WAIT
   sockets on restart.
