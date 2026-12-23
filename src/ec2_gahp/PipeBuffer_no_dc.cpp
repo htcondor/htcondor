@@ -87,6 +87,11 @@ PipeBuffer::GetNextLine( char * buffer, int length ) {
 			} else if( c == '\r' && ! last_char_was_escape ) {
 				// Skip the \r; copy the partial line to the output buffer.
 				int amount = readBufferIndex - copyFromIndex;
+				if( copyToIndex + amount >= length ) {
+					dprintf( D_ALWAYS, "Output buffer too short, truncating.\n" );
+					buffer[ copyToIndex ] = '\0';
+					return false;
+				}
 				strncpy( &buffer[ copyToIndex ], & readBuffer[ copyFromIndex ], amount );
 				copyToIndex += amount;
 				copyFromIndex = readBufferIndex + 1;
