@@ -259,5 +259,15 @@ int main( int, char ** ) {
 	t = Sinful( few_spaces.c_str() );
 	REQUIRE( ! t.valid() );
 
+	// Optional V1 attributes must each have an '=' and a semicolon.
+	t = Sinful( "{[ p=\"IPv4\"; a=\"1.2.3.4\"; port=5; n=\"Internet\"; alias=\"foo\"; noUDP=true; ]}" );
+	REQUIRE( t.valid() );
+	REQUIRE( t.getAlias() != NULL && strcmp( t.getAlias(), "foo" ) == 0 );
+	REQUIRE( t.noUDP() );
+	t = Sinful( "{[ p=\"IPv4\"; a=\"1.2.3.4\"; port=5; n=\"Internet\"; alias= ]}" );
+	REQUIRE( ! t.valid() );
+	t = Sinful( "{[ p=\"IPv4\"; a=\"1.2.3.4\"; port=5; n=\"Internet\"; foo alias=\"bar\"; ]}" );
+	REQUIRE( ! t.valid() );
+
 	return 0;
 }
