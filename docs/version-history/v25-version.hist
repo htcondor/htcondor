@@ -8,6 +8,9 @@
 
 *** 25.0.18 bugs
 
+- Fixed a bug where "noop" jobs would not work properly.
+  :jira:`4166`
+
 - Fixed a bug where DAGMan could reuse the job ID of a ``NOOP`` node or
   a node skipped via ``PRE_SKIP`` after being restarted in recovery mode.
   This caused DAGMan to fail with an assertion error, and to keep failing
