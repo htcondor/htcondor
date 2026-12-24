@@ -2216,6 +2216,12 @@ Resource::claimWorklifeExpired() const
 	//This function evaulates to true if the claim has been alive
 	//for longer than the CLAIM_WORKLIFE expression dictates.
 
+	// An OCU's claim is meant to be held, even while idle, until the OCU
+	// is removed.
+	if( r_cur && r_cur->isOCU() ) {
+		return false;
+	}
+
 	if( r_cur && r_cur->activationCount() > 0 ) {
 		time_t ClaimWorklife = 0;
 
