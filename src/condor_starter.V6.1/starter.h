@@ -342,7 +342,20 @@ public:
 		 * this multi-starter.
 		 */
 	int numberOfJobs( void ) { return m_job_list.size(); };
-
+	#if 0
+	UserProc * firstTask() {
+		for (auto * job : m_reaped_job_list) { if (job->isTask()) return job; }
+		for (auto * job : m_job_list) { if (job->isTask()) return job; }
+		return nullptr;
+	}
+	#endif
+	UserProc * lastReapedTask() {
+		for (auto it = m_reaped_job_list.rbegin(); it != m_reaped_job_list.rend(); ++it) {
+			UserProc *job = *it;
+			if (job->isTask() && job->GetJobPid() > 0) { return job; }
+		}
+		return nullptr;
+	}
 	bool isGridshell( void ) const {return is_gridshell;};
 
 	bool hasEncryptedWorkingDir(void) { return has_encrypted_working_dir; }
@@ -463,6 +476,8 @@ protected:
 
 	bool m_deferred_job_update;
 
+	bool m_job_has_tasks{false};
+
 	bool recorded_job_exit_status{false};
 	int job_exit_status;
 
@@ -489,7 +504,7 @@ private:
 		   @see Starter::publishJobExitAd()
 		   @see UserProc::PublishUpdateAd()
 		*/
-	bool publishJobInfoAd(std::vector<UserProc * > *proc_list, ClassAd* ad);
+	bool publishJobInfoAd(std::vector<UserProc * > *proc_list, ClassAd* ad, bool final_update);
 
 		/*
 		  @param result Buffer in which to store fully-qualified user name of the job owner

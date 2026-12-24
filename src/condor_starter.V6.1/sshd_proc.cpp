@@ -29,6 +29,7 @@ extern class Starter *starter;
 
 SSHDProc::SSHDProc(ClassAd* job_ad, const std::string &sess, bool delete_ad) : VanillaProc(job_ad), session_dir(sess)
 {
+	name = strdup("ssh");
 	m_deleteJobAd = delete_ad;
 }
 

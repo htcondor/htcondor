@@ -35,6 +35,7 @@ class DockerProc : public VanillaProc {
 		virtual bool ShutdownFast();
 
 		virtual bool PublishUpdateAd( ClassAd * jobAd );
+		virtual void AccumulateUsage(UserProc * that);
 		virtual void PublishToEnv( Env * env );
 
 		virtual void SetupDockerSsh();
