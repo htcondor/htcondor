@@ -138,6 +138,11 @@
   when the submit was using late materialization in the *condor_schedd*.
   :jira:`4156`
 
+- Fixed a bug where the *condor_startd* applied :macro:`CLAIM_WORKLIFE` to the
+  claim held by an OCU, so that an OCU that had run a job would give up its
+  slot after 20 minutes, by default, and have to be matched again.
+  :jira:`4170`
+
 *** 26.0.4 bugs
 
 - Fixed a bug when Hierarchical Group quotas are enabled in the
