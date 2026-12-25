@@ -65,6 +65,10 @@ public:
 	// returns, Cancel_Pipe may free the PidEntry out from under us.
 	void watcher_done();
 
+	// called by the main thread once it sees pipeReady set, to wait
+	// until the PID-watcher has called watcher_done()
+	void wait_for_watcher_done();
+
 	// called from PID-watcher thread before WaitForMultipleObjects
 	virtual HANDLE pre_wait() = 0;
 

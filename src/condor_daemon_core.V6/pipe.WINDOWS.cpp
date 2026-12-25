@@ -113,6 +113,19 @@ void PipeEnd::watcher_done()
 	SetEvent(m_watched_event);
 }
 
+// Called by the main thread after it sees pipeReady set, and before it calls
+// the pipe's handler or WatchPid().  The watcher sets pipeReady shortly before
+// it clears watcherEvent and calls watcher_done().  If we re-watched the pipe
+// in between, those late writes would make it look unwatched, and a later
+// Cancel_Pipe would free it while the watcher was still using it.
+// The watcher takes no locks between setting pipeReady and watcher_done(), so
+// we use the raw WaitForSingleObject and keep holding Big_fat_mutex.
+void PipeEnd::wait_for_watcher_done()
+{
+	DWORD result = ::WaitForSingleObject(m_watched_event, INFINITE);
+	ASSERT(result == WAIT_OBJECT_0);
+}
+
 // this is called from Cancel_Pipe - it returns
 // when we know that there is no longer a PID-watcher
 // thread watching this PipeEnd and this PipeEnd
