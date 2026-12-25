@@ -2,6 +2,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "safe_fopen.h"
+
 /*
  * in: base64 encoded string with
  * out: 3 uncoded bytes
@@ -95,7 +97,9 @@ int main(int argc, char **argv) {
 	lastslash = strrchr(argv[1], '/');
 	dest = argv[2];
 
-	if(data && lastslash && (file = fopen(dest, "w"))) {
+	// Don't follow a symlink at the destination, and don't let the
+	// umask be the only thing deciding the file's permissions.
+	if(data && lastslash && (file = safe_fopen_wrapper(dest, "w", 0644))) {
 		rval = 4;
 
 		// Check for base64 encoding
