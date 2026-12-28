@@ -15,7 +15,7 @@
 
 import logging
 
-from adstash.mapping.common import ADSTASH_ONLY_KEY
+from adstash.mapping.common import ADSTASH_ONLY_KEY, IMMUTABLE_MAPPING_PARAMS
 
 
 def get_ignore_attrs(custom_mappings=None, custom_ignore_attrs=None, default_ignore_attrs=None) -> set:
@@ -68,6 +68,7 @@ def merge_properties(*properties_in: dict) -> dict:
     # Start with properties from the first argument
     flattened_properties_in = flatten_mapping_properties(properties_in[0])
     properties_out.update({k: v.copy() for k, v in flattened_properties_in.items()})
+    existing_fields = set(properties_out)
 
     # Merge the other properties, adding multi-fields when possible if there are conflicts
     for property_in in properties_in[1:]:
@@ -92,8 +93,8 @@ def merge_properties(*properties_in: dict) -> dict:
             # If the fields have the same type, merge additional properties
             if new_field_type == existing_field_type:
                 for key, value in mapping.items():
-                    if key == "format" and "format" in properties_out[field]:
-                        continue  # format is immutable on existing fields
+                    if field in existing_fields and key in IMMUTABLE_MAPPING_PARAMS:
+                        continue
                     properties_out[field][key] = value
                 continue
 

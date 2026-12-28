@@ -146,6 +146,18 @@ class TestMergeProperties:
         assert result["TransferInputStats"]["type"] == "nested"
         assert [r.levelname for r in caplog.records] == ["WARNING"]
 
+    def test_immutable_params_not_added_to_existing_fields(self):
+        """Regression: the search engine omits default values (e.g. index: true),
+        so immutable params must not be added to existing fields."""
+        existing = {"ErrorString": {"type": "text"}}
+        default = {
+            "ErrorString": {"type": "text", "norms": "false", "index": "false"},
+            "NewField": {"type": "text", "index": "false"},
+        }
+        result = merge_properties(existing, {}, default)
+        assert result["ErrorString"] == {"type": "text"}
+        assert result["NewField"] == default["NewField"]
+
     def test_requires_at_least_two_dicts(self):
         with pytest.raises(ValueError):
             merge_properties({"Owner": {"type": "keyword"}})
