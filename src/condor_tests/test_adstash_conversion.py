@@ -216,6 +216,20 @@ class TestNestedFieldCompat:
         assert doc["TransferInputStats_AsObject.CedarFilesCountTotal"] == 20
 
 
+class TestDeeplyNestedCase:
+    """#4c: Case is preserved at every depth inside a known object field"""
+
+    def test_grandchild_keeps_case(self, converter):
+        ad = {"ToE": {"SubAd": {"LeafAttr": "x"}}}
+        doc = converter.convert_ad_to_dict(ad, plain_dict=True)
+        assert doc == {"ToE.SubAd.LeafAttr": "x"}
+
+    def test_list_child_keeps_case(self, converter):
+        ad = {"ToE": {"SubList": [1]}}
+        doc = converter.convert_ad_to_dict(ad, plain_dict=True)
+        assert doc == {"ToE.SubList": "[1]"}
+
+
 class TestKnownAttrTypes:
     """#5: Known attrs are converted to the correct types"""
 

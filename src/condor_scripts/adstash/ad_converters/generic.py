@@ -321,7 +321,8 @@ class GenericClassAdConverter():
                     except Exception:
                         self.log_once(f"Failed to convert list in {attr} to JSON")
                         field_value = str(value)
-                    doc[field_name.lower()] = self.truncate(field_name.lower(), field_value)
+                    list_field_name = field_name if preserve_case else field_name.lower()
+                    doc[list_field_name] = self.truncate(list_field_name, field_value)
                 continue
 
             # 5. Handle objects separately
@@ -344,6 +345,8 @@ class GenericClassAdConverter():
                 else:  # Otherwise recursively convert it, flattening the namespace
                     if not known_mappings:  # Preserve original case if we don't know what this is
                         field_name = attr  # because it might match a dynamic template later.
+                    # Once inside a known object, keep preserving case at every depth
+                    preserve_child_case = preserve_case or known_mappings
                     if field_type is list:
                         # Push un-flattened dict for nested compat, and also
                         # flattened _AsObject so consumers can use dot notation
@@ -351,9 +354,9 @@ class GenericClassAdConverter():
                             doc[field_name] = json.loads(json.dumps(value, default=classad_json_serializer))
                         except Exception:
                             self.log_once(f"Failed to convert dict-like object in {attr} to JSON")
-                        doc.update(self.convert_ad_to_dict(value, f"{field_name}_AsObject", preserve_case=known_mappings, plain_dict=plain_dict))
+                        doc.update(self.convert_ad_to_dict(value, f"{field_name}_AsObject", preserve_case=preserve_child_case, plain_dict=plain_dict))
                     else:
-                        doc.update(self.convert_ad_to_dict(value, field_name, preserve_case=known_mappings, plain_dict=plain_dict))
+                        doc.update(self.convert_ad_to_dict(value, field_name, preserve_case=preserve_child_case, plain_dict=plain_dict))
                     continue  # Then at this point, this mapping is already done
 
             # 6. Handle everything else

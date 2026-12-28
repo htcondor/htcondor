@@ -156,6 +156,6 @@ class ElasticsearchInterface(SearchEngineInterface):
         client = self.get_handle()
 
         body = self.make_bulk_body(ads, metadata)
-        result = client.bulk(body=body, index=index, filter_path=["errors", "took", "items.*.index.error.**", "items.*.index.status"])
+        result = client.bulk(body=body, index=index, filter_path=["errors", "took", "items.*.error.**", "items.*.status"])
         n_errors = self.get_error_count(result, n_ads=len(ads), **kwargs)
         return {"success": len(ads)-n_errors, "error": n_errors}
