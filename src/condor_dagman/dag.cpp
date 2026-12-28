@@ -1223,7 +1223,7 @@ void Dag::ProcessFileTransferEvent(Node* node, const ULogEvent* event) {
 	if (!node) { return; }
 	ASSERT(event);
 
-	const FileTransferEvent* transferEvent = (const FileTransferEvent*)event;
+	const FileTransferEvent* transferEvent = static_cast<const FileTransferEvent*>(event);
 	const bool was_idle = node->GetProcIsIdle(event->proc);
 
 	switch (transferEvent->getType()) {
@@ -1264,7 +1264,7 @@ void Dag::ProcessCommonFilesEvent(Node* node, const ULogEvent* event) {
 	if (!node) { return; }
 	ASSERT(event);
 
-	const CommonFilesEvent* commonEvent = (const CommonFilesEvent*)event;
+	const CommonFilesEvent* commonEvent = static_cast<const CommonFilesEvent*>(event);
 	auto type = CommonFilesEventType::_from_string_nocase_nothrow(commonEvent->getType().c_str());
 	if (!type) { return; }
 
@@ -2809,7 +2809,8 @@ void Dag::DumpNodeStatus(bool held, bool removed) {
 		// tracking data rather than off the node status:  a node can be marked
 		// STATUS_ERROR while sibling procs are still queued (node job failure
 		// tolerance), and per-proc info is gone once Cleanup() has run.
-		JobStateCounts counts = node->CountJobStates();
+		JobStateCounts counts;
+		node->CountJobStates(counts);
 
 		if (node->IsJobTrackingDone()) {
 			// No per-job info once Cleanup() has run; use the counts recorded as each job terminated
@@ -3101,15 +3102,16 @@ JobStateCounts Dag::NumJobProcStates() const {
 
 	for (const auto* collection : all_nodes) {
 		for (const auto& node : *collection) {
-			const JobStateCounts counts = node->CountJobStates();
-			total += counts;
+			int old_held = total.held;
+			node->CountJobStates(total);
 
+			int node_held = total.held - old_held;
 			// Perform some sanity checks per Node
-			if (counts.held != node->GetJobsOnHold()) { // Held job procs check
+			if (node_held != node->GetJobsOnHold()) { // Held job procs check
 				debug_printf(DEBUG_NORMAL,
 				             "Warning: Number of counted held job processes (%d) is not equivalent to Node %s's internal count of "
 				             "held job processes count (%d).\n",
-				             counts.held, node->GetNodeName(), node->GetJobsOnHold());
+				             node_held, node->GetNodeName(), node->GetJobsOnHold());
 			}
 		}
 	}

@@ -120,11 +120,21 @@ General
     This value defaults to ``True``.
 
 :macro-def:`DAGMAN_TRACK_JOB_TRANSFERS`
-    A boolean value that defaults to ``True``. When ``True``, DAGMan reports jobs
-    transferring input or output files separately from idle and running jobs, and
-    these jobs do not count towards :macro:`DAGMAN_MAX_JOBS_IDLE`. When ``False``,
-    these jobs are treated as idle and running respectively. Disabling this reduces
-    the number of events written to the DAG's ``*.nodes.log`` file.
+    A boolean value that defaults to ``True``. When ``True``, DAGMan tracks jobs
+    transferring input or output files separately from idle and running jobs:
+
+    - Jobs transferring input are counted in :ad-attr:`DAG_JobsTransferringInput`
+      rather than :ad-attr:`DAG_JobsIdle`, and do not count towards
+      :macro:`DAGMAN_MAX_JOBS_IDLE`.
+    - Jobs transferring output are counted in :ad-attr:`DAG_JobsTransferringOutput`
+      rather than :ad-attr:`DAG_JobsRunning`.
+    - Jobs in either state that are waiting in the transfer queue are also counted
+      in :ad-attr:`DAG_JobsTransferQueued`.
+
+    When ``False``, previous behavior of jobs transferring input being considered
+    idle, and counting towards :macro:`DAGMAN_MAX_JOBS_IDLE`, while jobs transferring
+    output are considered running. Disabling this reduces the size of the DAG's
+    shared ``*.nodes.log`` file, since job transfer events are not written to it.
 
 :macro-def:`DAGMAN_DEFAULT_APPEND_VARS`
     A boolean value that defaults to ``False``. When ``True``, variables
@@ -344,7 +354,8 @@ Throttling
     result in 5000 procs being submitted to the *condor_schedd*, not
     250; in this case, no further jobs will then be submitted by
     :tool:`condor_dagman` until the number of idle procs falls below 250.
-    Held procs count as idle. Procs transferring files do not, unless
+    Held procs count towards this limit. Procs transferring input files do
+    not, since they have already been matched to a slot, unless
     :macro:`DAGMAN_TRACK_JOB_TRANSFERS` is ``False``. The
     default value is 1000. To disable this limit, set the value to 0.
     This configuration option can be overridden by the

@@ -2277,13 +2277,17 @@ rescue and be retained when a DAG is run via recovery mode.
     The total number of job processes submitted by all the nodes in the DAG.
 
 :classad-attribute-def:`DAG_JobsIdle`
-    The number of job processes currently idle within the DAG. 
+    The number of job processes currently idle within the DAG. Jobs transferring
+    input are counted in :ad-attr:`DAG_JobsTransferringInput` instead, unless
+    :macro:`DAGMAN_TRACK_JOB_TRANSFERS` is ``False``.
 
 :classad-attribute-def:`DAG_JobsHeld`
     The number of job processes currently held within the DAG.
 
 :classad-attribute-def:`DAG_JobsRunning`
-    The number of job processes currently executing within the DAG.
+    The number of job processes currently executing within the DAG. Jobs transferring
+    output are counted in :ad-attr:`DAG_JobsTransferringOutput` instead, unless
+    :macro:`DAGMAN_TRACK_JOB_TRANSFERS` is ``False``.
 
 :classad-attribute-def:`DAG_JobsTransferringInput`
     The number of job processes within the DAG that have started input transfer
@@ -2302,8 +2306,8 @@ rescue and be retained when a DAG is run via recovery mode.
     Not set when :macro:`DAGMAN_TRACK_JOB_TRANSFERS` is ``False``.
 
 :classad-attribute-def:`DAG_JobsCompleted`
-    The total number of job processes within the DAG that have successfully
-    completed.
+    The total number of job processes within the DAG that have completed,
+    including those that failed or were aborted.
 
 The following job ClassAd attributes appear in the job ClassAd for the
 :tool:`condor_dagman` job submitted under DAGMan. These values represent

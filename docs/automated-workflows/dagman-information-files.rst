@@ -243,11 +243,19 @@ or more:
 
     NODE_STATUS_FILE my.dag.status 30
 
-Jobs transferring files are not counted as idle or running. A job counts as
-transferring input until it starts executing, and ``JobProcsTransferQueued`` is
-how many of the transferring jobs are waiting in the transfer queue. If
-:macro:`DAGMAN_TRACK_JOB_TRANSFERS` is ``False``, the transfer counts are omitted
-and these jobs are counted as idle (input) or running (output).
+Jobs transferring files are counted separately from idle and running jobs:
+
+-  ``JobProcsTransferringInput``: Jobs that have started input transfer but are not
+   yet executing.
+-  ``JobProcsTransferringOutput``: Jobs transferring output.
+-  ``JobProcsTransferQueued``: Jobs from either count above that are waiting in the
+   transfer queue.
+
+A node with jobs transferring files and none running has a ``StatusDetails`` value
+such as ``transferring: 2 input, 1 output``.
+
+If :macro:`DAGMAN_TRACK_JOB_TRANSFERS` is ``False``, these counts are omitted. Jobs
+transferring input are then counted as idle, and jobs transferring output as running.
 
 .. _node-status-group-by-category:
 

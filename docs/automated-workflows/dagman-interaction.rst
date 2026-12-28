@@ -502,9 +502,10 @@ Throttling at DAG Submission
     The total number of idle jobs associated with nodes managed by DAGMan in the HTCondor
     queue at a time. If DAGMan submits jobs and goes over this limit then DAGMan will
     wait until the number of idle jobs under its management drops below this max value
-    prior to submitting ready nodes. This is specified either at submit time via
-    :tool:`condor_submit_dag`\s **-maxidle** option or via the configuration option
-    :macro:`DAGMAN_MAX_JOBS_IDLE`.
+    prior to submitting ready nodes. Jobs transferring input files are not considered
+    idle by default (see :macro:`DAGMAN_TRACK_JOB_TRANSFERS`). This limit is specified either
+    at submit time via :tool:`condor_submit_dag`\s **-maxidle** option or via the
+    configuration option :macro:`DAGMAN_MAX_JOBS_IDLE`.
 #. PRE/POST script:
     The total number of PRE and POST scripts DAGMan will execute at a time on the
     Access Point. These limits can either be specified via :tool:`condor_submit_dag`\s

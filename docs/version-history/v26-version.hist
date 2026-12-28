@@ -1,9 +1,12 @@
 *** 26.3.1 features
 
-- *condor_dagman* now tracks information about managed jobs doing input
-  and output file transfer. This also allows :tool:`condor_watch_q` to
-  track job transfers when watching *condor_dagman* jobs. This behavior
-  can disabled by setting :macro:`DAGMAN_TRACK_JOB_TRANSFERS` = ``False``.
+- *condor_dagman* now tracks jobs transferring input and output files
+  separately from idle and running jobs. As a result, jobs transferring
+  input no longer count towards :macro:`DAGMAN_MAX_JOBS_IDLE`, and jobs
+  transferring files are no longer included in :ad-attr:`DAG_JobsIdle` or
+  :ad-attr:`DAG_JobsRunning`. This also allows :tool:`condor_watch_q` to
+  show job transfers when watching *condor_dagman* jobs. To restore the
+  previous behavior, set :macro:`DAGMAN_TRACK_JOB_TRANSFERS` = ``False``.
   :jira:`4167`
 
 - Set TCP socket option IP_BIND_ADDRESS_NO_PORT to allow for more shadows
