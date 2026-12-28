@@ -3016,10 +3016,12 @@ addressIsMyself( const Sinful &addr )
 	// bare IP, and the broker and self tests in bypassOutboundCCBForTarget()
 	// compare IPs, so rewrite each entry as a sinful string with an IP, keeping
 	// the hostname as its alias.  An entry that does not parse or resolve is
-	// kept as written.
+	// kept as written; all_resolved is set to false if a hostname did not
+	// resolve, so the caller knows the result is worth computing again later.
 static std::string
-normalizeOutboundCCBAddress( const std::string &value )
+normalizeOutboundCCBAddress( const std::string &value, bool &all_resolved )
 {
+	all_resolved = true;
 	std::string result;
 	for( const auto &entry : StringTokenIterator( value, " " ) ) {
 		std::string normalized = entry;
@@ -3034,6 +3036,11 @@ normalizeOutboundCCBAddress( const std::string &value )
 					if( !broker.getAlias() ) {
 						broker.setAlias( host.c_str() );
 					}
+				} else {
+					dprintf( D_ALWAYS,
+						"Unable to resolve OUTBOUND_CCB_ADDRESS host '%s'; will try again on the next connect.\n",
+						host.c_str() );
+					all_resolved = false;
 				}
 			}
 			normalized = broker.getSinful();
@@ -3052,6 +3059,8 @@ normalizeOutboundCCBAddress( const std::string &value )
 	// changes are picked up; non-DaemonCore processes (tools) simply param once
 	// lazily.  Like the ALWAYS_REUSEADDR static in Sock::bind(), this assumes the
 	// connect path runs on the DaemonCore main thread, so no locking is needed.
+	// A result with a broker hostname that did not resolve is not cached: a DNS
+	// failure at the first connect must not disable the broker until reconfig.
 static std::string _outbound_ccb_address_cache;
 static bool _outbound_ccb_address_cached = false;
 
@@ -3061,8 +3070,9 @@ Sock::outboundCCBAddress()
 	if( !_outbound_ccb_address_cached ) {
 		std::string configured;
 		param( configured, "OUTBOUND_CCB_ADDRESS" );
-		_outbound_ccb_address_cache = normalizeOutboundCCBAddress( configured );
-		_outbound_ccb_address_cached = true;
+		bool all_resolved = true;
+		_outbound_ccb_address_cache = normalizeOutboundCCBAddress( configured, all_resolved );
+		_outbound_ccb_address_cached = all_resolved;
 	}
 	return _outbound_ccb_address_cache;
 }
