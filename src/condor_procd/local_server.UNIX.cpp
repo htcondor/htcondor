@@ -118,14 +118,14 @@ LocalServer::set_client_principal(const char* uid_str)
 	// so they can connect
 	//
 	if (my_uid == 0) {
-		if (chown(m_reader->get_path(), client_uid, (gid_t)-1) == -1) {
+		if (lchown(m_reader->get_path(), client_uid, (gid_t)-1) == -1) {
 			dprintf(D_ALWAYS,
 			        "LocalServer: chown error on %s: %s\n",
 			        m_reader->get_path(),
 			        strerror(errno));
 			return false;
 		}
-		if (chown(m_watchdog_server->get_path(), client_uid, (gid_t)-1) == -1) {
+		if (lchown(m_watchdog_server->get_path(), client_uid, (gid_t)-1) == -1) {
 			dprintf(D_ALWAYS,
 			        "LocalServer: chown error on %s: %s\n",
 			        m_watchdog_server->get_path(),

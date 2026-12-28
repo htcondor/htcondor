@@ -417,7 +417,7 @@ VolumeManager::MountFilesystem(const std::string &device_path, const std::string
         return false;
     }
 
-    if (-1 == chown(mountpoint.c_str(), get_user_uid(), get_user_gid())) {
+    if (-1 == lchown(mountpoint.c_str(), get_user_uid(), get_user_gid())) {
         err.pushf("VolumeManager", 14, "Failed to chown the new execute mount to user (errno=%d): %s",
                   errno, strerror(errno));
         return false;

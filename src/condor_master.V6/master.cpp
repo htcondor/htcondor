@@ -1979,7 +1979,7 @@ create_dirs_at_master_startup()
         if( stat( name.c_str(), &sbuf ) != 0 && errno == ENOENT ) {
 			// TODO: should we be calling mkdir_and_parents_if_neeed() instead of mkdir() ?
             if( mkdir( name.c_str(), dir.mode ) == 0 ) {
-                dummyGlobal = chown( name.c_str(), dir.uid, dir.gid );
+                dummyGlobal = lchown( name.c_str(), dir.uid, dir.gid );
                 dummyGlobal = chmod( name.c_str(), dir.mode ); // Override umask
             }
         }
