@@ -1675,8 +1675,6 @@ std::string Dag::GetWaitReason(const Node& node, const Dagman& dm) const {
 			reason = "Waiting for all other nodes to finish";
 		} else if (const int parents = node.NumWaitingParents(*this); parents > 0) {
 			formatstr(reason, "Waiting on %d parent%s", parents, parents == 1 ? "" : "s");
-		} else if (node.IsWaiting()) { // Only the internal join node has yet to finish
-			reason = "Waiting for DAGMan to process finished parents";
 		}
 		return reason;
 	}
@@ -3424,6 +3422,7 @@ bool Dag::Add(Node* node) {
 	}
 
 	_nodes.push_back(node);
+	if (node->IsJoinNode()) { _numJoinNodes++; }
 	return true;
 }
 
@@ -4154,6 +4153,7 @@ OwnedMaterials* Dag::RelinquishNodeOwnership(void) {
 	// 1. Copy the nodes
 	auto* nodes = new std::vector<Node*>(_nodes.begin(), _nodes.end());
 	_nodes.clear();
+	_numJoinNodes = 0;
 
 	// shove it into a packet and give it back
 	// 2. Hand off categories (and their string space name references)
@@ -4287,7 +4287,10 @@ void Dag::AssumeOwnershipofNodes(const std::string& spliceName, OwnedMaterials* 
 	// with the proper scope), so no per-node category fixup is required.
 
 	// 1c. Copy the nodes into _nodes.
-	for (i = 0; i < nodes->size(); i++) { _nodes.push_back((*nodes)[i]); }
+	for (i = 0; i < nodes->size(); i++) {
+		_nodes.push_back((*nodes)[i]);
+		if ((*nodes)[i]->IsJoinNode()) { _numJoinNodes++; }
+	}
 
 	// 2. Update our name hash to include the new nodes.
 	for (i = 0; i < nodes->size(); i++) {

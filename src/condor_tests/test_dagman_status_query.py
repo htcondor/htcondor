@@ -69,6 +69,7 @@ class TestDAGManStatusQuery:
     def test_dag(self, dagman):
         for result in [dagman.status(), dagman.status(dag=True)]:
             assert result["DAG_NodesTotal"] == len(NODES)
+            assert result["DAG_NodesJoin"] == 0
             assert result["DAG_NodesQueued"] == NUM_QUEUED
             assert result["DAG_NodesUnready"] == 1
             assert result["DAG_NodesReady"] == 1
@@ -222,6 +223,10 @@ def edge_dagman(default_condor, test_dir, path_to_python):
         for name, contents in EDGE_FILES.items():
             with open(name, "w") as f:
                 f.write(contents)
+        with open("splice.dag", "w") as f:
+            for name in ["P1", "P2", "KID1", "KID2"]:
+                f.write(node("JOB", name, never_runs))
+            f.write("PARENT P1 P2 CHILD KID1 KID2\n")
         with open(EDGE_DAG_FILENAME, "w") as f:
             f.write("CONFIG dagman.config\n")
             f.write(node("SERVICE", "MONITOR", never_runs))
@@ -230,6 +235,8 @@ def edge_dagman(default_condor, test_dir, path_to_python):
                 f.write(node("JOB", name, never_runs))
             f.write("PARENT P1 P2 P3 CHILD KID1 KID2\n")
             f.write("PARENT P1 CHILD KID1\n")
+            # Also has a join node
+            f.write("SPLICE S splice.dag\n")
             # PRE script succeeds, but the job can't be submitted
             f.write("JOB BAD does_not_exist.sub\n")
             f.write(f"SCRIPT PRE BAD {path_to_python} exit.py 0\n")
@@ -270,14 +277,18 @@ class TestDAGManStatusQueryEdgeCases:
         assert nodes["MONITOR"]["NodeType"] == "SERVICE"
 
     @pytest.mark.parametrize("name, parents", [
-        ("KID1", 3), # Join node and P1 directly (only counted once)
-        ("KID2", 3), # Join node only
+        ("KID1", 2), # Join node and P1 directly
+        ("KID2", 1), # Join node only (not the 3 parents it joins)
     ])
     def test_join_node(self, edge_dagman, name, parents):
         client, _ = edge_dagman
         ad = client.status(nodes=name)["Nodes"][name]
         assert ad["WaitingParents"] == parents
-        assert ad["WaitReason"] == f"Waiting on {parents} parents"
+        assert ad["WaitReason"] == f"Waiting on {parents} parent{'' if parents == 1 else 's'}"
+
+    def test_num_join_nodes(self, edge_dagman):
+        client, _ = edge_dagman
+        assert client.status()["DAG_NodesJoin"] == 2 # One in the DAG and one in the splice
 
     def test_submit_failure(self, edge_dagman):
         client, _ = edge_dagman

@@ -183,8 +183,8 @@ public:
 
 	// returns true if the job is waiting for other jobs to finish
 	bool IsWaiting() const { return (m_multiple_parents || m_parents != NO_ID) && !_parents_done; };
-	// number of parents this node is still waiting on. Internal join nodes are not counted, but
-	// rather the parents they are waiting on
+	// number of direct parents this node is still waiting on. An internal join node counts as
+	// one parent regardless of how many parents it is waiting on
 	int NumWaitingParents(const Dag& dag) const;
 	// visit child nodes calling the given function for each
 	int VisitChildren(Dag& dag, const std::function<int(Dag& dag, Node* me, Node* child)>& fn);

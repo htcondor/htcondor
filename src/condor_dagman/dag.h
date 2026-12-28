@@ -295,6 +295,7 @@ public:
 
 	int NumNodes(bool includeFinal) const;
 	int NumNodesDone(bool includeFinal) const;
+	inline int NumJoinNodes() const { return _numJoinNodes; } // Also included in NumNodes()
 	inline int NumNodesSubmitted() const { return _numNodesSubmitted; }
 	inline int NumNodesFailed() const { return _numNodesFailed; }
 	inline int NumNodesFutile() const { return _numNodesFutile; }
@@ -584,6 +585,7 @@ private:
 	DagStatus _altHaltStatus{DAG_STATUS_OK};
 	DAG::NodeStatusFmt _node_status_fmt{DAG::NodeStatusFmt::CLASSAD};
 
+	int _numJoinNodes{0}; // Number of internal nodes made to join multiple parents and children
 	int _numNodesDone{0}; // Number of nodes that have completed execution
 	int _numNodesFailed{0}; // Number of nodes that have failed (list of jobs/PRE/POST failed)
 	int _numNodesFutile{0}; // Number of nodes that can't run due to ancestor failing

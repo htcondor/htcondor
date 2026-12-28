@@ -86,6 +86,7 @@ static void insert_dag_stats(ClassAd& response, const Dagman& dm) {
 	const JobStateCounts counts = dm.dag->NumJobProcStates();
 
 	response.InsertAttr(ATTR_DAG_NODES_TOTAL, dm.dag->NumNodes(true));
+	response.InsertAttr("DAG_NodesJoin", dm.dag->NumJoinNodes()); // Included in the total
 	response.InsertAttr(ATTR_DAG_NODES_DONE, dm.dag->NumNodesDone(true));
 	response.InsertAttr(ATTR_DAG_NODES_PRERUN, dm.dag->PreRunNodeCount());
 	response.InsertAttr(ATTR_DAG_NODES_QUEUED, dm.dag->NumNodesSubmitted());
