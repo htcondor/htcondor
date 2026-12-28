@@ -4015,6 +4015,9 @@ void DaemonCore::Driver()
 					if (InterlockedExchange(&(pipeTable[i].pentry->pipeReady),0L))
 					{
 						// pipeReady flag was set by the pidwatcher thread.
+						// Wait for it to finish with this PidEntry before
+						// we call the handler or watch the pipe again.
+						pipeTable[i].pentry->pipeEnd->wait_for_watcher_done();
 						pipeTable[i].call_handler = true;
 					}
 #else
