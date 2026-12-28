@@ -45,11 +45,9 @@ $source =~ s!httpz:!http:!;
 $source =~ s!ftpz:!ftp:!;
 $source =~ s!filez:!file:!;
 
-my $command = "curl $source -o $destination";
-if( system( $command ) != 0 ) { exit( 1 ); }
+if( system( 'curl', '-o', $destination, '--', $source ) != 0 ) { exit( 1 ); }
 if( ! -e $destination ) { exit( 1 ); }
 
-$command = "gunzip $destination";
-if( system( $command) != 0 ) { exit( 1 ); }
+if( system( 'gunzip', '--', $destination ) != 0 ) { exit( 1 ); }
 
 exit( 0 );

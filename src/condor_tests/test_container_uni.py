@@ -20,7 +20,7 @@ def mock_singularity_file(test_dir):
     mock_singularity = """#!/bin/bash
 
 # ignore leading - options, except for --version
-while [[ "$1" =~ "-".* ]]
+while [[ "$1" == -* ]]
 do
 	if [ "$1" == "--version" ]
 	then
@@ -44,7 +44,7 @@ then
 	# Shift off the exec
 	shift
 
-	while [[ "$1" =~ "-".* ]]
+	while [[ "$1" == -* ]]
 	do
 		case $1 in
 		 -S)
