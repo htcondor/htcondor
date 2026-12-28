@@ -7,7 +7,7 @@ from typing import Tuple
 from pathlib import Path
 
 from adstash.interfaces.generic import GenericInterface
-from adstash.mapping.functions import get_default_mapping_properties, merge_properties, merge_dynamic_templates
+from adstash.mapping.functions import get_default_mapping_properties, merge_properties, merge_dynamic_templates, strip_adstash_only_templates
 from adstash.mapping import job, job_epoch, transfer_epoch
 from adstash.settings import SearchEngineSettings, calculate_field_limit
 
@@ -137,7 +137,7 @@ def init_index(ad_type: str, args: Namespace) -> None:
 
     ses = SearchEngineSettings(
         index_name=args.se_index_name,
-        mappings=mappings,
+        mappings=strip_adstash_only_templates(mappings),
         custom_settings=args.custom_index_settings or {},
     )
 
@@ -175,11 +175,13 @@ def setup_index(interface: GenericInterface, ad_type: str, args: Namespace) -> T
         mappings=mappings,
         custom_settings=args.custom_index_settings or {},
     )
-    # Now push updated mappings
+    # Now push updated mappings, leaving out templates that only
+    # the converter uses (the full mappings are returned for it)
+    se_mappings = strip_adstash_only_templates(mappings)
     if interface.is_search_engine:
         logging.info(f"Pushing computed index mappings to {interface.__class__.__name__}")
         try:
-            interface.update_mappings(active_index, mappings)
+            interface.update_mappings(active_index, se_mappings)
         except Exception as e:
             if "total fields" in str(e).lower() and "exceeded" in str(e).lower():
                 current_settings = interface.get_settings(active_index)
@@ -190,14 +192,14 @@ def setup_index(interface: GenericInterface, ad_type: str, args: Namespace) -> T
                     f"bumping to {new_limit} and retrying"
                 )
                 interface.update_settings(active_index, {"index.mapping.total_fields.limit": new_limit})
-                interface.update_mappings(active_index, mappings)
+                interface.update_mappings(active_index, se_mappings)
             else:
                 raise
     if args.se_log_mappings:
         log_mappings(
             interface_name=args.interface,
             log_dir=args.se_log_mappings_dir,
-            mappings=mappings,
+            mappings=se_mappings,
             settings=settings
         )
     return (mappings, settings,)
