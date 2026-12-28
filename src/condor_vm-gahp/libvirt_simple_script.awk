@@ -22,6 +22,167 @@ BEGIN {
     arch_cmd = "arch"
     arch_cmd | getline arch
     close(arch_cmd)
+
+    # Where VNC console sockets go when the job has no HTCondor-owned
+    # directory of its own; see vnc_socket_prepare.
+    vnc_root = "/run/condor-vm-vnc"
+}
+
+# Quotes s as one word for /bin/sh.
+function shell_quote(s)
+{
+    gsub(/'/, "'\\''", s)
+    return "'" s "'"
+}
+
+# Runs cmd, returning its first line of output.
+function first_line(cmd,    line)
+{
+    line = ""
+    cmd | getline line
+    close(cmd)
+    return line
+}
+
+# The user QEMU runs as: libvirt's qemu.conf "user", else the
+# distribution's default.
+function qemu_user(    conf, line, u)
+{
+    u = ""
+    conf = "/etc/libvirt/qemu.conf"
+    while((getline line < conf) > 0)
+    {
+	if(line ~ /^[ \t]*user[ \t]*=/)
+	{
+	    sub(/^[ \t]*user[ \t]*=[ \t]*"?/, "", line)
+	    sub(/"?[ \t]*(#.*)?$/, "", line)
+	    u = line
+	}
+    }
+    close(conf)
+    sub(/^\+/, "", u)
+    if(u == "")
+    {
+	if(system("id -u qemu >/dev/null 2>&1") == 0)
+	    u = "qemu"
+	else if(system("id -u libvirt-qemu >/dev/null 2>&1") == 0)
+	    u = "libvirt-qemu"
+	else
+	    u = "root"
+    }
+    return u
+}
+
+function vnc_fail(msg)
+{
+    print "VNC console disabled: " msg > "/dev/stderr"
+    print "VNC console disabled: " msg >>debug_file
+    return ""
+}
+
+# The directory for a VM's socket when the starter gave the job no
+# directory of its own that the job cannot write: one per VM under
+# vnc_root, recording the working directory it belongs to.  Returns ""
+# on failure.
+function vnc_fallback_dir(workdir,    d, dir)
+{
+    if(system("mkdir -p " shell_quote(vnc_root) " && chmod 0711 " shell_quote(vnc_root)) != 0)
+	return ""
+
+    # Remove the directories of VMs whose working directory is gone.
+    # One without a record yet may belong to a VM starting right now.
+    while(("ls " shell_quote(vnc_root) " 2>/dev/null" | getline d) > 0)
+    {
+	if(d !~ /^vm\.[A-Za-z0-9]+$/)
+	    continue
+	d = vnc_root "/" d
+	if(system("test -s " shell_quote(d "/workdir") " && ! test -d \"$(cat " shell_quote(d "/workdir") ")\"") == 0)
+	    system("rm -rf " shell_quote(d))
+    }
+    close("ls " shell_quote(vnc_root) " 2>/dev/null")
+
+    dir = first_line("mktemp -d " shell_quote(vnc_root "/vm.XXXXXXXX"))
+    if(dir != "")
+    {
+	print workdir > (dir "/workdir")
+	close(dir "/workdir")
+    }
+    return dir
+}
+
+# Prepares the VNC console's Unix socket for the VM whose working
+# directory is workdir, and returns the socket's path, or "" if the
+# console cannot be offered.
+#
+# QEMU creates the socket as the user libvirt runs it as, in a
+# root-owned directory the job cannot write.  An ACL on that directory
+# lets QEMU's user create the socket, and a default ACL gives the job's
+# UID, the owner of the working directory, read and write on the
+# socket, and nobody else any access.  Nothing here changes the
+# ownership of a path the job could have replaced.
+#
+# The directory is vnc/ in the HTCondor-owned htcondor/ directory
+# beside the job's scratch directory (STARTER_NESTED_SCRATCH), which
+# the starter removes with the rest of the job's directory.  Without
+# one, it is a directory under vnc_root.
+#
+# The job finds the socket through two entries in its working
+# directory, both written as the job's user: vnc.sock, a symbolic link
+# to the socket, and vnc.sock.path, which holds the socket's absolute
+# path, for when the working directory's path is too long for a Unix
+# socket address.
+function vnc_socket_prepare(workdir,    ids, n, uid, gid, slotdir, dir, sock, qemu, as_user)
+{
+    if(workdir == "")
+	return vnc_fail("VM_WORKING_DIR is not set")
+
+    n = split(first_line("stat -c '%u %g' " shell_quote(workdir) " 2>/dev/null"), ids, " ")
+    uid = ids[1]
+    gid = ids[2]
+    if(n != 2 || uid !~ /^[0-9]+$/ || gid !~ /^[0-9]+$/ || uid == 0)
+	return vnc_fail("cannot tell the job's user from the owner of " workdir)
+
+    qemu = qemu_user()
+    if(qemu !~ /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/)
+	return vnc_fail("cannot tell which user QEMU runs as")
+
+    dir = ""
+    slotdir = workdir
+    # Use htcondor/ only if neither it nor its parent is the job's.
+    if(sub(/\/scratch$/, "", slotdir) && length(slotdir "/htcondor/vnc/vnc.sock") <= 100 &&
+       system("test -d " shell_quote(slotdir "/htcondor") " && ! test -L " shell_quote(slotdir "/htcondor") \
+	      " && ! stat -c %u " shell_quote(slotdir) " " shell_quote(slotdir "/htcondor") \
+	      " | grep -qx " shell_quote(uid)) == 0)
+    {
+	dir = slotdir "/htcondor/vnc"
+	if(system("rm -rf " shell_quote(dir) " && mkdir " shell_quote(dir)) != 0)
+	    return vnc_fail("cannot create " dir)
+    }
+    else
+    {
+	dir = vnc_fallback_dir(workdir)
+	if(dir == "")
+	    return vnc_fail("cannot create a directory in " vnc_root)
+    }
+    sock = dir "/vnc.sock"
+
+    if(system("chmod 0711 " shell_quote(dir) " && setfacl -m " \
+	      shell_quote("u:" qemu ":rwx,d:u::rw,d:u:" uid ":rw,d:g::-,d:m::rw,d:o::-") " " shell_quote(dir)) != 0)
+    {
+	system("rm -rf " shell_quote(dir))
+	return vnc_fail("cannot set a default ACL on " dir " (is setfacl installed, and does its file system support ACLs?)")
+    }
+
+    as_user = "setpriv --reuid=" uid " --regid=" gid " --clear-groups -- "
+    if(system(as_user "ln -sfn " shell_quote(sock) " " shell_quote(workdir "/vnc.sock")) != 0 ||
+       system(as_user "sh -c " shell_quote("printf '%s\\n' \"$1\" > \"$2\"") " sh " \
+	      shell_quote(sock) " " shell_quote(workdir "/vnc.sock.path")) != 0)
+    {
+	print "VNC console socket is " sock ", but it could not be published in " workdir > "/dev/stderr"
+    }
+
+    print "VNC console socket: " sock >>debug_file
+    return sock
 }
 
 # The idea here is to collect the job attributes as they are passed to
@@ -128,10 +289,20 @@ END {
     print "<devices>" ;
     print "<console type='pty'><source path='/dev/ptmx'/></console>" ;
 
-    # Check VNC settings 
-    if(attrs["JobVMVNCConsole"] == "true")
+    # VNC console: by default on a Unix socket only the job's user can
+    # connect to (see vnc_socket_prepare); with VM_VNC_LISTEN = tcp, on
+    # a loopback TCP port libvirt chooses.
+    if(attrs["JobVMVNCConsole"] == "true" && tolower(attrs["VMPARAM_VNC_Listen"]) == "tcp")
     {
-      print "<graphics type='vnc' port='-1' autoport='yes' keymap='en-us'/>" ;
+	print "<graphics type='vnc' port='-1' autoport='yes' listen='127.0.0.1' keymap='en-us'/>" ;
+    }
+    else if(attrs["JobVMVNCConsole"] == "true")
+    {
+	vnc_socket = vnc_socket_prepare(attrs["VM_WORKING_DIR"])
+	if(vnc_socket != "")
+	{
+	    print "<graphics type='vnc' keymap='en-us'><listen type='socket' socket='" vnc_socket "'/></graphics>" ;
+	}
     }
 
     # To see full input ad to script set D_FULLDEBUG

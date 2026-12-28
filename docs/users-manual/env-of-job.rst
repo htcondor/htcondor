@@ -621,6 +621,17 @@ is given, HTCondor may match the job with a machine that enables
 networking, and further, the choice of networking type is determined by
 the machine's configuration.
 
+A VNC console for the virtual machine's display is enabled with the
+command
+
+.. code-block:: condor-submit
+
+    vm_vnc = true
+
+While the job runs, the console is the Unix socket ``vnc.sock`` in the
+job's scratch directory, which only the job's user can connect to; see
+:subcom:`vm_vnc[definition]`.
+
 Modified disk images are transferred back to the machine from which the
 job was submitted as the **vm** universe job completes. Job completion
 for a **vm** universe job occurs when the virtual machine is shut down,
