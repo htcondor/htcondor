@@ -1,5 +1,18 @@
 *** 25.15.18 bugs
 
+- Fixed bugs introduced in 25.14.1 in :tool:`condor_adstash` that caused
+  incompatibilities with search engine indices created by earlier versions,
+  particularly where "nested" ClassAds had been mapped to ``nested`` fields.
+  When writing a single ClassAd object to a ``nested`` field, :tool:`condor_adstash`
+  also writes to a similarly named ``object`` field with an ``_AsObject`` suffix,
+  which can then be queried using dot notation
+  (e.g. ``TransferInputStats_AsObject.CedarFilesCountTotal``).
+  File counts and byte totals in transfer statistics are now stored as
+  integers (``long``) if their associated fields have not already been mapped
+  (e.g. as ``float``).
+  Fixed counting and reporting of rejected documents.
+  :jira:`4099`
+
 - Fixed a bug introduced in 25.14.1 in the python bindings
   :py:meth:`htcondor2.Negotiator.getPriorities` and :py:meth:`htcondor2.Negotiator.getResourceUsage`.
   When more than nine records were returned by the *condor_negotiator*,
