@@ -304,7 +304,7 @@ VanillaProc::StartJob()
 		if (fi.cgroup_active) {
 			int interval = param_integer("CGROUP_POLLING_INTERVAL", 5);
 			procFamilyTimerId = daemonCore->Register_Timer( 0, interval,
-				(TimerHandlercpp)&VanillaProc::pollFamilyUsage, "cgroup usage poller", this );
+				[this](int timerID) -> void { this->pollFamilyUsage(timerID); }, "cgroup usage poller");
 		}
 	}
 
@@ -380,7 +380,7 @@ void Starter::SetupProcessTracking(FamilyInfo & fiOut, UserProc* up, int64_t & m
 // in the Starter's table of cgroup names by suffix. If cgroups are not enabled,
 // or not available, the table of cgroup names by suffix will end up with entries
 // that map the suffix to nullptr. This indicates that cgroups are not being used, and is not an error.
-const char * Starter::ChooseCGroup(FamilyInfo & fi, int job_universe, const std::string & suffix)
+const char * Starter::ChooseCGroup(FamilyInfo & fi, [[maybe_unused]] int job_universe, const std::string & suffix)
 {
 	auto [itr, inserted] = m_cgroup_names.emplace(suffix,nullptr);
 	auto & cgroup_cstr = itr->second;

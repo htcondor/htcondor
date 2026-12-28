@@ -362,13 +362,13 @@ are separated by a single space character.
     :ad-attr:`UserLog` or one of the following meta events:
 
         - **PRE_SCRIPT_STARTED**: Node PRE script began execution
-        - **PRE_SCRIPT_STARTED**: Node PRE script exited with zero exit code
+        - **PRE_SCRIPT_SUCCESS**: Node PRE script exited with zero exit code
         - **PRE_SCRIPT_FAILURE**: Node PRE script exited with non-zero exit code
         - **SUBMIT_FAILURE**: Node failed to submit job list
         - **JOB_SUCCESS**: Node job list completed successfully (i.e. all jobs exited with code zero)
         - **JOB_FAILURE**: Node job list completed with failure (i.e. some number of jobs had non-zero exit code)
         - **POST_SCRIPT_STARTED**: Node POST script began execution
-        - **POST_SCRIPT_STARTED**: Node POST script exited with zero exit code
+        - **POST_SCRIPT_SUCCESS**: Node POST script exited with zero exit code
         - **POST_SCRIPT_FAILURE**: Node POST script exited with non-zero exit code
 
     The *CondorId* is the node job's :ad-attr:`ClusterId` and :ad-attr:`ProcId`.

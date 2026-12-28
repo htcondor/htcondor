@@ -171,9 +171,9 @@ view of routed jobs, as this example shows:
 
     $ condor_router_q -S
        JOBS ST Route      GridResource
-         40  I Site1      site1.edu/jobmanager-condor
-         10  I Site2      site2.edu/jobmanager-pbs
-          2  R Site3      condor submit.site3.edu condor.site3.edu
+         40  I Site1      site1.example.net/jobmanager-condor
+         10  I Site2      site2.example.net/jobmanager-pbs
+          2  R Site3      condor ap1.example.org cm.example.org
 
 :tool:`condor_router_history` summarizes the history of routed jobs, as this
 example shows:
@@ -242,13 +242,13 @@ will be considered in the order given by this configuration variable.
     @rt
 
     JOB_ROUTER_ROUTE_Site2 @=rt
-      GridResource = "arc site2.edu"
+      GridResource = "arc site2.example.net"
       SET ArcRte = "ENV/PROXY"
     @rt
 
     JOB_ROUTER_ROUTE_CondorSite @=rt
       MaxIdleJobs = 20
-      GridResource = "condor submit.site3.edu cm.site3.edu"
+      GridResource = "condor ap1.example.org cm.example.org"
       SET remote_jobuniverse = 5
     @rt
 

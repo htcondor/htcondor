@@ -20,7 +20,7 @@ of the flocking mechanism. Flocking only works when the remote pool is
 also an HTCondor pool.
 
 Glidein is the technique where *condor_startds* are submitted as jobs to 
-some remote batch systems, and configured with report to, and expand the
+some remote batch systems, and configured to report to and expand the
 local HTCondor batch system.  We call these jobs that run startds "pilot
 jobs", to distinguish them from the "payload jobs" which run the real user's
 domain work.  HTCondor itself does not provide an implementation of glidein,

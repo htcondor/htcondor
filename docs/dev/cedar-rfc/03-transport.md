@@ -28,9 +28,9 @@ param   := key "=" value          ; value is percent-encoded
 Examples:
 
 ```
-<128.104.100.22:9618>
-<[2607:f388::1]:9618?alias=cm.example.edu>
-<128.104.100.22:9618?sock=schedd_1234&PrivNet=cluster>
+<192.0.2.10:9618>
+<[2001:db8::10]:9618?alias=cm.example.com>
+<192.0.2.43:9618?sock=schedd_1234&PrivNet=cluster>
 <192.0.2.1:9618?ccbid=203.0.113.5:9618%23742&sock=startd>
 ```
 
@@ -242,15 +242,15 @@ deployment's threat model (the broker necessarily learns it).
 
 ### 3.4.4 Worked Example
 
-A startd on `worker-01` (private address `10.0.0.17`, behind NAT)
+A startd on `ep1` (private address `192.0.2.101`, behind NAT)
 registers with a broker at `203.0.113.5:9618`; later a schedd at
-`198.51.100.7:9618` connects to it. The ads below are shown in ClassAd
+`198.51.100.43:9618` connects to it. The ads below are shown in ClassAd
 text; on the wire each is serialized per Chapter 2.
 
 **Registration.** Startd → broker, command `CCB_REGISTER` (67):
 
 ```
-[ Name = "startd worker-01.example.net" ]
+[ Name = "startd ep1.example.com" ]
 ```
 
 Broker → startd, on the same (now persistent) connection:
@@ -265,7 +265,7 @@ The startd then advertises itself to the collector with a sinful string
 carrying the contact (`#` percent-encoded as `%23`):
 
 ```
-<10.0.0.17:9618?ccbid=203.0.113.5:9618%23742&addrs=10.0.0.17-9618>
+<192.0.2.101:9618?ccbid=203.0.113.5:9618%23742&addrs=192.0.2.101-9618>
 ```
 
 If the registration connection later breaks, the startd re-registers
@@ -278,28 +278,28 @@ listens on its own address, generates a fresh connect id, and sends
 
 ```
 [ CCBID     = "203.0.113.5:9618#742";
-  MyAddress = "<198.51.100.7:9618?addrs=198.51.100.7-9618>";
+  MyAddress = "<198.51.100.43:9618?addrs=198.51.100.43-9618>";
   ClaimId   = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678";
-  Name      = "schedd submit.example.net" ]
+  Name      = "schedd ap1.example.org" ]
 ```
 
 The broker forwards over the registration connection:
 
 ```
 [ Command   = 68;
-  MyAddress = "<198.51.100.7:9618?addrs=198.51.100.7-9618>";
+  MyAddress = "<198.51.100.43:9618?addrs=198.51.100.43-9618>";
   ClaimId   = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678";
   RequestID = "3151";
-  Name      = "schedd submit.example.net" ]
+  Name      = "schedd ap1.example.org" ]
 ```
 
-**Reverse connect.** The startd dials `198.51.100.7:9618` and sends, as
+**Reverse connect.** The startd dials `198.51.100.43:9618` and sends, as
 the first command on that socket, `CCB_REVERSE_CONNECT` (69) followed by:
 
 ```
 [ ClaimId   = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678";
   RequestID = "3151";
-  MyAddress = "<10.0.0.17:9618?ccbid=203.0.113.5:9618%23742&addrs=10.0.0.17-9618>" ]
+  MyAddress = "<192.0.2.101:9618?ccbid=203.0.113.5:9618%23742&addrs=192.0.2.101-9618>" ]
 ```
 
 The schedd checks `ClaimId` against the connect id it generated — a

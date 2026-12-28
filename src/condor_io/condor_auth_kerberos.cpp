@@ -1145,7 +1145,7 @@ int Condor_Auth_Kerberos :: init_kerberos_context()
 
     if ((code = krb5_auth_con_setflags_ptr(krb_context_, 
                                       auth_context_, 
-                                      KRB5_AUTH_CONTEXT_DO_SEQUENCE))) {
+                                      (KRB5_AUTH_CONTEXT_DO_TIME|KRB5_AUTH_CONTEXT_DO_SEQUENCE)))) {
         goto error;
     }
         

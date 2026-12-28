@@ -82,13 +82,13 @@ Vacate a machine in a different pool:
 
 .. code-block:: console
 
-    $ condor_vacate -pool condor.cae.wisc.edu -name cae17
+    $ condor_vacate -pool cm.example.org -name ep1.example.org
 
 Vacate all machines matching a constraint:
 
 .. code-block:: console
 
-    $ condor_vacate -constraint 'Machine == "exec-*.example.com"'
+    $ condor_vacate -constraint 'Machine == "ep*.example.com"'
 
 See Also
 --------

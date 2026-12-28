@@ -32,15 +32,16 @@ class StagingDirectory {
 
 	protected:
 
+		// For creating and populating a staging directory.
 		StagingDirectory(
 			const std::filesystem::path & d,
 			const std::string & c
-		) : parentDir(d), catalogName(c) { stagingDir = d / c; }
+		) : catalogName(c) { stagingDir = d / c; }
 
+		// For mapping a populated staging directory.
 		StagingDirectory(
 			const std::string & s
 		) : stagingDir(s) {
-			parentDir = stagingDir.parent_path();
 			catalogName = stagingDir.filename().string();
 		}
 
@@ -66,7 +67,6 @@ class StagingDirectory {
 		) = 0;
 
 
-		std::filesystem::path parentDir;
 		std::string catalogName;
 		std::filesystem::path stagingDir;
 };
@@ -81,7 +81,7 @@ class StagingDirectoryFactory {
 		std::unique_ptr<StagingDirectory> make(
 			const std::filesystem::path & directory,
 			const std::string & catalogName
-		) const	;
+		) const;
 
 		std::unique_ptr<StagingDirectory> make(
 			const std::string & stagingDirectory

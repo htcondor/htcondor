@@ -101,6 +101,8 @@ class ClassAdJsonParser
 		// lexical analyser for parser
 		Lexer	lexer;
 
+		int depth{0};
+
 		// mutually recursive parsing functions
 		bool parseExpression( ExprTree*&, bool=false);
 		bool parseClassAd( ClassAd&, bool=false);

@@ -124,10 +124,10 @@ Examples
 
 .. code-block:: console
 
-    $ condor_qusers -name north.cs.wisc.edu -pool condor.cs.wisc.edu
-    Print users from AP north.cs.wisc.edu in the condor.cs.wisc.edu pool
-    $ condor_qusers -name perdita
-    Print users from AP perdita in the local pool
+    $ condor_qusers -name ap1.example.org -pool cm.example.org
+    Print users from AP ap1.example.org in the cm.example.org pool
+    $ condor_qusers -name ap1
+    Print users from AP ap1 in the local pool
     % condor_qusers -add bob
     Add user bob to the local AP
     % condor_qusers -disable bob -reason "talk to admin"

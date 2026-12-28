@@ -496,10 +496,15 @@ SpooledJobFiles::removeClusterSpooledFiles(int cluster, const char * submit_dige
 		}
 	}
 
-	// if a submit digest filename was supplied, and the file is in the spool directory
-	// try and delete the submit digest.
+	// if a submit digest filename was supplied, and it is the spooled digest of this cluster
+	// try and delete the submit digest.  The filename comes from a job attribute that the
+	// owner of the cluster can change, so it is not enough for it to begin with the name of
+	// the cluster's spool directory: <spool>/<cluster>/../<anything> does, and so does
+	// <spool>/<cluster>0/<anything>.
 	//
-	if (submit_digest && starts_with_ignore_case(submit_digest, parent_path)) {
+	std::string spooled_digest;
+	GetSpooledSubmitDigestPath(spooled_digest, cluster);
+	if (submit_digest && MATCH == strcasecmp(submit_digest, spooled_digest.c_str())) {
 		if( unlink( submit_digest ) == -1 ) {
 			if( errno != ENOENT ) {
 				dprintf(D_ALWAYS,"Failed to remove %s: %s (errno %d)\n",

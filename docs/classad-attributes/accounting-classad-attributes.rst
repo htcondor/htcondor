@@ -2,7 +2,7 @@ Accounting ClassAd Attributes
 =============================
 
 The `condor_negotiator` keeps information about each submitter and group
-in accounting ads that are also sent to the `condor_collector`.  Th
+in accounting ads that are also sent to the `condor_collector`.  The
 `condor_userprio` command queries and displays these ads.  For example,
 to see the full set of raw accounting ads, run the command:
 
@@ -32,12 +32,11 @@ to see the full set of raw accounting ads, run the command:
     A boolean which is true if this record represents an accounting group
 
 :classad-attribute-def:`LastUsageTime`  
-    The unix epoch time, in seconds, when this submitter last had
-    claimed resources.
+    The unix epoch time, in seconds, when this submitter last claimed resources.
 
 :classad-attribute-def:`Name`
     The fully qualified name of the user or accounting group. It will be
-    of the form ``name@submit.domain``.
+    of the form ``user@domain``, for example ``alice@example.com``.
 
 :classad-attribute-def:`Priority`
     The current effective priority of this user.

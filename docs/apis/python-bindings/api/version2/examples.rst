@@ -183,8 +183,8 @@ a slot, you would get the address of that *condor_startd*.
 
 In Version 23.9.6, :macro:`ENABLE_STARTD_DAEMON_AD` became enabled by default, and the
 *condor_startd* now also advertises an ad about the whole machine.  When
-talking to collectors so configured, the ``name`` parameter must be name of
-the daemon, which defaults to the full-qualified domain name; the query will
+talking to collectors so configured, the ``name`` parameter must be the name of
+the daemon, which defaults to the fully-qualified domain name; the query will
 not return slot ads.
 
 In either case, the :ad-attr:`Machine[type=machine]` attribute will be the fully-qualified
@@ -203,7 +203,7 @@ For earlier versions, something like the following will work.
 
 
     c = htcondor2.Collector()
-    query = "'Machine == 'ep.condor.example'"
+    query = "'Machine == 'ep1.example.com'"
     # The current locate projection.
     projection = ['Name', 'Machine', 'AddressV1', 'MyAddress', 'CondorVersion', 'CondorPlatform']
     r = c.query( htcondor2.AdType.Startd, query, projection )

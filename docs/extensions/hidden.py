@@ -2,7 +2,6 @@ import os
 
 from docutils.parsers.rst import Directive
 from docutils.parsers.rst import directives
-from docutils import nodes
 
 from htc_helpers import warn
 
@@ -30,17 +29,15 @@ class HiddenSection(Directive):
             if version <= RELEASE_VERSION:
                 warn(f"{env.docname}:{self.lineno} | Hidden section labeled for v{self.arguments[0]} release... currently v{env.config.release}")
 
-        info = list()
-
         # Check if we should actually parse the contents for display or hide
         if os.getenv(HIDE_ENV_VAR, "False") not in ["True", "true", "1"]:
-            text = '\n'.join(self.content)
-            node = nodes.container(text)
-            self.add_name(node)
-            self.state.nested_parse(self.content, self.content_offset, node, match_titles=True)
-            info.append(node)
+            # Parse the contents as if they were written directly in the page (like
+            # the include directive does) rather than into a separate node, because
+            # section headings can only be used in the former.
+            source, _ = self.state_machine.get_source_and_line(self.lineno)
+            self.state_machine.insert_input(self.content, source)
 
-        return info
+        return []
 
 def setup(app):
     """Setup sphinx to know of this directive"""

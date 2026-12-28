@@ -82,7 +82,7 @@ queued in the local scheduler. An example of the output from :tool:`condor_q` is
 
     $ condor_q
 
-    -- Schedd: submit.chtc.wisc.edu : <127.0.0.1:9618?... @ 12/31/69 23:00:00
+    -- Schedd: ap1.example.com : <127.0.0.1:9618?... @ 12/31/69 23:00:00
     OWNER    BATCH_NAME    SUBMITTED   DONE   RUN    IDLE   HOLD  TOTAL JOB_IDS
     nemo     batch23       4/22 20:44      _      _      _      1      _ 3671850.0
     nemo     batch24       4/22 20:56      _      _      _      1      _ 3673477.0
@@ -106,7 +106,7 @@ per job.  The -nobatch option to :tool:`condor_q` does this, and output might lo
 
     $ condor_q -nobatch
 
-    -- Schedd submit.chtc.wisc.edu : <127.0.0.1:9618?...
+    -- Schedd ap1.example.com : <127.0.0.1:9618?...
     ID          OWNER        SUBMITTED     RUN_TIME ST PRI SIZE CMD
     1297254.0   nemo         5/31 18:05  14+17:40:01 R  0   7.3  condor_dagman
     1297255.0   nemo         5/31 18:05  14+17:39:55 R  0   7.3  condor_dagman
@@ -162,22 +162,22 @@ You can also find all the machines that are running your job through the
 :tool:`condor_status` command.
 :index:`condor_status<single: condor_status; example>`\ For example, to find
 all the machines that are running jobs submitted by
-``breach@cs.wisc.edu``, type:
+``alice@example.com``, type:
 
 .. code-block:: console
 
-    $ condor_status -constraint 'RemoteUser == "breach@cs.wisc.edu"'
+    $ condor_status -constraint 'RemoteUser == "alice@example.com"'
 
     Name       Arch     OpSys        State      Activity   LoadAv Mem  ActvtyTime
 
-    alfred.cs. INTEL    LINUX        Claimed    Busy       0.980  64    0+07:10:02
-    biron.cs.w INTEL    LINUX        Claimed    Busy       1.000  128   0+01:10:00
-    cambridge. INTEL    LINUX        Claimed    Busy       0.988  64    0+00:15:00
-    falcons.cs INTEL    LINUX        Claimed    Busy       0.996  32    0+02:05:03
-    happy.cs.w INTEL    LINUX        Claimed    Busy       0.988  128   0+03:05:00
-    istat03.st INTEL    LINUX        Claimed    Busy       0.883  64    0+06:45:01
-    istat04.st INTEL    LINUX        Claimed    Busy       0.988  64    0+00:10:00
-    istat09.st INTEL    LINUX        Claimed    Busy       0.301  64    0+03:45:00
+    ep1.exampl INTEL    LINUX        Claimed    Busy       0.980  64    0+07:10:02
+    ep2.exampl INTEL    LINUX        Claimed    Busy       1.000  128   0+01:10:00
+    ep3.exampl INTEL    LINUX        Claimed    Busy       0.988  64    0+00:15:00
+    ep4.exampl INTEL    LINUX        Claimed    Busy       0.996  32    0+02:05:03
+    ep5.exampl INTEL    LINUX        Claimed    Busy       0.988  128   0+03:05:00
+    ep6.exampl INTEL    LINUX        Claimed    Busy       0.883  64    0+06:45:01
+    ep7.exampl INTEL    LINUX        Claimed    Busy       0.988  64    0+00:10:00
+    ep8.exampl INTEL    LINUX        Claimed    Busy       0.301  64    0+03:45:00
     ...
 
 To find all the machines that are running any job at all, type:
@@ -188,16 +188,16 @@ To find all the machines that are running any job at all, type:
 
     Name       Arch     OpSys        LoadAv RemoteUser           ClientMachine
 
-    adriana.cs INTEL    LINUX        0.980  hepcon@cs.wisc.edu   chevre.cs.wisc.
-    alfred.cs. INTEL    LINUX        0.980  breach@cs.wisc.edu   neufchatel.cs.w
-    amul.cs.wi X86_64   LINUX        1.000  nice-user.condor@cs. chevre.cs.wisc.
-    anfrom.cs. X86_64   LINUX        1.023  ashoks@jules.ncsa.ui jules.ncsa.uiuc
-    anthrax.cs INTEL    LINUX        0.285  hepcon@cs.wisc.edu   chevre.cs.wisc.
-    astro.cs.w INTEL    LINUX        1.000  nice-user.condor@cs. chevre.cs.wisc.
-    aura.cs.wi X86_64   WINDOWS      0.996  nice-user.condor@cs. chevre.cs.wisc.
-    balder.cs. INTEL    WINDOWS      1.000  nice-user.condor@cs. chevre.cs.wisc.
-    bamba.cs.w INTEL    LINUX        1.574  dmarino@cs.wisc.edu  riola.cs.wisc.e
-    bardolph.c INTEL    LINUX        1.000  nice-user.condor@cs. chevre.cs.wisc.
+    ep1.exampl INTEL    LINUX        0.980  alice@example.com    ap2.example.com
+    ep10.examp X86_64   LINUX        1.000  nice-user.condor@exa ap1.example.com
+    ep11.examp X86_64   LINUX        1.023  dave@example.org     ap1.example.org
+    ep12.examp INTEL    LINUX        0.285  bob@example.com      ap1.example.com
+    ep13.examp INTEL    LINUX        1.000  nice-user.condor@exa ap1.example.com
+    ep14.examp X86_64   WINDOWS      0.996  nice-user.condor@exa ap1.example.com
+    ep15.examp INTEL    WINDOWS      1.000  nice-user.condor@exa ap1.example.com
+    ep16.examp INTEL    LINUX        1.574  carol@example.com    ap3.example.com
+    ep17.examp INTEL    LINUX        1.000  nice-user.condor@exa ap1.example.com
+    ep9.exampl INTEL    LINUX        0.980  bob@example.com      ap1.example.com
     ...
 
 Peeking in on a running job's output files
@@ -251,10 +251,10 @@ example shows the queue of jobs before and after a job is removed.
 
     $ condor_q -nobatch
 
-    -- Schedd: froth.cs.wisc.edu : <192.0.2.44:33847> : froth.cs.wisc.edu
+    -- Schedd: ap1.example.com : <192.0.2.43:33847> : ap1.example.com
      ID      OWNER            SUBMITTED    CPU_USAGE ST PRI SIZE CMD
-     125.0   raman           4/11 14:37   0+00:00:00 R  0   1.4  sleepy
-     132.0   raman           4/11 16:57   0+00:00:00 R  0   1.4  hello
+     125.0   taylor          4/11 14:37   0+00:00:00 R  0   1.4  sleepy
+     132.0   taylor          4/11 16:57   0+00:00:00 R  0   1.4  hello
 
     2 jobs; 1 idle, 1 running, 0 held
 
@@ -263,9 +263,9 @@ example shows the queue of jobs before and after a job is removed.
 
     $ condor_q -nobatch
 
-    -- Schedd: froth.cs.wisc.edu : <192.0.2.44:33847> : froth.cs.wisc.edu
+    -- Schedd: ap1.example.com : <192.0.2.43:33847> : ap1.example.com
      ID      OWNER            SUBMITTED    CPU_USAGE ST PRI SIZE CMD
-     125.0   raman           4/11 14:37   0+00:00:00 R  0   1.4  sleepy
+     125.0   taylor          4/11 14:37   0+00:00:00 R  0   1.4  sleepy
 
     1 jobs; 1 idle, 0 running, 0 held
 
@@ -306,21 +306,21 @@ the priority of a job to -15,
 
 .. code-block:: console
 
-    $ condor_q -nobatch raman
+    $ condor_q -nobatch taylor
 
-    -- Submitter: froth.cs.wisc.edu : <192.0.2.44:33847> : froth.cs.wisc.edu
+    -- Submitter: ap1.example.com : <192.0.2.43:33847> : ap1.example.com
      ID      OWNER            SUBMITTED    CPU_USAGE ST PRI SIZE CMD
-     126.0   raman           4/11 15:06   0+00:00:00 I  0   0.3  hello
+     126.0   taylor          4/11 15:06   0+00:00:00 I  0   0.3  hello
 
     1 jobs; 1 idle, 0 running, 0 held
 
     $ condor_prio -p -15 126.0
 
-    $ condor_q -nobatch raman
+    $ condor_q -nobatch taylor
 
-    -- Submitter: froth.cs.wisc.edu : <192.0.2.44:33847> : froth.cs.wisc.edu
+    -- Submitter: ap1.example.com : <192.0.2.43:33847> : ap1.example.com
      ID      OWNER            SUBMITTED    CPU_USAGE ST PRI SIZE CMD
-     126.0   raman           4/11 15:06   0+00:00:00 I  -15 0.3  hello
+     126.0   taylor          4/11 15:06   0+00:00:00 I  -15 0.3  hello
 
     1 jobs; 1 idle, 0 running, 0 held
 
@@ -527,16 +527,16 @@ option. An example of this would yield output similar to:
 
     Name                 Machine      Running IdleJobs HeldJobs
 
-    ballard@cs.wisc.edu  bluebird.c         0       11        0
-    nice-user.condor@cs. cardinal.c         6      504        0
-    wright@cs.wisc.edu   finch.cs.w         1        1        0
-    jbasney@cs.wisc.edu  perdita.cs         0        0        5
+    erin@example.com     ap1.exampl         0       11        0
+    nice-user.condor@exa ap2.exampl         6      504        0
+    frank@example.com    ap3.exampl         1        1        0
+    grace@example.com    ap4.exampl         0        0        5
 
                                RunningJobs           IdleJobs           HeldJobs
 
-     ballard@cs.wisc.edu                 0                 11                  0
-     jbasney@cs.wisc.edu                 0                  0                  5
-    nice-user.condor@cs.                 6                504                  0
-      wright@cs.wisc.edu                 1                  1                  0
+        erin@example.com                 0                 11                  0
+       frank@example.com                 1                  1                  0
+       grace@example.com                 0                  0                  5
+    nice-user.condor@exa                 6                504                  0
 
                    Total                 7                516                  5

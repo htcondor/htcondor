@@ -44,7 +44,7 @@ set(TEST_PACKAGE "condor_tests")
 #   Condor and other systems parse this number. Keep it simple:
 #   Number.Number.Number. Do nothing else.  If you need to add
 #   more information, PRE_RELEASE is usually the right location.
-set(VERSION "26.3.0")
+set(VERSION "26.3.1")
 
 # Set PRE_RELEASE to either a string (i.e. "PRE-RELEASE-UWCS") or OFF
 #   This should be "PRE-RELEASE-UWCS" most of the time, "DAILY" for
@@ -147,7 +147,8 @@ if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/docs/_build/man")
 		message(STATUS "NOTE: Will try building man-pages")
 		# NOTE: deps are not configured to detect file changes.
 		add_custom_command (OUTPUT ${CMAKE_CURRENT_SOURCE_DIR}/docs/_build/man/man1/condor_on.1
-						COMMAND make
+						# Leave the '.. hidden::' sections out of the installed man pages
+						COMMAND ${CMAKE_COMMAND} -E env SPHINX_HIDE_HIDDEN_SECTIONS=True make
 						ARGS SPHINXBUILD=${SPHINXBUILD} man
 						WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/docs )
 

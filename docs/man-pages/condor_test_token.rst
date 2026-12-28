@@ -60,7 +60,7 @@ appears to be issued by the SciTokens demo issuer:
 .. code-block:: console
 
     $ condor_test_token --issuer https://demo.scitokens.org \
-        --scope condor:/WRITE --sub alice@foo.org --aud ANY
+        --scope condor:/WRITE --sub alice@example.com --aud ANY
 
 Exit Status
 -----------

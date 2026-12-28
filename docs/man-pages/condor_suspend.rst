@@ -21,7 +21,7 @@ Description
 All the processes in a suspended job are sent the ``SIGSTOP`` signal,
 or equivalent. They consume no cpu usage, but continue to use memory
 and scratch disk space. Suspended jobs still consume the slot they
-run in. Suspended jobs are still charged to submitters in term of user
+run in. Suspended jobs are still charged to submitters in terms of user
 priority. For any given job, only the owner of the job or one of the
 queue super users (defined by the :macro:`QUEUE_SUPER_USERS` macro)
 can suspend the job.
@@ -65,7 +65,7 @@ If the **-name** option is specified, the named *condor_schedd* is targeted
 for processing. Otherwise, the local *condor_schedd* is targeted.
 
 When a job is suspended, the match between the *condor_schedd* and machine
-is not been broken, such that the claim is still valid.
+has not been broken, such that the claim is still valid.
 
 An administrator might want to suspend the jobs in a pool to quickly reduce the
 power draw in a pool, in the case where they may be able to :tool:`condor_continue`

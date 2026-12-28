@@ -30,10 +30,10 @@ Description
 -----------
 
 *condor_transform_ads* reads ClassAds from a set of input files,
-transforms them according to rules defined in a rules files or read from
+transforms them according to rules defined in a rules file or read from
 configuration, and outputs the resulting transformed ClassAds.
 
-See the :ref:`classads/transforms:Classad Transforms` section for a description of the transform language.
+See the :docman:`ClassAd Transforms </classads/transforms:ClassAd Transforms>` section for a description of the transform language.
 
 Options
 -------

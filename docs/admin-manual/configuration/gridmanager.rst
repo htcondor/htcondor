@@ -110,11 +110,11 @@ These macros affect the *condor_gridmanager*.
 
     .. code-block:: condor-config
 
-          GRIDMANAGER_MAX_SUBMITTED_JOBS_PER_RESOURCE = 200, foo.edu, 50, bar.com, 100
+          GRIDMANAGER_MAX_SUBMITTED_JOBS_PER_RESOURCE = 200, ce1.example.com, 50, ce1.example.org, 100
 
 
     In this example, all resources have a job limit of 200, except
-    foo.edu, which has a limit of 50, and bar.com, which has a limit of
+    ce1.example.com, which has a limit of 50, and ce1.example.org, which has a limit of
     100.
 
     Limits specific to grid types can be set by appending the name of

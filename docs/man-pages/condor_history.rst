@@ -76,7 +76,7 @@ than it might appear:
 
 The first three are written by the AP, and the fourth by each EP. All of them
 can also be pushed into Elasticsearch or OpenSearch with :tool:`condor_adstash`;
-see :ref:`admin-manual/monitoring:What is in the job archive`.
+see :docman:`What is in the job archive </admin-manual/monitoring:What is in the job archive>`.
 
 Separately, ``-daemon`` reads daemon rather than job ClassAds, and
 ``-userlog`` reads a job event log instead of any history file.
@@ -149,11 +149,11 @@ Options
     Schedd's history files. Use the *-name* option to query a remote StartD.
 **-epochs[:d]**
     Query for ClassAds recorded in the :macro:`JOB_EPOCH_HISTORY` rather than the
-    Schedd's default completion history file.This option may be followed by a colon
+    Schedd's default completion history file. This option may be followed by a colon
     character for extra functionality:
 
     **d** Delete job epoch files after finished reading. This option only deletes
-    epoch files store within :macro:`JOB_EPOCH_HISTORY_DIR`, and can not be used with
+    epoch files stored within :macro:`JOB_EPOCH_HISTORY_DIR`, and can not be used with
     **-match**, **-limit**, or **-scanlimit**.
 **-transfer/-transfer-history[:iIoOcC]**
     Query input, output, and checkpoint transfer ClassAds recorded in the :macro:`JOB_EPOCH_HISTORY`.
@@ -181,14 +181,14 @@ Options
 **-userlog** *filename*
     Display HTCondor job information coming from a job event log. A job event
     log does not contain all of the job information so some fields in the normal
-    output of will be blank.
+    output will be blank.
 **-search** *path*
     Query ClassAd records from the specified *path* filename and all matching HTCondor
     time rotated files (``filename.YYYYMMDDTHHMMSS``). If used with **-dir** option
     then the *path* directory is used to search for specific pattern matching history
     files.
 **-dir/-directory**
-    Search for files in a sources alternate directory configuration knob to
+    Search for files in a source's alternate directory configuration knob to
     read from instead of default history file.
 
     .. note::
@@ -226,7 +226,7 @@ Options
 
 **-print-format** *filename*
     Read output formatting information from the given custom print format file.
-    See :doc:`/classads/print-formats` for more information about custom print format files.
+    See :docman:`Print Format Tables </classads/print-formats>` for more information about custom print format files.
 **-l/-long**
     Display ClassAds in long format.
 **-attributes** *Attribute[,Attribute,...]*
@@ -258,18 +258,21 @@ Options
 
 .. hidden::
 
+    Hidden Options
+    ~~~~~~~~~~~~~~
+
     **-stream-results**
         Send parsed ClassAds over socket rather than displaying to terminal.
 
         .. warning::
 
-            Only used internally be Daemons executing History Helper functionality
+            Only used internally by Daemons executing History Helper functionality
     **-inherit**
         Inherit the command socket of the Daemon that shelled this tool.
 
         .. warning::
 
-            Only used internally be Daemons executing History Helper functionality
+            Only used internally by Daemons executing History Helper functionality
     **-type** *type[,type,...]*
         Specify historical ClassAd banner types to use as an allow filter. Use ``ALL``
         to parse all ClassAds found in the history files.
@@ -419,7 +422,7 @@ Query historical Job ClassAds from remote Schedd:
 
 .. code-block:: console
 
-    $ condor_history -name ap2.chtc.wisc.edu
+    $ condor_history -name ap2.example.com
 
 Query per run instance (epoch) historical Job ClassAds:
 
@@ -445,11 +448,11 @@ Query historical Job ClassAds from StartD:
 
     $ condor_history -startd
 
-Extract last 100 of user Greg's jobs to use for quicker queries:
+Extract the last 100 of user alice's jobs to use for quicker queries:
 
 .. code-block:: console
 
-    $ condor_history -extract subset.hist greg -limit 100
+    $ condor_history -extract subset.hist alice -limit 100
     $ condor_history -file subset.hist
 
 Query historical Schedd ClassAds:
@@ -462,7 +465,7 @@ Query historical Schedd ClassAds from a remote Schedd:
 
 .. code-block:: console
 
-    $ condor_history -name ap2.chtc.wisc.edu -daemon
+    $ condor_history -name ap2.example.com -daemon
 
 See Also
 --------

@@ -85,8 +85,7 @@ Options
     (address option) Query all local *condor_startd* daemons
  **-logdir** *directoryname*
     (address option) Specifies the directory containing log and address
-    files that *condor_who* will scan to search for command ports of
-    *condor_start* daemons to query
+    files that *condor_who* will scan to search for command ports of *condor_startd* daemons to query
  **-pid** *PID*
     (address option) Use the given *PID* to identify the
     *condor_startd* daemon to query
@@ -198,16 +197,18 @@ Options
     effect.
     Accepts the **-autoformat** V, r, T or Y format qualifiers which will affect only
     the appended columns.  This option allows adding extra information to the default
-    *condor_status* output without losing the standard columns. Appended columns will
+    output without losing the standard columns. Appended columns will
     use the column separator and row terminator characters from the format that is appended to.
 
  **-print-format** *file*
     Read output formatting information from the given custom print format file.
-    see :doc:`/classads/print-formats` for more information about custom print format files.
+    See :docman:`Print Format Tables </classads/print-formats>` for more
+    information about custom print format files.
 
  **-banner-format** *file*
     Read startd banner formatting information from the given custom print format file.
-    see :doc:`/classads/print-formats` for more information about custom print format files.
+    See :docman:`Print Format Tables </classads/print-formats>` for more information
+    about custom print format files.
 
  **-ospool**
     Show ospool glide-in information in the output and banner.  
@@ -226,7 +227,7 @@ shown in this example output.
     $ condor_who 
      
     OWNER                    CLIENT            SLOT JOB RUNTIME    PID    PROGRAM 
-    smith1@crane.cs.wisc.edu crane.cs.wisc.edu    2 320.0 0+00:00:08 7776 D:\scratch\condor\execut
+    smith1@ap1.example.com   ap1.example.com      2 320.0 0+00:00:08 7776 D:\scratch\condor\execut
 
 Example 2 Sample output from a machine on a SLURM cluster that is running a glide-in
     which is running 9 user jobs.
@@ -239,17 +240,17 @@ Example 2 Sample output from a machine on a SLURM cluster that is running a glid
     Batch Job    : 331297
     Birthdate    : 2025-03-27 14:45:19
     Temp Dir     : /var/lib/condor/execute/osuser/glidein_dir/tmp
-    Startd : glidein_xxx@bigiron.wisc.edu PID 1596342 has 9 job(s) running:
+    Startd : glidein_xxx@ep1.example.org PID 1596342 has 9 job(s) running:
     PROJECT               USER        AP_HOSTNAME         JOBID         RUNTIME    MEMORY    DISK      CPUs EFCY PID     STARTER
-    UWMadison_CHTCFellows smith1      crane.cs.wisc.edu   15611212.11   0+01:42:14  128.0 MB    2.0 MB    1 0.00 1613124 1602401
-    UWMadison_CHTCFellows smith1      crane.cs.wisc.edu   15611212.32   0+01:42:14  128.0 MB    2.0 MB    1 0.00 1613127 1602402
-    UWMadison_CHTCFellows smith1      crane.cs.wisc.edu   15611212.34   0+01:42:14  128.0 MB    2.0 MB    1 0.00 1613123 1602403
-    UWMadison_CHTCFellows smith1      crane.cs.wisc.edu   15611212.36   0+01:42:14  128.0 MB    2.0 MB    1 0.00 1613119 1602404
-    UWMadison_CHTCFellows smith1      crane.cs.wisc.edu   15611212.39   0+01:42:14  128.0 MB    2.0 MB    1 0.00 1613148 1602409
-    UWMadison_CHTCFellows smith1      crane.cs.wisc.edu   15611212.44   0+01:42:14  128.0 MB    2.0 MB    1 0.00 1613154 1602411
-    UWMadison_CHTCFellows smith1      crane.cs.wisc.edu   15611212.45   0+01:42:14  128.0 MB    2.0 MB    1 0.00 1613529 1602414
-    UWMadison_CHTCFellows smith1      crane.cs.wisc.edu   15611212.48   0+01:42:14  128.0 MB    2.0 MB    1 0.00 1613528 1602415
-    UWMadison_CHTCFellows smith1      crane.cs.wisc.edu   15611212.49   0+01:42:14  128.0 MB    2.0 MB    1 0.00 1613575 1602419
+    UWMadison_CHTCFellows smith1      ap1.example.com     15611212.11   0+01:42:14  128.0 MB    2.0 MB    1 0.00 1613124 1602401
+    UWMadison_CHTCFellows smith1      ap1.example.com     15611212.32   0+01:42:14  128.0 MB    2.0 MB    1 0.00 1613127 1602402
+    UWMadison_CHTCFellows smith1      ap1.example.com     15611212.34   0+01:42:14  128.0 MB    2.0 MB    1 0.00 1613123 1602403
+    UWMadison_CHTCFellows smith1      ap1.example.com     15611212.36   0+01:42:14  128.0 MB    2.0 MB    1 0.00 1613119 1602404
+    UWMadison_CHTCFellows smith1      ap1.example.com     15611212.39   0+01:42:14  128.0 MB    2.0 MB    1 0.00 1613148 1602409
+    UWMadison_CHTCFellows smith1      ap1.example.com     15611212.44   0+01:42:14  128.0 MB    2.0 MB    1 0.00 1613154 1602411
+    UWMadison_CHTCFellows smith1      ap1.example.com     15611212.45   0+01:42:14  128.0 MB    2.0 MB    1 0.00 1613529 1602414
+    UWMadison_CHTCFellows smith1      ap1.example.com     15611212.48   0+01:42:14  128.0 MB    2.0 MB    1 0.00 1613528 1602415
+    UWMadison_CHTCFellows smith1      ap1.example.com     15611212.49   0+01:42:14  128.0 MB    2.0 MB    1 0.00 1613575 1602419
 
 
 Example 3 Verbose sample output.
@@ -279,7 +280,7 @@ Example 3 Verbose sample output.
     TOOL                                                      TOOLLog, 
      
     OWNER                    CLIENT            SLOT JOB RUNTIME    PID    PROGRAM 
-    smith1@crane.cs.wisc.edu crane.cs.wisc.edu    2 320.0 0+00:01:28 7776 D:\scratch\condor\execut
+    smith1@ap1.example.com   ap1.example.com      2 320.0 0+00:01:28 7776 D:\scratch\condor\execut
 
 Exit Status
 -----------

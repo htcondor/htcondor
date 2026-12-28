@@ -83,13 +83,13 @@ To start up only a daemon within a pool of machines other than the local
 pool, use the **-pool** option. The argument is the name of the central
 manager for the pool. Note that one or more machines within the pool
 must be specified as the targets for the command. This command starts up
-only the *condor_schedd* daemon on the single machine named **cae17**
-within the pool of machines that has **condor.cae.wisc.edu** as its
+only the *condor_schedd* daemon on the single machine named **ap1.example.org**
+within the pool of machines that has **cm.example.org** as its
 central manager:
 
 .. code-block:: console
 
-    $ condor_on -pool condor.cae.wisc.edu -name cae17 -daemon schedd
+    $ condor_on -pool cm.example.org -name ap1.example.org -daemon schedd
 
 
 Exit Status

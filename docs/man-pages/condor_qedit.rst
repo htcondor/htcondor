@@ -29,7 +29,7 @@ ClassAd constraint expression. The *edit-list* can take one of 3 forms
 -  **-edits[:auto|long|xml|json|new]** *file-name*
     The file indicated by *file-name* is read as a classad of the given format.
     If no format is specified or ``auto`` is specified the format will be detected.
-    if *file-name* is ``-`` standard input will be read.
+    If *file-name* is ``-`` standard input will be read.
 
 To ensure security and correctness, *condor_qedit* will not allow
 modification of the following ClassAd attributes:
@@ -103,11 +103,11 @@ Examples
 
 .. code-block:: console
 
-    $ condor_qedit -name north.cs.wisc.edu -pool condor.cs.wisc.edu 249.0 answer 42 
+    $ condor_qedit -name ap1.example.org -pool cm.example.org 249.0 answer 42
     Set attribute "answer". 
-    $ condor_qedit -name perdita 1849.0 In '"myinput"' 
+    $ condor_qedit -name ap1 1849.0 In '"myinput"'
     Set attribute "In". 
-    % condor_qedit jbasney OnExitRemove=FALSE
+    % condor_qedit jdoe OnExitRemove=FALSE
     Set attribute "OnExitRemove".
     % condor_qedit -constraint 'JobUniverse == 1' 'Requirements=(Arch == "INTEL") && (OpSys == "SOLARIS26") && (Disk >= ExecutableSize) && (VirtualMemory >= ImageSize)'
     Set attribute "Requirements".

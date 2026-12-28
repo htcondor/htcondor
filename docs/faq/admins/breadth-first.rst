@@ -56,8 +56,8 @@ If you've configured your pool with static slots, the situation is much
 simpler.
 
 The main idea is to set the :macro:`NEGOTIATOR_PRE_JOB_RANK` expression in the
-negotiator to prefer to give to the schedds machines that are already
-running the fewest numbers of jobs.  We use :macro:`NEGOTIATOR_PRE_JOB_RANK`
+negotiator to prefer to give the schedds machines that are already
+running the fewest number of jobs.  We use :macro:`NEGOTIATOR_PRE_JOB_RANK`
 instead of :macro:`NEGOTIATOR_POST_JOB_RANK` so that the job's ``RANK``
 expression doesn't come into play.  If you trust your users to override this
 policy, you could use :macro:`NEGOTIATOR_POST_JOB_RANK` instead.  (Note that

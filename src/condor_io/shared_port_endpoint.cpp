@@ -435,9 +435,8 @@ SharedPortEndpoint::StartListener()
 	rc = daemonCore->Register_Socket(
 		&m_listener_sock,
 		m_full_name.c_str(),
-		(SocketHandlercpp)&SharedPortEndpoint::HandleListenerAccept,
-		"SharedPortEndpoint::HandleListenerAccept",
-		this);
+		[this](Stream* stream) -> int { return this->HandleListenerAccept(stream); },
+		"SharedPortEndpoint::HandleListenerAccept");
 	ASSERT( rc >= 0 );
 
 	if( m_socket_check_timer == -1 ) {
@@ -449,9 +448,8 @@ SharedPortEndpoint::StartListener()
 		m_socket_check_timer = daemonCore->Register_Timer(
 			socket_check_interval + fuzz,
 			socket_check_interval + fuzz,
-			(TimerHandlercpp)&SharedPortEndpoint::SocketCheck,
-			"SharedPortEndpoint::SocketCheck",
-			this );
+			[this](int timerID) -> void { this->SocketCheck(timerID); },
+			"SharedPortEndpoint::SocketCheck");
 	}
 
 	dprintf(D_ALWAYS,"SharedPortEndpoint: waiting for connections to named socket %s\n",
@@ -901,9 +899,8 @@ SharedPortEndpoint::RetryInitRemoteAddress(int /* timerID */)
 
 			m_retry_remote_addr_timer = daemonCore->Register_Timer(
 				remote_addr_refresh_time + fuzz,
-				(TimerHandlercpp)&SharedPortEndpoint::RetryInitRemoteAddress,
-				"SharedPortEndpoint::RetryInitRemoteAddress",
-				this );
+				[this](int timerID) -> void { this->RetryInitRemoteAddress(timerID); },
+				"SharedPortEndpoint::RetryInitRemoteAddress");
 
 			if( m_remote_addr != orig_remote_addr ) {
 					// Inform daemonCore that our address has changed.
@@ -935,9 +932,8 @@ SharedPortEndpoint::RetryInitRemoteAddress(int /* timerID */)
 
 		m_retry_remote_addr_timer = daemonCore->Register_Timer(
 			retry_time,
-			(TimerHandlercpp)&SharedPortEndpoint::RetryInitRemoteAddress,
-			"SharedPortEndpoint::RetryInitRemoteAddress",
-			this );
+			[this](int timerID) -> void { this->RetryInitRemoteAddress(timerID); },
+			"SharedPortEndpoint::RetryInitRemoteAddress");
 	}
 	else {
 		dprintf(D_ALWAYS,
@@ -1083,6 +1079,34 @@ SharedPortEndpoint::DoListenerAccept(ReliSock *return_remote_sock)
 				m_full_name.c_str());
 		return;
 	}
+
+#ifdef USE_ABSTRACT_DOMAIN_SOCKET
+		// An abstract socket has no owner or mode, and its name is
+		// visible to every user of this machine (e.g. in /proc/net/unix),
+		// so anybody can connect to it.  Only take sockets from those
+		// who have reason to pass us one: the shared port server and
+		// daemons making a local connection, which connect as root or
+		// under our own id.  Check before reading anything, so that
+		// nobody else can keep us waiting for a command either.
+	if( !m_is_file_socket ) {
+		struct ucred cred;
+		socklen_t cred_len = sizeof(cred);
+		if( getsockopt(accepted_sock->get_file_desc(), SOL_SOCKET, SO_PEERCRED, &cred, &cred_len) != 0 ) {
+			dprintf(D_ERROR,
+					"SharedPortEndpoint: refusing connection on named socket %s: failed to get peer credentials: %s\n",
+					m_local_id.c_str(), strerror(errno));
+			delete accepted_sock;
+			return;
+		}
+		if( cred.uid != 0 && cred.uid != getuid() && cred.uid != get_condor_uid() ) {
+			dprintf(D_ERROR,
+					"SharedPortEndpoint: refusing connection on named socket %s from pid %d: uid %d may not pass sockets to us\n",
+					m_local_id.c_str(), (int)cred.pid, (int)cred.uid);
+			delete accepted_sock;
+			return;
+		}
+	}
+#endif
 
 		// Currently, instead of having daemonCore handle the command
 		// for us, we read it here.  This means we only support the raw

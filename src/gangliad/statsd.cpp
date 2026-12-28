@@ -417,33 +417,29 @@ Metric::reportLabelNameCollisions(classad::ClassAd const &label_ad, char const *
 static bool
 labelValueToString(classad::Value const &val,std::string &result)
 {
-	switch( val.GetType() ) {
-	case classad::Value::STRING_VALUE:
-		val.IsStringValue(result);
+	// The Is*Value() getters are strict type tests (no coercion), so they
+	// double as the type dispatch.
+	long long i = 0;
+	double d = 0.0;
+	bool b = false;
+	if( val.IsStringValue(result) ) {
 		return true;
-	case classad::Value::INTEGER_VALUE: {
-		long long i = 0;
-		val.IsIntegerValue(i);
+	}
+	if( val.IsIntegerValue(i) ) {
 		result = std::to_string(i);
 		return true;
 	}
-	case classad::Value::REAL_VALUE: {
-		double d = 0.0;
-		val.IsRealValue(d);
+	if( val.IsRealValue(d) ) {
 		// %.15g for the same reason as Metric::getValueString(): %g rounds to
 		// 6 significant digits, which would quietly corrupt a label value.
 		formatstr(result,"%.15g",d);
 		return true;
 	}
-	case classad::Value::BOOLEAN_VALUE: {
-		bool b = false;
-		val.IsBooleanValue(b);
+	if( val.IsBooleanValue(b) ) {
 		result = b ? "true" : "false";
 		return true;
 	}
-	default:
-		return false;
-	}
+	return false;
 }
 
 void
@@ -1133,9 +1129,8 @@ StatsD::base_initAndReconfig(char const *service_name, bool as_backend)
 			m_stats_pub_timer = daemonCore->Register_Timer(
 				m_stats_heartbeat_interval,
 				m_stats_heartbeat_interval,
-				(TimerHandlercpp)&StatsD::publishMetrics,
-				"Statsd::publishMetrics",
-				this );
+				[this](int timerID) -> void { this->publishMetrics(timerID); },
+				"Statsd::publishMetrics");
 		}
 		if( old_stats_pub_interval != m_stats_pub_interval && m_stats_pub_interval > 0 )
 		{

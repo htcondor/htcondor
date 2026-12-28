@@ -980,6 +980,7 @@ _condorInMsg::_condorInMsg(const _condorMsgID mID,// the id of this message
 	// initialize other data structures
 	msgLen = len;
 	lastNo = (last) ? seq : 0;
+	maxNo = seq;
 	received = 1;
 	lastTime = time(NULL);
 	passed = 0;
@@ -1050,6 +1051,14 @@ bool _condorInMsg::addPacket(const bool last,
         dprintf(D_NETWORK, "Duplicated packet. The msg fully defragmented.\n");
 		return false;
 	}
+	if(lastNo != 0 && (maxNo > lastNo || seq > lastNo)) {
+		// This or a previous packet has a sequence number beyond that of the
+		// "last" packet. This message is invalid.
+		return false;
+	}
+	if (seq > maxNo) {
+		maxNo = seq;
+	}
 	// find the correct dir entry
 	destDirNo = seq / SAFE_MSG_NO_OF_DIR_ENTRY;
 	while(destDirNo != curDir->dirNo) {
@@ -1081,7 +1090,10 @@ bool _condorInMsg::addPacket(const bool last,
 		if(last)
 			lastNo = seq;
 		received++;
-		if(lastNo + 1 == received) { // every packet has been received
+		if (lastNo != 0 && maxNo > lastNo) {
+			// We saw a packet # larger than the "last" packet #, this message is invalid
+			return false;
+		} else if(lastNo + 1 == received) { // every packet has been received
 			curDir = headDir;
 			curPacket = 0;
 			curData = 0;
@@ -1217,6 +1229,15 @@ int _condorInMsg::getPtr(void *&buf, char delim)
 	size_t n = 1;
 	int size;
 
+	// This can happen if the full message has been read and the final packet
+	// was in the last slot of a directory page.
+	if (curDir == nullptr) {
+		if( IsDebugVerbose(D_NETWORK) )
+			dprintf(D_NETWORK,
+			        "SafeMsg::getPtr: get to end & '%c' not found\n", delim);
+		return -1;
+	}
+
 	tempDir = curDir;
 	tempPkt = curPacket;
 	tempData = curData;
@@ -1288,6 +1309,12 @@ int _condorInMsg::getPtr(void *&buf, char delim)
 /* Peek the next byte */
 int _condorInMsg::peek(char &c)
 {
+	// This can happen if the full message has been read and the final packet
+	// was in the last slot of a directory page.
+	if (curDir == nullptr) {
+		return FALSE;
+	}
+
 	if (curDir->dEntry[curPacket].dGram) {
 		c = curDir->dEntry[curPacket].dGram[curData];
 		return TRUE;

@@ -34,7 +34,7 @@ ideas from `Semantic Versioning <https://semver.org/>`_.
     releases, a patch release is expected every
     month and may occur more frequently if a serious problem is
     discovered. For new feature releases, the number of patch releases
-    depends on number of problems that are resolved during testing.
+    depends on the number of problems that are resolved during testing.
 
 Types of Releases
 ^^^^^^^^^^^^^^^^^

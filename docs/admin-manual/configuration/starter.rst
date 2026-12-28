@@ -35,8 +35,8 @@ These settings affect the *condor_starter*.
 
     The ClassAd expression is evaluated in the context of the job ad to
     an integer value, which is set by the *condor_starter* daemon for
-    each job just before the job runs. The range of allowable values are
-    integers in the range of 0 to 19 (inclusive), with a value of 19
+    each job just before the job runs. The range of allowable values
+    is integers in the range of 0 to 19 (inclusive), with a value of 19
     being the lowest priority. If the integer value is outside this
     range, then on a Unix machine, a value greater than 19 is
     auto-decreased to 19; a value less than 0 is treated as 0. For
@@ -97,7 +97,7 @@ These settings affect the *condor_starter*.
 :macro-def:`STARTER_FILE_XFER_STALL_TIMEOUT`
     This value defaults to 3600 (seconds).  It controls the amount of
     time a file transfer can stall before the starter evicts the job.
-    A stall can happen when the sandbox is on an NFS server that it down,
+    A stall can happen when the sandbox is on an NFS server that is down,
     or the network has broken.
 
 :macro-def:`STARTER_UPDATE_INTERVAL`
@@ -247,7 +247,7 @@ These settings affect the *condor_starter*.
 
 :macro-def:`DISABLE_SWAP_FOR_JOB`
     A boolean that defaults to true.  When true, and cgroups are in effect, the
-    *condor_starter* will set the memws to the same value as the hard memory limit.
+    *condor_starter* will set the memsw to the same value as the hard memory limit.
     This will prevent the job from using any swap space.  If it needs more memory than
     the hard limit, it will be put on hold.  When false, the job is allowed to use any
     swap space configured by the operating system.
@@ -344,7 +344,7 @@ These settings affect the *condor_starter*.
     another unusual setup.
 
     A comma separated list of cores to which an HTCondor job running on
-    a specific slot given by the value of ``<N>`` show affinity. Note
+    a specific slot given by the value of ``<N>`` shows affinity. Note
     that slots are numbered beginning with the value 1, while CPU cores
     are numbered beginning with the value 0. This affinity list only
     takes effect when ``ENFORCE_CPU_AFFINITY = True``.
@@ -383,9 +383,9 @@ These settings affect the *condor_starter*.
 :macro-def:`RUN_FILETRANSFER_PLUGINS_WITH_ROOT`
     A boolean value that affects only Unix platforms and defaults to
     ``False``, causing file transfer plug-ins invoked for a job to run
-    with both the real and the effective UID set to user that the job
+    with both the real and the effective UID set to the user that the job
     runs as. The user that the job runs as may be the job owner, nobody,
-    or the slot user. The group is set to primary group of the user that
+    or the slot user. The group is set to the primary group of the user that
     the job runs as, and all supplemental groups are dropped. The
     default gives the behavior exhibited prior to the existence of this
     configuration variable. When set to ``True``, file transfer plug-ins
@@ -585,7 +585,7 @@ These settings affect the *condor_starter*.
 :macro-def:`SINGULARITY_USE_PID_NAMESPACES`
     Controls if jobs using Singularity should run in a private PID namespace, with a default value of ``Auto``.
     If set to ``Auto``, then PID namespaces will be used if it is possible to do so, else not used.
-    If set to ``True``, then a PID namespaces must be used; if the installed Singularity cannot
+    If set to ``True``, then a PID namespace must be used; if the installed Singularity cannot
     activate PID namespaces (perhaps due to insufficient permissions), then the slot
     attribute :ad-attr:`HasSingularity` will be set to False so that jobs needing Singularity will match.
     If set to ``False``, then PID namespaces must not be used.

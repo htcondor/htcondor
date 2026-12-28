@@ -86,29 +86,29 @@ Options
 Examples
 --------
 
-To create a token for ``jane@cs.wisc.edu`` with no additional restrictions:
+To create a token for ``jane@example.com`` with no additional restrictions:
 
 .. code-block:: console
 
-    $ condor_token_create -identity jane@cs.wisc.edu
+    $ condor_token_create -identity jane@example.com
     eyJhbGciOiJIUzI1NiIsImtpZCI6Il....bnu3NoO9BGM
 
-To create a token for ``worker-node@cs.wisc.edu`` that may advertise either
+To create a token for ``worker-node@example.com`` that may advertise either
 a *condor_startd* or a *condor_master*:
 
 .. code-block:: console
 
-    $ condor_token_create -identity worker-node@cs.wisc.edu \
+    $ condor_token_create -identity worker-node@example.com \
                           -authz ADVERTISE_STARTD \
                           -authz ADVERTISE_MASTER
     eyJhbGciOiJIUzI1NiIsImtpZC.....8wkstyj_OnM0SHsOdw
 
-To create a token for ``friend@cs.wisc.edu`` that is only valid for 10 minutes,
+To create a token for ``friend@example.com`` that is only valid for 10 minutes,
 and then to save it to ``~/.condor/tokens.d/friend``:
 
 .. code-block:: console
 
-    $ condor_token_create -identity friend@cs.wisc.edu -lifetime 600 -token friend
+    $ condor_token_create -identity friend@example.com -lifetime 600 -token friend
 
 If the administrator would like to create a specific key for signing tokens, ``token_key``,
 distinct from the default pool password, they would first use *condor_store_cred*
@@ -125,7 +125,7 @@ Next, the administrator would run *condor_token_create*:
 
 .. code-block:: console
 
-    $ condor_token_create -identity frida@cs.wisc.edu -key token_key
+    $ condor_token_create -identity frida@example.com -key token_key
     eyJhbGciOiJIUzI1NiIsImtpZCI6I.....eyJpYXQiOUzlN6QA
 
 If the ``token_key`` file is deleted from the *SEC_PASSWORD_DIRECTORY*, then all of

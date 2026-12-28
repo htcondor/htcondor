@@ -29,7 +29,7 @@ Description
 
 *condor_configure* and *condor_install* refer to a single script that
 installs and/or configures HTCondor on Unix machines. As the names
-imply, *condor_install* is intended to perform a HTCondor installation,
+imply, *condor_install* is intended to perform an HTCondor installation,
 and *condor_configure* is intended to configure (or reconfigure) an
 existing installation. Both will run with Perl 5.6.0 or more recent
 versions.
@@ -172,7 +172,7 @@ Options
     Always backup the ``sbin`` directory in the installation directory.
     By default, *condor_install* will not install if it finds an
     existing ``sbin`` directory with HTCondor programs in it. In this
-    case, *condor_install* with exit with an error message. You must
+    case, *condor_install* will exit with an error message. You must
     specify **-overwrite** or **-backup** to tell *condor_install* what
     to do.
 
@@ -224,8 +224,8 @@ success, and it will exit with a nonzero value upon failure.
 Examples
 --------
 
-Install HTCondor on the machine (machine1@cs.wisc.edu) to be the pool's
-central manager. On machine1, within the directory that contains the
+Install HTCondor on the machine (cm.example.com) to be the pool's
+central manager. On cm.example.com, within the directory that contains the
 unzipped HTCondor distribution directories:
 
 .. code-block:: console
@@ -235,15 +235,15 @@ unzipped HTCondor distribution directories:
 This will allow the machine to submit and execute HTCondor jobs, in
 addition to being the central manager of the pool.
 
-To change the configuration such that machine2@cs.wisc.edu is an
+To change the configuration such that ep1.example.com is an
 execute-only machine (that is, a dedicated computing node) within a pool
-with central manager on machine1@cs.wisc.edu, issue the command on that
-machine2@cs.wisc.edu from within the directory where HTCondor is
+with central manager on cm.example.com, issue the command on that
+ep1.example.com from within the directory where HTCondor is
 installed:
 
 .. code-block:: console
 
-    $ condor_configure --central-manager=machine1@cs.wisc.edu --type=execute
+    $ condor_configure --central-manager=cm.example.com --type=execute
 
 To change the location of the :macro:`LOCAL_DIR` directory in the
 configuration file, do (from the directory where HTCondor is installed):

@@ -100,7 +100,7 @@ Options
     appear as ``#PBS`` or ``#SGE``. *condor_qsub* will parse the batch
     file listed as *qsub_file*.
  **-h**
-    (Status option) Placed submitted job directly into the hold state.
+    (Status option) Place submitted job directly into the hold state.
  **-help**
     (Specific option) Print usage information and exit.
  **-hold_jid** *<jid>*
@@ -136,41 +136,36 @@ Options
     amount of RAM and the number of CPUs. Only PBS-style resource
     requests are supported. *resource_spec* is a comma separated list
     of key/value pairs. Each pair is of the form
-    ``resource_name=value``. ``resource_name`` and ``value`` may be
-    +--------------------------+--------------------------+--------------------------+
-    | ``resource_name``        | ``value``                | Description              |
-    +--------------------------+--------------------------+--------------------------+
-    | arch                     | string                   | Sets :ad-attr:`Arch` machine    |
-    |                          |                          | attribute. Enclose in    |
-    |                          |                          | double quotes.           |
-    +--------------------------+--------------------------+--------------------------+
-    | file                     | size                     | Disk space requested.    |
-    +--------------------------+--------------------------+--------------------------+
-    | host                     | string                   | Host machine on which    |
-    |                          |                          | the job must run.        |
-    +--------------------------+--------------------------+--------------------------+
-    | mem                      | size                     | Amount of memory         |
-    |                          |                          | requested.               |
-    +--------------------------+--------------------------+--------------------------+
-    | nodes                    | ``{<node_count> | <hostn | Number and/or properties |
-    |                          | ame>} [:ppn=<ppn>] [:gpu | of nodes to be used. For |
-    |                          | s=<gpu>] [:<property> [: | examples, please see     |
-    |                          | <property>] ...] [+ ...]``   | `http://docs.adaptivecom |
-    |                          |                          | puting.com/torque/4-1-3/ |
-    |                          |                          | Content/topics/2-jobs/re |
-    |                          |                          | questingRes.htm#qsub <ht |
-    |                          |                          | tp://docs.adaptivecomput |
-    |                          |                          | ing.com/torque/4-1-3/Con |
-    |                          |                          | tent/topics/2-jobs/reque |
-    |                          |                          | stingRes.htm#qsub>`_    |
-    +--------------------------+--------------------------+--------------------------+
-    | opsys                    | string                   | Sets :ad-attr:`OpSys` machine   |
-    |                          |                          | attribute. Enclose in    |
-    |                          |                          | double quotes.           |
-    +--------------------------+--------------------------+--------------------------+
-    | procs                    | integer                  | Number of CPUs           |
-    |                          |                          | requested.               |
-    +--------------------------+--------------------------+--------------------------+
+    ``resource_name=value``. ``resource_name`` and ``value`` may be:
+
+    .. list-table::
+        :header-rows: 1
+
+        * - ``resource_name``
+          - ``value``
+          - Description
+        * - arch
+          - string
+          - Sets :ad-attr:`Arch` machine attribute. Enclose in double quotes.
+        * - file
+          - size
+          - Disk space requested.
+        * - host
+          - string
+          - Host machine on which the job must run.
+        * - mem
+          - size
+          - Amount of memory requested.
+        * - nodes
+          - ``{<node_count> | <hostname>} [:ppn=<ppn>] [:gpus=<gpu>] [:<property> [:<property>] ...] [+ ...]``
+          - Number and/or properties of nodes to be used. For examples, please see
+            http://docs.adaptivecomputing.com/torque/4-1-3/Content/topics/2-jobs/requestingRes.htm#qsub
+        * - opsys
+          - string
+          - Sets :ad-attr:`OpSys` machine attribute. Enclose in double quotes.
+        * - procs
+          - integer
+          - Number of CPUs requested.
 
     A size value is an integer specified in bytes, following the
     PBS/Torque default. Append ``Kb``, ``Mb``, ``Gb``, or ``Tb`` to
@@ -226,7 +221,7 @@ Options
  **-v** *variable list*
     (Environmental option) Used to set the submit command
     :subcom:`environment[condor_qsub]` for
-    the job. *variable list* is as that defined for the submit command.
+    the job. *variable list* is as defined for the submit command.
     Note that the syntax needed is specialized to deal with quote marks
     and white space characters.
  **-V**

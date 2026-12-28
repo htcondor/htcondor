@@ -71,7 +71,7 @@ general discussion of *condor_defrag* may be found in
     Beginning with version 8.9.11, only machines that have no ``DrainReason``
     or a value of ``"Defrag"`` for ``DrainReason``
     will be checked to see if draining should be cancelled.  Beginning with
-    10.7.0 The Defrag daemon will also check for its own name in the ``DrainReason``.
+    10.7.0, the Defrag daemon will also check for its own name in the ``DrainReason``.
 
 :macro-def:`DEFRAG_RANK`
     An expression that specifies which machines are more desirable to

@@ -11,7 +11,7 @@ what to do based on at most two pieces of information: the plugin's exit
 status and an arbitrary error string.  There are only two exit codes
 with defined meanings: success and failure.  This makes it difficult to
 determine what to do in the event of a failure; in practice, if a plug-in
-fails, HTCondor always places the job hold.
+fails, HTCondor always places the job on hold.
 
 This has led job submitters and administrators to write periodic release
 expressions that do string comparisons on the error string so that
@@ -29,7 +29,7 @@ We want HTCondor to be able to make better decisions when file-transfer
 plug-ins fail.  To that end, we will define a set of structured data
 types for error reporting.  These error types should be:
 
-* Clear; plug-in authors should only but very rarely be uncertain about
+* Clear; plug-in authors should very rarely be uncertain about
   how to report their specific error case.
 * Few; the objective is to reduce the number of different errors that
   HTCondor has to know about in order to make better decisions.  This will
@@ -45,7 +45,7 @@ caches/proxies, and EPs.
 
 These data are not intended to improve the error messages given to the user,
 although adding another data channel should reduce the temptation to include
-too much information in user-facing errors messages.  Neither are these data
+too much information in user-facing error messages.  Neither are these data
 intended for AP administrators.
 
 Data intended for developers goes into its own structured-but-untyped
@@ -216,7 +216,7 @@ some reason, or if the file failed post-transfer validation.*
 This includes the transfer timing out (client-side), any particular byte
 never arriving, the checksum (if the protocol includes one) not
 matching, the transfer timing out (server-side), an inexplicably closed
-socket, and so on.  This does not include running out space in the
+socket, and so on.  This does not include running out of space in the
 sandbox; plug-ins should not remove partial transfers so that the
 starter will be able to determine if the job didn't request enough
 space, or if the provisioned disk was filled up by some other process.
@@ -298,7 +298,7 @@ EXAMPLE
 """""""
 
 The curl plug-in might write the following file if asked to transfer the
-URLs ``http://cnn.com`` and ``http://azaphrael.org`` and both transfer
+URLs ``http://data.example.com`` and ``http://www.example.org`` and both transfer
 successfully.
 
 .. code-block:: condor-classad
@@ -308,8 +308,8 @@ successfully.
     DeveloperData = [
         TransferHTTPStatusCode = 200;
         TransferTries = 1;
-        TransferLocalMachineName = "azaphrael.org";
-        TransferHostName = "cnn.com";
+        TransferLocalMachineName = "ep1.example.com";
+        TransferHostName = "data.example.com";
         HttpCacheHost = "varnish";
         LibcurlReturnCode = 0;
         HttpCacheHitOrMiss = "HIT"
@@ -318,18 +318,18 @@ successfully.
     TransferProtocol = "http";
     TransferSuccess = true;
     TransferEndTime = 1704487784;
-    TransferFileName = "/path/to/local/execute/dir_29062/cnn.com";
+    TransferFileName = "/path/to/local/execute/dir_29062/data.example.com";
     TransferType = "download";
     TransferStartTime = 1704487782;
     TransferTotalBytes = 3046790;
-    TransferUrl = "http://cnn.com"
+    TransferUrl = "http://data.example.com"
     ]
 
     [
     ConnectionTimeSeconds = 0.0003499999999999996;
     DeveloperData = [
-        TransferHostName = "azaphrael.org";
-        TransferLocalMachineName = "azaphrael.org";
+        TransferHostName = "www.example.org";
+        TransferLocalMachineName = "ep1.example.com";
         TransferTries = 1;
         TransferHTTPStatusCode = 200;
         LibcurlReturnCode = 0
@@ -338,14 +338,14 @@ successfully.
     TransferProtocol = "http";
     TransferSuccess = true;
     TransferEndTime = 1704487784;
-    TransferFileName = "/path/to/local/execute/dir_29062/azaphrael.org";
+    TransferFileName = "/path/to/local/execute/dir_29062/www.example.org";
     TransferType = "download";
     TransferStartTime = 1704487784;
     TransferTotalBytes = 4036;
-    TransferUrl = "http://azaphrael.org"
+    TransferUrl = "http://www.example.org"
     ]
 
-If the plug-in had instead failed to resolve not-azaphrael.org:
+If the plug-in had instead failed to resolve missing.example.org:
 
 .. code-block:: condor-classad
 
@@ -356,24 +356,24 @@ If the plug-in had instead failed to resolve not-azaphrael.org:
     TransferProtocol = "http";
     TransferSuccess = false;
     TransferEndTime = 1704487984;
-    TransferFileName = "/path/to/local/execute/dir_29062/not-azaphrael.org";
+    TransferFileName = "/path/to/local/execute/dir_29062/missing.example.org";
     TransferType = "download";
     TransferStartTime = 1704487982;
     TransferTotalBytes = 0;
-    TransferUrl = "http://not-azaphrael.org"
+    TransferUrl = "http://missing.example.org"
     TransferErrorData = {
         [
         DeveloperData = [
             LibcurlReturnCode = 6;
             TransferTries = 1;
-            TransferLocalMachineName = "azaphrael.org";
-            TransferHostName = "cnn.com";
+            TransferLocalMachineName = "ep1.example.com";
+            TransferHostName = "data.example.com";
         ];
         ErrorType = "Resolution";
-        FailedName = "azaphrael.org";
+        FailedName = "missing.example.org";
         FailureType = "Definitive";
         ErrorCode = 6;
-        ErrorString = "Could not resolve host: not-azaphrael.org"
+        ErrorString = "Could not resolve host: missing.example.org"
         ]
         }
     ]

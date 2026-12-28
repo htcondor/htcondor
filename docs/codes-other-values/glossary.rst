@@ -46,8 +46,8 @@ Glossary
      Job has a very specific meaning in the HTCSS.  It is the atomic unit of work in HTCSS.  A job is
      defined by a job classad, which is usually created by :tool:`condor_submit` and a submit file.  A job
      can have defined input files, which HTCSS will transfer to the EP. One or more operating system
-     processes can run inside a job.  Every job is a member of a cluster of jobs, which have cluster id.
-     Each job also has a "proc id".  The job id uniquely identifies every job on an AP, the id is
+     processes can run inside a job.  Every job is a member of a cluster of jobs, which have a cluster id.
+     Each job also has a "proc id".  The job id uniquely identifies every job on an AP; the id is
      the cluster id followed by a dot followed by the proc id.
 
    Sandbox

@@ -7,12 +7,12 @@ HTCondor has a general purpose language for transforming ClassAds,
 this language is used by the *condor_schedd* for submit transforms,
 and as of version 8.9.7 by the job router for routes and pre and post route transforms.
 
-There is also a stand alone tool ``condor_transform_ads`` than can
+There is also a stand alone tool ``condor_transform_ads`` that can
 read ClassAds from a file or pipe, transform them, and write the
 resulting ClassAds to a file or pipe.
 
-The transform language is build on the same basic macro expansion
-engine use by HTCondor configuration and by :tool:`condor_submit` and
+The transform language is built on the same basic macro expansion
+engine used by HTCondor configuration and by :tool:`condor_submit` and
 shares many of the same features such as ``$()`` macro expansion
 and if statements.
 
@@ -25,7 +25,7 @@ to the to the native transform language when they read the configuration.
 General Concepts
 -------------------
 
-Transforms consists of a sequence of lines containing ``key=value`` pairs or
+Transforms consist of a sequence of lines containing ``key=value`` pairs or
 transform commands such as ``SET``.  Transform commands execute in order from
 top to bottom and may make use of macro values set by earlier statements using
 ``$(var)`` macro substitution.   Unlike configuration files, Transform commands
@@ -61,11 +61,11 @@ Transform Commands
 
 ``<var> = <value>``
    Sets the temporary macro variable ``<var>`` to ``<value>``. This is the same sort of macro assignment used
-   in configuration and submit files, the value is everything after the ``=`` until then end of the line
+   in configuration and submit files, the value is everything after the ``=`` until the end of the line
    with leading and trailing whitespace removed.   Variables set in this way do not directly affect the
    resulting transformed ClassAd, but they can be used later in the transform by ``$(var)`` macro expansion. 
-   In the *condor_job_router* some macro variable names will affect the way the router behaves.  For a list
-   of macro variable names have special meaning to the *condor_job_router* see the 
+   In the *condor_job_router* some macro variable names will affect the way the router behaves.
+   For a list of macro variable names that have special meaning to the *condor_job_router* see the 
    :ref:`grid-computing/job-router:Routing Table Entry Commands and Macro values` section.
 
 ``REQUIREMENTS <expr>``
@@ -95,7 +95,7 @@ Transform Commands
 
 ``EVALMACRO <var> <expr>``
     Evaluate ``<expr>`` and set the temporary macro variable ``<var>`` to the result of evaluation.
-    ``$(var)`` can the be used in later transform statements such as ``SET`` or ``if``.
+    ``$(var)`` can then be used in later transform statements such as ``SET`` or ``if``.
 
 ``COPY <attr> <newattr>``
     Copies the ClassAd value of ``<attr>`` to a new ClassAd attribute ``<newattr>``.  This will result

@@ -18,7 +18,7 @@ ten attributes, a portion of an example ClassAd.
 
     MyType       = "Machine"
     TargetType   = "Job"
-    Machine      = "froth.cs.wisc.edu"
+    Machine      = "ep1.example.com"
     Arch         = "INTEL"
     OpSys        = "LINUX"
     Disk         = 35882
@@ -30,7 +30,7 @@ ten attributes, a portion of an example ClassAd.
 ClassAd expressions look very much like expressions in C, and are
 composed of literals and attribute references composed with operators
 and functions. The difference between ClassAd expressions and C
-expressions arise from the fact that ClassAd expressions operate in a
+expressions arises from the fact that ClassAd expressions operate in a
 much more dynamic environment. For example, an expression from a
 machine's ClassAd may refer to an attribute in a job's ClassAd, such as
 TARGET.Owner in the above example. The value and type of the attribute
@@ -194,8 +194,8 @@ An attribute reference consists of the name of the attribute being
 referenced, and an optional scope resolution prefix. The prefixes that
 may be used are ``MY.`` and ``TARGET.``. The case used for these
 prefixes is not significant. The semantics of supplying a prefix are
-discussed in :ref:`classads/classad-mechanism:classad evaluation
-semantics`.
+discussed in :docman:`ClassAd Evaluation Semantics
+</classads/classad-mechanism:ClassAd Evaluation Semantics>`.
 
 Expression Operators
 '''''''''''''''''''''
@@ -236,7 +236,7 @@ are shown in the following table, from highest to lowest:
      - Logical OR
 
 The ``=?=``, ``is``, ``=!=``, and ``isnt`` operators are discussed in
-:ref:`classads/classad-mechanism:classad evaluation semantics`.
+:docman:`ClassAd Evaluation Semantics </classads/classad-mechanism:ClassAd Evaluation Semantics>`.
 
 ClassAd Evaluation Semantics
 --------------------------------
@@ -365,7 +365,7 @@ have these exceptional values.
 
 -  **The Ternary operator:**
 
-   #. The Ternary operator (``expr1 ? expr2 : expr3``) operate
+   #. The Ternary operator (``expr1 ? expr2 : expr3``) operates
       with expressions. If all three expressions are given, the
       operation is strict.
    #. However, if the middle expression is missing, eg. ``expr1 ?:
@@ -586,14 +586,14 @@ On a Unix platform, the command appears as
 
     $ condor_status -const 'KeyboardIdle > 60*60 && Memory > 4000'
 
-    Name               OpSys   Arch   State     Activity LoadAv Mem  ActvtyTime
+    Name                  OpSys   Arch   State     Activity LoadAv Mem  ActvtyTime
     100
-    slot1@altair.cs.wi LINUX   X86_64 Owner     Idle     0.000 8018 13+00:31:46
-    slot2@altair.cs.wi LINUX   X86_64 Owner     Idle     0.000 8018 13+00:31:47
+    slot1@ep1.example.com LINUX   X86_64 Owner     Idle     0.000 8018 13+00:31:46
+    slot2@ep1.example.com LINUX   X86_64 Owner     Idle     0.000 8018 13+00:31:47
     ...
     ...
-    slot1@athena.stat. LINUX   X86_64 Unclaimed Idle     0.000 7946  0+00:25:04
-    slot2@athena.stat. LINUX   X86_64 Unclaimed Idle     0.000 7946  0+00:25:05
+    slot1@ep2.example.com LINUX   X86_64 Unclaimed Idle     0.000 7946  0+00:25:04
+    slot2@ep2.example.com LINUX   X86_64 Unclaimed Idle     0.000 7946  0+00:25:05
     ...
     ...
 
@@ -615,8 +615,8 @@ expression that contains a ClassAd function.
     MyType = "Generic"
     FauxType = "DBMS"
     Name = "random-test"
-    Machine = "f05.cs.wisc.edu"
-    MyAddress = "<192.0.2.105:34000>"
+    Machine = "data.example.com"
+    MyAddress = "<192.0.2.80:34000>"
     DaemonStartTime = 1153192799
     UpdateSequenceNumber = 1
 

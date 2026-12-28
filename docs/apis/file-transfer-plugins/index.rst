@@ -184,7 +184,7 @@ otherwise ignored; it is intended to help plug-in developers debug problems.
 
 Each ClassAd in ``TransferErrorData`` specifies additional data about
 the nature of the failed transfer(s); this data is intended to allow HTCondor
-to make better decisions(s) about how the handle the failure(s).  For
+to make better decisions(s) about how to handle the failure(s).  For
 example, a plug-in may be told that a particular service is down but
 should be back up in a few minutes.  The transfer fails, because that's longer
 than the plug-in is willing to wait, but ``TransferErrorData`` allows the

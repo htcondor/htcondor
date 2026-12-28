@@ -61,12 +61,12 @@ Procd Daemon Configuration Options
     logging an error message.
 
 :macro-def:`MIN_TRACKING_GID`
-    An integer value, that together with :macro:`MAX_TRACKING_GID` specify a
+    An integer value, that together with :macro:`MAX_TRACKING_GID` specifies a
     range of GIDs to be assigned on a per slot basis for use by the
     :tool:`condor_procd` in tracking processes associated with a job.
 
 :macro-def:`MAX_TRACKING_GID`
-    An integer value, that together with :macro:`MIN_TRACKING_GID` specify a
+    An integer value, that together with :macro:`MIN_TRACKING_GID` specifies a
     range of GIDs to be assigned on a per slot basis for use by the
     :tool:`condor_procd` in tracking processes associated with a job.
 

@@ -95,8 +95,8 @@ version 2 (TOKEN):     K  = HKDF-SHA256(ikm=S, salt=seed_ka || T, info="master k
 
 ### 5.3.2 Message Exchange
 
-Let `A` be the client identity string (e.g. `user@trust.domain`), `B`
-the server identity (`condor@trust.domain`), and `rA`, `rB` 256-byte
+Let `A` be the client identity string (e.g. `alice@example.com`), `B`
+the server identity (`condor@example.com`), and `rA`, `rB` 256-byte
 random nonces. Every variable-length field is sent as an integer length
 followed by the bytes. Three CEDAR messages
 (`condor_auth_passwd.cpp:2932-3128`, `token_auth.go:544-799`):
@@ -305,8 +305,8 @@ Phase 4 — SciToken (client first)
 ```
 
 The server then knows the client as e.g.
-`https://cms-auth.web.cern.ch,bbockelm` → mapped user
-`cmsuser@example.net`, the §5.7 exchange runs (wrapped with the
+`https://issuer.example.net,alice` → mapped user
+`cmsuser@example.com`, the §5.7 exchange runs (wrapped with the
 256-byte key), and the post-auth ad of §4.7 reports the mapped user.
 
 Had the token been expired, the last message would instead be
@@ -417,12 +417,12 @@ Server -> Client : 2048              ; first of "SSL,IDTOKENS,FS" in the mask:
 
 ```
 header : { "alg": "HS256", "kid": "POOL" }
-payload: { "sub": "bbockelm@example.net", "iss": "example.net",
+payload: { "sub": "alice@example.com", "iss": "example.com",
            "iat": 1750000000, "jti": "d3adb33f…" }
 ```
 
 and sends **Msg 1** with `status = 0`,
-`A = "bbockelm@example.net"`,
+`A = "alice@example.com"`,
 `T = base64url(header) "." base64url(payload)` (signature omitted), and
 a fresh 256-byte nonce `rA`.
 
@@ -430,7 +430,7 @@ The server looks up signing key `POOL`, recomputes
 `sig = HMAC-SHA256(T, HKDF(pool_key, "htcondor", "master jwt"))`,
 derives `K`/`K'` from `sig` and `T` (§5.3.1), checks the claims
 (`iss` matches its trust domain; no `exp` present), and answers
-**Msg 2** with `B = "condor@example.net"`, its nonce `rB`, and
+**Msg 2** with `B = "condor@example.com"`, its nonce `rB`, and
 `mac1 = HMAC-SHA256(K, B‖A‖rA‖rB)`.
 
 The client, holding the complete JWT, derives the same `K`/`K'`
@@ -439,13 +439,13 @@ knows the pool key — and sends **Msg 3** with
 `mac2 = HMAC-SHA256(K, A‖rB)`. The server verifies `mac2` — proof the
 client holds a validly signed token — and the authenticated name is the
 token's `sub`, which the server's map file maps to canonical
-`bbockelm@example.net`.
+`alice@example.com`.
 
 Both sides derive `W = HKDF-SHA256(rB, salt=K', "session key")`; the
 mechanism key exchange (§5.7) then runs (`hasKey = 0` here, since the
 ECDH agreement of §4.6 supplies the channel key), encryption switches
 on, and the server issues the post-auth ad shown in §4.11 step 5 with
-`User = "bbockelm@example.net"`.
+`User = "alice@example.com"`.
 
 **Failure and fallback.** Had the token been rejected (say, an unknown
 `kid`), the server would send a failing `status` inside the AKEP2

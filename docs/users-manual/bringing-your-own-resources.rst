@@ -48,7 +48,7 @@ system. How you do these tasks will vary between HPC systems; you may
 have to consult their documentation and help services for assistance.
 
 When the HPC system schedules your annex Slurm job to run, the
-resoruces will become avilable to run the HTCondor jobs intended for
+resources will become available to run the HTCondor jobs intended for
 that annex.
 If you want to terminate
 your lease on those resources early, you can use the ``shutdown`` verb
@@ -96,7 +96,7 @@ the ``scp`` command:
 
 .. code-block:: console
 
-    $ scp annex-example.tar login.hpc.org:
+    $ scp annex-example.tar login.example.org:
 
 3. Lease the Resources
 ''''''''''''''''''''''
@@ -189,7 +189,7 @@ itself what resources it is running on.
 .. code-block:: console
 
 	$ htcondor job resources 123
-	Job is using annex 'example', resource slot1_1@br011.ib.bridges2.psc.edu.
+	Job is using annex 'example', resource slot1_1@ep1.example.org.
 
 6. Terminate the Resource Lease
 '''''''''''''''''''''''''''''''

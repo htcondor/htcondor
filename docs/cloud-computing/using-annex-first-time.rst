@@ -24,7 +24,7 @@ instance with your privileges than to deal with `Obtaining an Access Key`_.
 You will need a privileged instance profile; if you don't already have one,
 you will only need to create it once.  When launching an instance with
 the `EC2 console <https://console.aws.amazon.com/ec2/>`_, step 3
-(labelled 'Configure Instance Details') includes an entry for 'IAM role';
+(labeled 'Configure Instance Details') includes an entry for 'IAM role';
 the AWS web interface creates the corresponding instance profile for you
 automatically.  If you've already created a privileged role, select it here
 and carry on launching your instance as usual.  If you haven't:
@@ -42,7 +42,7 @@ When you switch back to the previous tab, you may need to click the circular
 arrow (refresh) icon before you can select the role name you entered in the
 second-to-last step.
 
-If you'd like step-by-step instructions for creating a HTCondor-in-the-Cloud,
+If you'd like step-by-step instructions for creating an HTCondor-in-the-Cloud,
 see :ref:`condor_in_the_cloud`.
 
 You can skip to :ref:`configure_condor_annex` once you've completed these steps.
@@ -88,15 +88,15 @@ ask your AWS/EC2 administrator for help.
 #. Click the check box labelled "Programmatic access".
 #. Click the button labelled "Next: Permissions".
 #. Select "Attach existing policies directly".
-#. Type "AdministratorAccess" in the box labelled "Filter".
+#. Type "AdministratorAccess" in the box labeled "Filter".
 #. Click the check box on the single line that will appear below
-   (labelled "AdministratorAccess").
+   (labeled "AdministratorAccess").
 #. Click the "Next: review" button (you may need to scroll down).
 #. Click the "Create user" button.
-#. From the line labelled "annex-user", copy the value in the column
-   labelled "Access key ID" to the file publicKeyFile.
-#. On the line labelled "annex-user", click the "Show" link in the
-   column labelled "Secret access key"; copy the revealed value to the
+#. From the line labeled "annex-user", copy the value in the column
+   labeled "Access key ID" to the file publicKeyFile.
+#. On the line labeled "annex-user", click the "Show" link in the
+   column labeled "Secret access key"; copy the revealed value to the
    file privateKeyFile.
 #. Hit the "Close" button.
 
@@ -107,7 +107,7 @@ The 'annex-user' now has full privileges to your account.
 Configure ``htcondor annex``
 ''''''''''''''''''''''''''''
 
-The following command will setup your AWS account. It will create a
+The following command will set up your AWS account. It will create a
 number of persistent components, none of which will cost you anything to
 keep around. These components can take quite some time to create;
 :tool:`htcondor annex` checks each for completion every ten seconds and prints

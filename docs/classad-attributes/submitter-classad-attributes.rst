@@ -30,7 +30,7 @@ Submitter ClassAd Attributes
     
 :classad-attribute-def:`Name`
     The fully qualified name of the user or accounting group. It will be
-    of the form ``name@submit.domain``.
+    of the form ``user@domain``, for example ``alice@example.com``.
 
 :classad-attribute-def:`RunningJobs`
     The number of jobs from this submitter that are running now.
@@ -42,7 +42,7 @@ Submitter ClassAd Attributes
 
 :classad-attribute-def:`ScheddName`
     The fully qualified host name of the machine that the submitter
-    submitted from. It will be of the form ``submit.domain``.
+    submitted from. It will be of the form ``ap1.example.com``.
 
 :classad-attribute-def:`SchedulerJobsIdle`
     The number of Scheduler universe jobs from this submitter that are

@@ -183,6 +183,9 @@ Options
 
 .. hidden::
 
+    Hidden Options
+    ~~~~~~~~~~~~~~
+
     The following options are not printed by **condor_submit -help** and
     are subject to change without notice.
 

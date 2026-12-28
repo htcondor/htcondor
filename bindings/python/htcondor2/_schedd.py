@@ -1128,6 +1128,7 @@ class Schedd():
     def create_ocu(self,
         request : classad.ClassAd,
         time_limit : Optional[int] = None,
+        borrower_requirements : Optional[Union[str, classad.ExprTree]] = None,
     ) -> classad.ClassAd:
         """
         Send a classad representing an OCU claim request to the schedd.
@@ -1138,14 +1139,29 @@ class Schedd():
             job may run on this OCU's claim before the *condor_schedd*
             evicts it.  The OCU keeps its claim, and the evicted job may be
             matched to it again.  Sets ``OCUTimeLimit`` in the request.
+        :param borrower_requirements: If set, a ClassAd expression (or a
+            string holding one) that another user's job must satisfy to
+            borrow this OCU's claim while the OCU's owner has nothing to
+            run on it.  It is evaluated with the slot as ``MY`` and the
+            job as ``TARGET``.  Defaults to ``TARGET.OCUWilling``.  Sets
+            ``OCUBorrowerRequirements`` in the request.
         :return:  A ClassAd containing information about the create operation.
         """
         if time_limit is not None:
             if isinstance(time_limit, bool) or not isinstance(time_limit, int) or time_limit <= 0:
                 raise ValueError("time_limit must be a positive integer number of seconds")
+        if borrower_requirements is not None:
+            if isinstance(borrower_requirements, str):
+                borrower_requirements = classad.ExprTree(borrower_requirements)
+            elif not isinstance(borrower_requirements, classad.ExprTree):
+                raise TypeError("borrower_requirements must be a string or an ExprTree")
+        if time_limit is not None or borrower_requirements is not None:
             # Don't modify the caller's ad.
             request = classad.ClassAd(repr(request))
-            request["OCUTimeLimit"] = time_limit
+            if time_limit is not None:
+                request["OCUTimeLimit"] = time_limit
+            if borrower_requirements is not None:
+                request["OCUBorrowerRequirements"] = borrower_requirements
         return _schedd_create_ocu(self._addr, request._handle)
 
 

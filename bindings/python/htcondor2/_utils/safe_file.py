@@ -25,6 +25,7 @@ import contextlib
 import os
 import stat
 import tempfile
+import time
 from typing import Iterator, Optional, TextIO, Union
 
 PathLike = Union[str, "os.PathLike[str]"]
@@ -33,6 +34,11 @@ PathLike = Union[str, "os.PathLike[str]"]
 _O_NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
 # Windows only: keep the C runtime from translating newlines under Python's text layer
 _O_BINARY = getattr(os, "O_BINARY", 0)
+
+# Windows will not replace a file that another process holds open
+# These handles are short-lived, so retry
+_REPLACE_NEEDS_RETRY = os.name == "nt"
+_REPLACE_RETRY_DELAYS = (0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1.0)
 
 
 class UnsafePathError(OSError):
@@ -104,6 +110,18 @@ def safe_open_read(path: PathLike, encoding: str = "utf-8", newline: Optional[st
         raise
 
 
+def _replace(src: str, dst: str) -> None:
+    """os.replace(), retrying on Windows while another process has dst open"""
+    if _REPLACE_NEEDS_RETRY:
+        for delay in _REPLACE_RETRY_DELAYS:
+            try:
+                os.replace(src, dst)
+                return
+            except PermissionError:
+                time.sleep(delay)
+    os.replace(src, dst)
+
+
 @contextlib.contextmanager
 def atomic_write(path: PathLike, encoding: str = "utf-8", newline: Optional[str] = None) -> Iterator[TextIO]:
     """
@@ -118,7 +136,7 @@ def atomic_write(path: PathLike, encoding: str = "utf-8", newline: Optional[str]
     try:
         with os.fdopen(fd, "w", encoding=encoding, newline=newline) as f:
             yield f
-        os.replace(tmp_path, path)
+        _replace(tmp_path, path)
     except BaseException:
         with contextlib.suppress(OSError):
             os.unlink(tmp_path)

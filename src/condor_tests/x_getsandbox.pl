@@ -18,11 +18,11 @@
 ##
 ##**************************************************************
 
-if(is_windows()){
-	system("dir");
-} else {
-	system("ls -al");
+opendir(my $dh, ".") or die "Cannot open sandbox directory: $!\n";
+foreach my $entry (sort readdir($dh)) {
+	print "$entry\n";
 }
+closedir($dh);
 
 my $request = $ARGV[0];
 if($request eq "0")
@@ -34,12 +34,3 @@ else
 	sleep $request;
 }
 exit(0);
-
-
-sub is_windows {
-    if (($^O =~ /MSWin32/) || ($^O =~ /cygwin/)) {
-        return 1;
-    }
-    return 0;
-}
-

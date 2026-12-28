@@ -145,7 +145,7 @@ Options
  **-vm**
     (Query option) Query *condor_startd* ClassAds, and display only
     VM-enabled machines. Information displayed includes the machine
-    name, the virtual machine software version, the state of machine,
+    name, the virtual machine software version, the state of the machine,
     the virtual machine memory, and the type of networking.
  **-offline**
     (Query option) Query *condor_startd* ClassAds, and display, for
@@ -294,7 +294,7 @@ Options
 
  **-print-format** *file*
     Read output formatting information from the given custom print format file.
-    see :doc:`/classads/print-formats` for more information about custom print format files.
+    see :docman:`Print Format Tables </classads/print-formats>` for more information about custom print format files.
 
  **-target** *filename*
     (Custom option) Where evaluation requires a target ClassAd to
@@ -342,7 +342,7 @@ General Remarks
    amount of time that the machine has been idle. See the section on
    *condor_startd* states in the Administrator's Manual for more
    information 
-   (:doc:`/admin-manual/installation-startup-shutdown-reconfiguration`).
+   (:docman:`Machine States </admin-manual/ep-policy-configuration:Machine States>`).
 -  When using *condor_status* on a pool with SMP machines, you can
    either provide the host name, in which case you will get back
    information about all slots that are represented on that host, or you
@@ -380,18 +380,18 @@ Examples
 
 Example 1 To view information from all nodes of an SMP machine, use only
 the host name. For example, if you had a 4-CPU machine, named
-``vulture.cs.wisc.edu``, you might see
+``ep1.example.com``, you might see
 
 .. code-block:: console
 
-    $ condor_status vulture
+    $ condor_status ep1
 
-    Name               OpSys      Arch   State     Activity LoadAv Mem   ActvtyTime
+    Name                    OpSys      Arch   State     Activity LoadAv Mem   ActvtyTime
 
-    slot1@vulture.cs.w LINUX      INTEL  Claimed   Busy     1.050   512  0+01:47:42
-    slot2@vulture.cs.w LINUX      INTEL  Claimed   Busy     1.000   512  0+01:48:19
-    slot3@vulture.cs.w LINUX      INTEL  Unclaimed Idle     0.070   512  1+11:05:32
-    slot4@vulture.cs.w LINUX      INTEL  Unclaimed Idle     0.000   512  1+11:05:34
+    slot1@ep1.example.com   LINUX      INTEL  Claimed   Busy     1.050   512  0+01:47:42
+    slot2@ep1.example.com   LINUX      INTEL  Claimed   Busy     1.000   512  0+01:48:19
+    slot3@ep1.example.com   LINUX      INTEL  Unclaimed Idle     0.070   512  1+11:05:32
+    slot4@ep1.example.com   LINUX      INTEL  Unclaimed Idle     0.000   512  1+11:05:34
 
                          Total Owner Claimed Unclaimed Matched Preempting Backfill
 
@@ -399,17 +399,17 @@ the host name. For example, if you had a 4-CPU machine, named
 
                    Total     4     0       2         2       0          0        0
 
-Example 2 To view information from a specific nodes of an SMP machine,
+Example 2 To view information from a specific node of an SMP machine,
 specify the node directly. You do this by providing the name of the
 slot. This has the form ``slot#@hostname``. For example:
 
 .. code-block:: console
 
-    $ condor_status slot3@vulture
+    $ condor_status slot3@ep1
 
-    Name               OpSys      Arch   State     Activity LoadAv Mem   ActvtyTime
+    Name                    OpSys      Arch   State     Activity LoadAv Mem   ActvtyTime
 
-    slot3@vulture.cs.w LINUX      INTEL  Unclaimed Idle     0.070   512  1+11:10:32
+    slot3@ep1.example.com   LINUX      INTEL  Unclaimed Idle     0.070   512  1+11:10:32
 
                          Total Owner Claimed Unclaimed Matched Preempting Backfill
 
@@ -422,15 +422,15 @@ from the partitionable slot. If the normal output is this
 
 .. code-block:: console
 
-    $ condor_status vulture
+    $ condor_status ep1
 
-    Name               OpSys      Arch   State     Activity LoadAv Mem   ActvtyTime
+    Name                    OpSys      Arch   State     Activity LoadAv Mem   ActvtyTime
 
-    slot1@vulture.cs.w LINUX      X86_64 Unclaimed Idle      0.000  679  1+03:18:58
-    slot1_1@vulture.cs LINUX      X86_64 Claimed   Busy      1.160 1152  0+03:21:02
-    slot1_2@vulture.cs LINUX      X86_64 Claimed   Busy      1.150 2560  0+10:20:50
-    slot1_3@vulture.cs LINUX      X86_64 Claimed   Busy      1.160 2816  0+01:32:08
-    slot1_4@vulture.cs LINUX      X86_64 Claimed   Busy      0.000 5081  0+00:00:00
+    slot1@ep1.example.com   LINUX      X86_64 Unclaimed Idle      0.000  679  1+03:18:58
+    slot1_1@ep1.example.com LINUX      X86_64 Claimed   Busy      1.160 1152  0+03:21:02
+    slot1_2@ep1.example.com LINUX      X86_64 Claimed   Busy      1.150 2560  0+10:20:50
+    slot1_3@ep1.example.com LINUX      X86_64 Claimed   Busy      1.160 2816  0+01:32:08
+    slot1_4@ep1.example.com LINUX      X86_64 Claimed   Busy      0.000 5081  0+00:00:00
 
                          Machines Owner Claimed Unclaimed Matched Preempting  Drain
 
@@ -442,11 +442,11 @@ For the same machine in the same state the **-compact** option will show this
 
 .. code-block:: console
 
-    $ condor_status -compact vulture
+    $ condor_status -compact ep1
 
     Machine            Platform    Slots Cpus Gpus  TotalGb FreCpu  FreeGb  CpuLoad ST Jobs/Min MaxSlotGb
 
-    vulture.cs.wisc.ed x64/CentOS7     4    8    2       12      0     .66      .98 Cb      .25      4.96
+    ep1.example.com    x64/CentOS7     4    8    2       12      0     .66      .98 Cb      .25      4.96
 
                          Machines Owner Claimed Unclaimed Matched Preempting  Drain
 
@@ -463,11 +463,11 @@ then # will be shown.  The example shows Cb for Claimed/Busy since all of the dy
 If one of the dynamic slots were Idle, then C# would be shown.
 
 The ``Jobs/Min`` shows the recent job start rate for the machine.  A large number here is normal for a
-machine that just came online, but if this number stays above 1 for more than a minute, that can be
-an indication of a machine is acting as a black hole for jobs, starting them quickly and then failing
+machine that just came online, but if this number stays above 1 for more than a minute, that can be an
+indication that a machine is acting as a black hole for jobs, starting them quickly and then failing
 them just as quickly. 
 
-The ``MaxSlotGb`` column shows the memory allocated to the largest slot in Gigabytes, If the memory allocated
+The ``MaxSlotGb`` column shows the memory allocated to the largest slot in Gigabytes. If the memory allocated
 for the largest slot cannot be determined, * will be displayed. 
 Static slots are not counted in the ``MaxSlotGb`` column.
 
@@ -501,7 +501,7 @@ command is
 
     $ condor_status -constraint State==\"Idle\"
 
-To see all machines that are bench marked to have a MIPS rating of more
+To see all machines that are benchmarked to have a MIPS rating of more
 than 750, the Unix command is
 
 .. code-block:: console
@@ -546,9 +546,9 @@ To see current disk usage of all slots enforcing disk limits run
 
    NAME                       PROVISION ALLOCATED   USAGE
 
-   slot1_1@ep1.chtc.wisc.edu  thick        2.0 MB   1.81%
-   slot1_2@ep1.chtc.wisc.edu  thick       10.0 GB  74.54%
-   slot1_8@ep2.chtc.wisc.edu  thin       600.0 MB  18.84%
+   slot1_1@ep1.example.com    thick        2.0 MB   1.81%
+   slot1_2@ep1.example.com    thick       10.0 GB  74.54%
+   slot1_8@ep2.example.com    thin       600.0 MB  18.84%
 
 To see which *condor_startd*\s are enforcing disk limits run
 
@@ -558,8 +558,8 @@ To see which *condor_startd*\s are enforcing disk limits run
 
     HOST              DEVICE              PROVISION     DISK  LOOPBACK
 
-    ep1.chtc.wisc.edu htc_vg              thick      100.0 GB    false
-    ep2.chtc.wisc.edu htc_vg/htc_thinpool thin       100.0 GB    false
+    ep1.example.com   htc_vg              thick      100.0 GB    false
+    ep2.example.com   htc_vg/htc_thinpool thin       100.0 GB    false
 
 Exit Status
 -----------

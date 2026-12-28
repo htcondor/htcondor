@@ -65,4 +65,7 @@ determineCIFScopeAndType( const classad::ClassAd & jobAd );
 std::optional< std::string >
 computeCatalogID( const classad::ClassAd & jobAd, const std::string & catalogName );
 
+bool
+isValidCatalogDirectoryName( const std::string & name );
+
 #endif /* defined(_CONDOR_GUIDANCE_H) */

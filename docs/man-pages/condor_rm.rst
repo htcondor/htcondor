@@ -81,8 +81,8 @@ in the ``X`` state.
 
 .. warning::
 
-    The **-forcex** option will cause immediate removal of the job which
-    an orphan parts of the job that running remotely and have not been
+    The **-forcex** option will cause immediate removal of the job, which
+    may orphan parts of the job that are running remotely and have not been
     stopped or cleaned up.
 
 Exit Status

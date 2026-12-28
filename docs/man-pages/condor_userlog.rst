@@ -49,7 +49,7 @@ information:
    * - Good Time
      - The allocated time (days+hours:min) which contributed to the
        completion of this job. If the job exited during the allocation,
-       then this value will equal "Wall Time." Otherwise, it will 0+00:00;
+       then this value will equal "Wall Time." Otherwise, it will be 0+00:00;
        self-checkpoints are presently ignored.
    * - CPU Usage
      - The CPU time (days+hours:min) which contributed to the completion of

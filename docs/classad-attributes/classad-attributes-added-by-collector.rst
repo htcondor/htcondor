@@ -12,7 +12,7 @@ ClassAd Attributes Added by the *condor_collector*
 :classad-attribute-def:`LastHeardFrom`
     The time inserted into a daemon's ClassAd representing the time that
     this *condor_collector* last received a message from the daemon.
-    Time is represented as the number of second elapsed since the Unix
+    Time is represented as the number of seconds elapsed since the Unix
     epoch (00:00:00 UTC, Jan 1, 1970). This attribute is added if
     :macro:`COLLECTOR_DAEMON_STATS` is ``True``.
 

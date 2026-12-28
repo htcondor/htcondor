@@ -98,7 +98,7 @@ The criterion for each submit requirement is then specified in
 configuration variable 
 :macro:`SUBMIT_REQUIREMENT_<Name>`, where ``<Name>`` matches the
 chosen name listed in :macro:`SUBMIT_REQUIREMENT_NAMES`. The value is a
-boolean ClassAd expression. The three example criterion result in these
+boolean ClassAd expression. The three example criteria result in these
 configuration variable definitions:
 
 .. code-block:: condor-config
@@ -187,7 +187,7 @@ The job will contain (something like) the following:
 
 .. code-block:: console
 
-    000 (452.000.000) 10/06 13:40:45 Job submitted from host: <192.0.2.53:37317?addrs=192.0.2.53-37317+[2001-db8--1]-37317&noUDP&sock=19966_e869_5>
+    000 (452.000.000) 10/06 13:40:45 Job submitted from host: <192.0.2.43:37317?addrs=192.0.2.43-37317+[2001-db8--43]-37317&noUDP&sock=19966_e869_5>
         WARNING: Committed job submission into the queue with the following warning: As of <date>, the minimum requested memory will be 1024.
     ...
 
@@ -209,7 +209,7 @@ submitting with a command similar to:
 
 .. code-block:: console
 
-      $ condor_submit -remote condor@example.com myjob.submit
+      $ condor_submit -remote ap1.example.com myjob.submit
 
 This implies the identification of a single *condor_schedd* daemon,
 running on a single machine. With the high availability of the job
@@ -241,7 +241,7 @@ Schedd Cron
 :index:`Schedd Cron`
 
 Just as an administrator can dynamically add new classad attributes
-and values programmatically with script to the startd's ads, the
+and values programmatically with a script to the startd's ads, the
 same can be done with the classads the *condor_schedd* sends to the
 collector.  However, these are less generally useful, as there is
 no matchmaking with the schedd ads.  Administrators might want to 
@@ -349,7 +349,7 @@ Policy Scenario: Machine Runs Only Jobs That Require Dedicated Resources
         RANK      = Scheduler =?= $(DedicatedScheduler)
 
     The :macro:`START` expression specifies that a job
-    with the ``Scheduler`` attribute must match the string corresponding
+    with the ``Scheduler`` attribute must match the string corresponding to the
     :macro:`DedicatedScheduler` attribute in the machine ClassAd. The
     :macro:`RANK` expression specifies that this same job
     (with the ``Scheduler`` attribute) has the highest rank. This
@@ -544,7 +544,7 @@ it if it is placed in the :macro:`SPOOL` directory, so be sure to add file
 
 As HTCondor starts on machines that are configured to run the single
 *condor_schedd* daemon, the :tool:`condor_master` daemon of the first
-machine that looks at (polls) the lock and notices that no lock is held.
+machine looks at (polls) the lock and notices that no lock is held.
 This implies that no *condor_schedd* daemon is running. This
 :tool:`condor_master` daemon acquires the lock and runs the *condor_schedd*
 daemon. Other machines with this same capability to run the
@@ -560,7 +560,7 @@ lock (because the machine is not functioning), the lock times out
 longer running. As other machines capable of running the
 *condor_schedd* daemon look at the lock (poll), one machine will be the
 first to notice that the lock has timed out or been released. This
-machine (correctly) interprets this situation as the *condor_schedd*
+machine (correctly) interprets this situation as if the *condor_schedd*
 daemon is no longer running. This machine's :tool:`condor_master` daemon then
 acquires the lock and runs the *condor_schedd* daemon.
 
@@ -677,7 +677,7 @@ more *condor_schedd*'s.
 Putting the schedd's database on the fastest disk
 '''''''''''''''''''''''''''''''''''''''''''''''''
 
-The *condor_schedd* frequently saves state to a file on disk, so that in event
+The *condor_schedd* frequently saves state to a file on disk, so that in the event
 of a crash, no jobs will be lost on a restart.  The cost of this reliability,
 though, is relatively high.  In addition to writing to the disk, the schedd
 uses the fsync system call to force all the data onto the disk. By default,
@@ -953,7 +953,7 @@ historical job records stored within an Access Point's :macro:`HISTORY` file.
 The purpose of the librarian's database is:
 
 1. Keep a smaller amount of metadata about what jobs have completed for longer.
-2. To allow client tools to quickly locate a full archived record assuming
+2. Allow client tools to quickly locate a full archived record assuming
    the associated file has not been rotated out.
 
 To enable simply set the following in the configuration

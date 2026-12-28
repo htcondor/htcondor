@@ -308,7 +308,7 @@ Requirements=!/TARGET\.HasCommonFilesTransfer >= 2/
 ==commonsif.sub
 ContainerImage="image.sif"
 ContainerImageSource="https"
-ContainerImageFullPath="https://example.com/image.sif"
+ContainerImageFullPath=/container_.*/
 CommonInputCatalogs=/"container_.*"/
 Requirements=/TARGET\.HasContainer/
 Requirements=/TARGET\.HasSIF/
