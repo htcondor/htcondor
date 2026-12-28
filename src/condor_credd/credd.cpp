@@ -258,7 +258,7 @@ cred_get_token_handler(int /*i*/, Stream *s)
 }
 
 
-CredDaemon::CredDaemon() : m_name(NULL), m_update_collector_tid(-1)
+CredDaemon::CredDaemon() : m_name(NULL), m_update_collector_tid(-1), m_cred_sweep_tid(-1)
 {
 
 	reconfig();

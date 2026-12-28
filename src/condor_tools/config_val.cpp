@@ -1521,7 +1521,10 @@ GetRemoteParam( Daemon* target, const char* param_name )
 		my_exit(1);
 	}
 
-	target->startCommand( CONFIG_VAL, &s, 30 );
+	if ( ! target->startCommand(CONFIG_VAL, &s, 30)) {
+		fprintf(stderr, "Can't start command to %s on %s %s\n", daemonString(dt), name ? name : "", addr);
+		my_exit(1);
+	}
 
 	s.encode();
 	if( !s.put(param_name) ) {
@@ -1585,7 +1588,10 @@ GetRemoteParamRaw(
 		my_exit(1);
 	}
 
-	target->startCommand(DC_CONFIG_VAL, &s, 30);
+	if ( ! target->startCommand(DC_CONFIG_VAL, &s, 30)) {
+		fprintf(stderr, "Can't start command to %s on %s %s\n", daemonString(dt), name ? name : "", addr);
+		my_exit(1);
+	}
 	s.encode();
 
 	if (diagnostic) fprintf(stderr, "sending %s\n", param_name);
@@ -1661,7 +1667,10 @@ int GetRemoteParamStats(Daemon* target, ClassAd & ad)
 		my_exit(1);
 	}
 
-	target->startCommand(DC_CONFIG_VAL, &s, 30);
+	if ( ! target->startCommand(DC_CONFIG_VAL, &s, 30)) {
+		fprintf(stderr, "Can't start command to %s on %s %s\n", daemonString(dt), name ? name : "", addr);
+		my_exit(1);
+	}
 	s.encode();
 
 	// if we do DC_CONFIG_VAL query of "?stats" we will either get
@@ -1746,7 +1755,10 @@ GetRemoteParamNamesMatching(
 		my_exit(1);
 	}
 
-	target->startCommand(DC_CONFIG_VAL, &s, 30);
+	if ( ! target->startCommand(DC_CONFIG_VAL, &s, 30)) {
+		fprintf(stderr, "Can't start command to %s on %s %s\n", daemonString(dt), name ? name : "", addr);
+		my_exit(1);
+	}
 	s.encode();
 
 	// if we do DC_CONFIG_VAL query of the param name "?names" we will either get
@@ -1958,7 +1970,10 @@ SetRemoteParam( Daemon* target, const char* param_value, ModeType mt )
 		my_exit(1);
 	}
 
-	target->startCommand( cmd, &s );
+	if ( ! target->startCommand(cmd, &s)) {
+		fprintf(stderr, "Can't start command to %s on %s %s\n", daemonString(dt), name ? name : "", addr);
+		my_exit(1);
+	}
 
 	s.encode();
 	if( !s.code(config_name) ) {
