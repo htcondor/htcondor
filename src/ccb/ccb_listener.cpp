@@ -539,10 +539,26 @@ CCBListener::IsOurCCB( char const *address ) const
 	if( !m_sock || !address ) {
 		return false;
 	}
-	condor_sockaddr target;
 	condor_sockaddr ccb = m_sock->peer_addr();
-	return target.from_sinful( address ) && ccb.is_valid()
-		&& target.compare_address( ccb ) && target.get_port() == ccb.get_port();
+	if( !ccb.is_valid() ) {
+		return false;
+	}
+	auto same_endpoint = [&ccb]( const condor_sockaddr &addr ) {
+		return addr.compare_address( ccb ) && addr.get_port() == ccb.get_port();
+	};
+
+		// The CCB sends its own sinful string, whose primary address may be in
+		// a different family from the one we reach it on; check its addrs too.
+	condor_sockaddr primary;
+	if( primary.from_sinful( address ) && same_endpoint( primary ) ) {
+		return true;
+	}
+	Sinful sinful( address );
+	if( !sinful.valid() ) {
+		return false;
+	}
+	const auto &addrs = sinful.getAddrs();
+	return std::any_of( addrs.begin(), addrs.end(), same_endpoint );
 }
 
 int

@@ -323,7 +323,7 @@ public:
 	/// peer's IP address, integer version (e.g. 2154390801)
 
 	/// is peer a local interface, aka did this connection originate from a local process?
-	/// False when the peer is a CCB broker relaying the connection; see peer_is_ccb_broker().
+	/// False for a socket marked peer_is_ccb_broker().
 	bool peer_is_local() const;
 
     /// my port and IP address in a class condor_sockaddr
@@ -473,10 +473,11 @@ public:
 	void set_bypass_outbound_ccb(bool b) { m_bypass_outbound_ccb = b; }
 	bool bypass_outbound_ccb() const { return m_bypass_outbound_ccb; }
 
-	// True if this socket's peer is a CCB broker relaying the connection rather
-	// than the other endpoint: the connection went through OUTBOUND_CCB_ADDRESS,
-	// or it is a reverse connection to a CCB that streams it.  The peer address
-	// is then the broker's.
+	// True if this socket is known to reach the other endpoint through a CCB
+	// broker that relays the connection, so the peer address is the broker's.
+	// It is set when the connection went through OUTBOUND_CCB_ADDRESS, or when
+	// it is a reverse connection to the CCB this daemon registered with (see
+	// CCBListener::IsOurCCB()), which then streams it.
 	bool peer_is_ccb_broker() const { return m_peer_is_ccb_broker; }
 	void set_peer_is_ccb_broker(bool b) { m_peer_is_ccb_broker = b; }
 
