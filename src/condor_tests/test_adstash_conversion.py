@@ -230,6 +230,17 @@ class TestDeeplyNestedCase:
         assert doc == {"ToE.SubList": "[1]"}
 
 
+class TestProjection:
+    """#4d: A projection selects top-level attrs, and does not change how they are converted"""
+
+    def test_sub_field_keeps_mapped_name_and_type(self, mappings):
+        mappings["properties"]["ToE"] = {"properties": {"HowCode": {"type": "long"}}}
+        converter = JobClassAdConverter(mapping=mappings, projection={"ToE"})
+        ad = {"ToE": {"howcode": 1}, "Owner": "testuser"}
+        doc = converter.convert_ad_to_dict(ad, plain_dict=True)
+        assert doc == {"ToE.HowCode": 1}
+
+
 class TestKnownAttrTypes:
     """#5: Known attrs are converted to the correct types"""
 
@@ -550,3 +561,13 @@ class TestTransferEpochDocId:
         id1 = transfer_converter.get_unique_doc_id(single_attempt_docs[0])
         id2 = transfer_converter.get_unique_doc_id(multi_attempt_success_docs[0])
         assert id1 != id2
+
+
+class TestTransferEpochProjection:
+    """#17: Projections do not apply to transfer epoch ads"""
+
+    def test_projection_does_not_change_docs(self, transfer_mappings, transfer_ads, transfer_all_docs):
+        # Doc IDs are built from the docs, so identical docs also keep their IDs
+        converter = TransferEpochClassAdConverter(mapping=transfer_mappings, projection={"Owner"})
+        docs = [list(converter.convert_transfer_ad_to_docs(ad)) for ad in transfer_ads]
+        assert docs == transfer_all_docs

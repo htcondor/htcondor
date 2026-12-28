@@ -192,8 +192,6 @@ class GenericClassAdConverter():
         for base_field_name, field_properties in mapping["properties"].items():
             field_name_hierarchy = parent_field_names + [base_field_name]
             flattened_field_name = ".".join(field_name_hierarchy)
-            if self.projection is not None and flattened_field_name.lower() not in self.projection:
-                continue
             field_type = FIELD_TYPE_MAP.get(field_properties.get("type", "object"))
             if field_type is None:
                 logging.debug(f"Skipping field {flattened_field_name} with unknown type {field_properties.get('type')}")

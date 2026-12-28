@@ -34,7 +34,7 @@ class TransferEpochClassAdConverter(GenericClassAdConverter):
             timestamp_fields=TIMESTAMP_ATTRS,
             **kwargs,
         ):
-        if kwargs.get("projection"):
+        if kwargs.pop("projection", None):
             logging.warning("Projections are not used for transfer epoch ads")
         if kwargs.get("ignore_attrs") or kwargs.get("custom_ignore_attrs"):
             logging.warning("Attributes cannot be ignored for transfer epoch ads")
