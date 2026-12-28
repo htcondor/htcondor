@@ -6,6 +6,15 @@
   :macro:`VM_VNC_LISTEN` selects a loopback TCP port instead.
   :jira:`4172`
 
+- The default :macro:`LIBVIRT_XML_SCRIPT` can now run Windows guests in
+  **kvm** jobs on x86-64: the job attributes ``VMGuestOS``, ``VMFirmware``
+  and ``VMTPM`` select Windows devices, UEFI firmware with or without
+  Secure Boot, and an emulated TPM 2.0. The VNC console no longer
+  sets a US keyboard map, so the guest's own layout applies to the keys a
+  viewer sends, and on x86-64 it adds a USB tablet so the viewer's pointer
+  lines up with the guest's.
+  :jira:`4174`
+
 - Set TCP socket option IP_BIND_ADDRESS_NO_PORT to allow for more shadows
   to run without *condor_shared_port* and to avoid problems with TIME_WAIT
   sockets on restart.

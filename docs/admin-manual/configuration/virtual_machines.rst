@@ -117,6 +117,11 @@ machine within the pool. They specify items related to the
     *condor_vm-gahp* will generate the XML itself. The provided script
     in ``$(LIBEXEC)``/libvirt_simple_script.awk will generate the same
     XML that the *condor_vm-gahp* would.
+    For KVM on x86-64, the provided script also reads the job attributes
+    ``VMGuestOS``, ``VMFirmware`` and ``VMTPM``
+    (see :ref:`users-manual/env-of-job:virtual machine jobs`): UEFI firmware
+    requires OVMF (the ``edk2-ovmf`` package), and a TPM requires
+    ``swtpm``.
 
 :macro-def:`LIBVIRT_XML_SCRIPT_ARGS[Virtual Machines]`
     For Xen and KVM only, the command-line arguments to be given to the

@@ -632,6 +632,39 @@ While the job runs, the console is the Unix socket ``vnc.sock`` in the
 job's scratch directory, which only the job's user can connect to; see
 :subcom:`vm_vnc[definition]`.
 
+For a KVM job on an x86-64 Execution Point, these job attributes set
+up the virtual machine for its guest operating system:
+
+``VMGuestOS``
+    ``"windows"`` gives the virtual machine the devices and settings
+    Windows needs: Hyper-V enlightenments, a local-time clock, SATA
+    disks, an e1000e network card and VGA video.
+
+``VMFirmware``
+    ``"bios"``, ``"uefi"`` or ``"uefi-secure-boot"``. The default is
+    ``"uefi-secure-boot"`` for Windows and ``"bios"`` otherwise. UEFI
+    uses the q35 machine type, on which ``hd`` disk devices are SATA.
+
+``VMTPM``
+    ``true`` adds a TPM 2.0 device. The default is ``true`` for Windows
+    and ``false`` otherwise.
+
+``VMBootFrom``
+    ``"cdrom"`` boots from the job's ISO images first, then its disks,
+    for example to install an operating system. By default the virtual
+    machine boots from its first disk.
+
+For example, for a Windows 11 disk image:
+
+.. code-block:: condor-submit
+
+    vm_type = kvm
+    vm_disk = win11.qcow2:sda:w:qcow2
+    +VMGuestOS = "windows"
+
+On x86-64, any KVM virtual machine with a VNC console also gets a USB
+tablet, so a VNC viewer's pointer lines up with the guest's.
+
 Modified disk images are transferred back to the machine from which the
 job was submitted as the **vm** universe job completes. Job completion
 for a **vm** universe job occurs when the virtual machine is shut down,
