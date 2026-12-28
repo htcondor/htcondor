@@ -327,9 +327,9 @@ public:
 	///
 	/// This looks only at the peer address, so it reports where the last hop
 	/// came from.  One relayed connection is not marked and returns true: when
-	/// a broker with CCB_OUTBOUND_PROXY dials a target on its own host on a
+	/// an exit broker (CCB_OUTBOUND_PROXY) dials a target on its own host on a
 	/// remote requester's behalf, the target accepts an ordinary connection
-	/// from a local address, with nothing to say a broker made it.
+	/// from a local address, with nothing to say an exit broker made it.
 	bool peer_is_local() const;
 
     /// my port and IP address in a class condor_sockaddr
