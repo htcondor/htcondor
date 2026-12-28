@@ -292,7 +292,7 @@ CredDaemon::CredDaemon() : m_name(NULL), m_update_collector_tid(-1)
 								"check_creds_handler", WRITE, true);
 
 		// set timer to periodically advertise ourself to the collector
-	daemonCore->Register_Timer(0, m_update_collector_interval,
+	m_update_collector_tid = daemonCore->Register_Timer(0, m_update_collector_interval,
 		[this](int timerID) -> void { this->update_collector(timerID); }, "update_collector");
 
 	// only sweep if we have a cred dir
