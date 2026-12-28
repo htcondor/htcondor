@@ -1,5 +1,11 @@
 *** 26.3.1 features
 
+- The VNC console of a **vm** universe job that sets :subcom:`vm_vnc` is now
+  a Unix socket in the job's scratch directory, ``vnc.sock``, that only the
+  job's user can connect to. The new configuration variable
+  :macro:`VM_VNC_LISTEN` selects a loopback TCP port instead.
+  :jira:`4172`
+
 - Set TCP socket option IP_BIND_ADDRESS_NO_PORT to allow for more shadows
   to run without *condor_shared_port* and to avoid problems with TIME_WAIT
   sockets on restart.

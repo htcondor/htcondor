@@ -2284,6 +2284,14 @@ COMMANDS FOR THE VM UNIVERSE
     Specifies the underlying virtual machine software that this job
     expects.
 
+ :subcom-def:`vm_vnc` = <True | False>
+    When ``True``, gives the virtual machine a VNC console. With the
+    default configuration it is a Unix socket that only the job's user
+    can connect to, reached through ``vnc.sock`` in the job's scratch
+    directory, for example from :tool:`condor_ssh_to_job`. The file
+    ``vnc.sock.path`` in the same directory holds the socket's absolute
+    path. If not specified, the default value is ``False``.
+
  :subcom-def:`xen_initrd` = <image-file>
     When **xen_kernel** 
     gives a file name for the kernel image to use, this optional command
