@@ -1326,60 +1326,19 @@ VMGahpServer::publishVMClassAd(const char *workingdir)
 		return false;
 	}
 
-	// Send Working directory
-	std::string vmAttr;
-	formatstr(vmAttr, "VM_WORKING_DIR = \"%s\"", workingdir);
+	// The job ad, then the attributes the starter sets, which take
+	// precedence over job attributes of the same name.
+	ClassAd starter_attrs;
+	starter_attrs.Assign("VM_WORKING_DIR", workingdir);
+	std::vector<std::string> lines;
+	vm_gahp_classad_lines(*m_job_ad, starter_attrs, m_send_all_classad, lines);
 
-	if ( write_line( vmAttr.c_str() ) == false ) {
-		return false;
-	}
-
-	// publish job ClassAd to vmgahp server via pipe
-	bool can_send_it = false;
 	int total_len = 0;
-
-	const char *name;
-	ExprTree *expr = NULL;
-	for( auto itr = m_job_ad->begin(); itr != m_job_ad->end(); itr++ ) {
-		name = itr->first.c_str();
-		expr = itr->second;
-		can_send_it = false;
-
-		if( !m_send_all_classad ) {
-			// Instead of sending entire job ClassAd to vmgahp, 
-			// we will send some part of job ClassAd necessary to vmgahp. 
-			if( !strncasecmp( name, "JobVM", strlen("JobVM") ) ||
-				!strncasecmp( name, "VMPARAM", strlen("VMPARAM") ) ||
-				!strncasecmp( name, ATTR_CLUSTER_ID, strlen(ATTR_CLUSTER_ID)) ||
-				!strncasecmp( name, ATTR_PROC_ID, strlen(ATTR_PROC_ID)) ||
-				!strncasecmp( name, ATTR_USER, strlen(ATTR_USER)) ||
-				!strncasecmp( name, ATTR_ORIG_JOB_IWD, 
-					strlen(ATTR_ORIG_JOB_IWD)) ||
-				!strncasecmp( name, ATTR_JOB_ARGUMENTS1, 
-					strlen(ATTR_JOB_ARGUMENTS1)) ||
-				!strncasecmp( name, ATTR_JOB_ARGUMENTS2, 
-					strlen(ATTR_JOB_ARGUMENTS2)) ||
-				!strncasecmp( name, ATTR_TRANSFER_INTERMEDIATE_FILES, 
-					strlen(ATTR_TRANSFER_INTERMEDIATE_FILES)) ||
-				!strncasecmp( name, ATTR_TRANSFER_INPUT_FILES, 
-					strlen(ATTR_TRANSFER_INPUT_FILES)) ) {
-				can_send_it = true;
-			}
-		}else {
-			// We will send the entire job ClassAd to vmgahp
-			can_send_it = true;
-		}
-
-		if( !can_send_it ) {
-			continue;
-		}
-
-		formatstr( vmAttr, "%s = %s", name, ExprTreeToString( expr ) );
-
-		if ( write_line( vmAttr.c_str() ) == false ) {
+	for( const auto &line : lines ) {
+		if ( write_line( line.c_str() ) == false ) {
 			return false;
 		}
-		total_len += vmAttr.length();
+		total_len += line.length();
 		if( total_len > 2048 ) {
 			// Give some time for vmgahp to read this pipe
 			sleep(1);

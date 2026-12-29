@@ -28,6 +28,7 @@
 #include "condor_attributes.h"
 #include "condor_vm_universe_types.h"
 #include "vmgahp_common.h"
+#include "vm_univ_utils.h"
 #include "vmgahp.h"
 #include "vm_type.h"
 #include "xen_type.linux.h"
@@ -345,7 +346,7 @@ VMGahp::waitForCommand(int   /*pipe_end*/)
 				// Everything is Ok. Now we got vmClassAd
 				returnOutputSuccess();
 			}else {
-				if( !m_jobAd->Insert(command) ) {
+				if( !vm_gahp_insert_classad_line(*m_jobAd, command) ) {
 					vmprintf(D_ALWAYS, "Failed to insert \"%s\" into classAd, "
 							"ignoring this attribute\n", command);
 				}

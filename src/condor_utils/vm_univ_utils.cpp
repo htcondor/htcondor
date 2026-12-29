@@ -183,3 +183,42 @@ create_name_for_VM(ClassAd *ad, std::string& vmname)
 	formatstr( vmname, "%s_%d.%d", stringattr.c_str(), cluster_id, proc_id );
 	return true;
 }
+
+bool
+vm_gahp_insert_classad_line(ClassAd &ad, const std::string &line)
+{
+	return ad.Insert(line);
+}
+
+void
+vm_gahp_classad_lines(const ClassAd &job_ad, const ClassAd &starter_attrs,
+	bool send_all, std::vector<std::string> &lines)
+{
+	// With send_all false, the job attributes the VM GAHP uses.
+	static const char * const prefixes[] = {
+		"JobVM", "VMPARAM", ATTR_CLUSTER_ID, ATTR_PROC_ID, ATTR_USER,
+		ATTR_ORIG_JOB_IWD, ATTR_JOB_ARGUMENTS1, ATTR_JOB_ARGUMENTS2,
+		ATTR_TRANSFER_INTERMEDIATE_FILES, ATTR_TRANSFER_INPUT_FILES,
+	};
+
+	lines.clear();
+	std::string line;
+	for (const auto &[name, expr]: job_ad) {
+		if (starter_attrs.Lookup(name) || strncasecmp(name.c_str(), "VM_VOLUME_", 10) == 0) {
+			continue;
+		}
+		bool wanted = send_all;
+		for (size_t i = 0; ! wanted && i < sizeof(prefixes) / sizeof(prefixes[0]); ++i) {
+			wanted = strncasecmp(name.c_str(), prefixes[i], strlen(prefixes[i])) == 0;
+		}
+		if ( ! wanted) {
+			continue;
+		}
+		formatstr(line, "%s = %s", name.c_str(), ExprTreeToString(expr));
+		lines.push_back(line);
+	}
+	for (const auto &[name, expr]: starter_attrs) {
+		formatstr(line, "%s = %s", name.c_str(), ExprTreeToString(expr));
+		lines.push_back(line);
+	}
+}

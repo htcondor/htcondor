@@ -41,4 +41,17 @@ void parse_param_string(const char *line, std::string &name, std::string &value,
 // name consists of user + cluster id + proc id
 bool create_name_for_VM(ClassAd *ad, std::string& vmname);
 
+// Adds one "name = value" line that the starter sent to the VM GAHP's
+// copy of the job ad.  A later line replaces an earlier one of the same
+// name.  Returns false if the line is not a valid attribute.
+bool vm_gahp_insert_classad_line(ClassAd &ad, const std::string &line);
+
+// The "name = value" lines the starter sends the VM GAHP for a job: the
+// job ad's attributes (with send_all false, only those the VM GAHP uses),
+// then starter_attrs.  A job attribute whose name starter_attrs also has
+// is left out, so the VM GAHP gets the starter's value, and so is any job
+// attribute whose name begins with VM_VOLUME_, which only the starter sets.
+void vm_gahp_classad_lines(const ClassAd &job_ad, const ClassAd &starter_attrs,
+	bool send_all, std::vector<std::string> &lines);
+
 #endif /* VM_UNIV_UTILS_H */
