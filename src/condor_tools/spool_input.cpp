@@ -431,7 +431,9 @@ main(int argc, const char* argv[])
 		ReliSock* sock = (ReliSock*)socks[0];
 		time_t old_timeout = sock->timeout(60 * 60 * 8);
 
-		// priv state - copied without understanding from Scheduler::generalJobFilesWorkerThread
+		// The server side should switch users before writing files on *nix
+		// but not on Windows.  The fact that we don't write spool files as the user
+		// is for historical reasons, it may change someday.
 		priv_state xfer_priv = PRIV_UNKNOWN;
 	#if !defined(WIN32)
 		if (osuser) { xfer_priv = PRIV_USER; }
@@ -452,7 +454,7 @@ main(int argc, const char* argv[])
 
 		if (xfer_priv == PRIV_USER) {
 			if ( !init_user_ids(osuser,osdomain) ) {
-				dprintf( D_AUDIT | D_ERROR_ALSO, *sock, "condor_spool_input: "
+				dprintf( D_ERROR, *sock, "condor_spool_input: "
 					"failed to initialize OS user id %s@%s for job %d.%d\n",
 					osuser, osdomain ? osdomain : ".", jid.cluster, jid.proc );
 				answer = NOT_OK;
@@ -481,15 +483,6 @@ main(int argc, const char* argv[])
 
 				// DownloadFiles returns 1 on success, 0 on failure
 				success = ftrans.DownloadFiles();
-				if (success) {
-					/*
-					TemporaryPrivSentry old_priv;
-					if ( xfer_priv == PRIV_USER ) {
-						set_user_priv();
-					}
-					AuditLogJobProxy( *sock, ad );
-					*/
-				}
 			}
 			if ( ! success) {
 				answer = NOT_OK;
@@ -514,11 +507,10 @@ main(int argc, const char* argv[])
 		sock->close();
 
 		if (answer != OK) {
-			dprintf(D_AUDIT | D_ERROR_ALSO, *sock,
+			dprintf(D_ERROR, *sock,
 				"condor_spool_input: server failed to transfer files for job %d.%d\n",
 				jid.cluster, jid.proc);
 		} else {
-			dprintf( D_AUDIT, *sock, "Transfer completed\n");
 			dprintf( D_ALWAYS, "Transfer completed\n");
 		}
 

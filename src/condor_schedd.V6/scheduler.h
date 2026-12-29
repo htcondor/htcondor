@@ -66,7 +66,7 @@
 #include "catalog_utils.h"
 #include "common_files_check_registry.h"
 
-#ifdef WIN32
+#ifdef WIN32 // TODO enable for linux also (it compiles and passes tests)
  // use the condor_spool_input tool as the schedd side for spooling input (instead of Create_Thread - i.e. fork)
  #define USE_EXEC_FOR_SPOOLING_INPUT 1
 #endif
@@ -133,6 +133,7 @@ class LocalJobRec {
 };
 
 bool jobLeaseIsValid( ClassAd* job, int cluster, int proc );
+
 
 class match_rec;
 
@@ -326,6 +327,34 @@ protected:
 	ClaimIdParserLite claim_id_parser; // a parser for the above claim_id
 	std::string m_description;
 
+};
+
+class condor_x509proxy_fields {
+public:
+	condor_x509proxy_fields() = default;
+	~condor_x509proxy_fields() = default;
+	// don't allow copy or assign, but do allow move assigment
+	condor_x509proxy_fields(const condor_x509proxy_fields &) = delete;
+	condor_x509proxy_fields(const condor_x509proxy_fields &&) = delete;
+	condor_x509proxy_fields& operator=(const condor_x509proxy_fields& that) = delete;
+	condor_x509proxy_fields& operator=(condor_x509proxy_fields&& that) noexcept {
+		expire_time = that.expire_time;
+		identity.set(that.identity.detach());
+		subject.set(that.subject.detach());
+		email.set(that.email.detach());
+		voname.set(that.voname.detach());
+		firstfqan.set(that.firstfqan.detach());
+		fullfqan.set(that.fullfqan.detach());
+		return *this;
+	}
+public:
+	time_t expire_time{0};
+	auto_free_ptr identity;
+	auto_free_ptr subject;
+	auto_free_ptr email;
+	auto_free_ptr voname;
+	auto_free_ptr firstfqan;
+	auto_free_ptr fullfqan;
 };
 
 struct GridUserIdentity {
