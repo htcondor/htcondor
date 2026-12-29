@@ -2043,7 +2043,7 @@ RoutedJob::PrepareSharedX509UserProxy(JobRoute *route)
 	if( getuid() != dst_uid ) {
 		priv_state old_priv = set_root_priv();
 
-		int chown_rc = chown(proxy_file_copy.c_str(),dst_uid,dst_gid);
+		int chown_rc = lchown(proxy_file_copy.c_str(),dst_uid,dst_gid);
 		int chown_errno = errno;
 
 		set_priv(old_priv);

@@ -77,7 +77,7 @@ bool CredDirCreator::WriteToCredDir(const std::string &path, const CredData &cre
 			dprintf(D_ERROR, "%s\n", err.message());
 			return false;
 		}
-		if (-1 == chown(path.c_str(), get_user_uid(), get_user_gid())) {
+		if (-1 == lchown(path.c_str(), get_user_uid(), get_user_gid())) {
 			err.pushf("WriteToCredDir", errno, "Failed to chown credential to user %d for %s: %s\n",
 				get_user_uid(), m_use_case.c_str(), strerror(errno));
 			dprintf(D_ERROR, "%s\n", err.message());

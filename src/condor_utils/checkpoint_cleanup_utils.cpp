@@ -288,7 +288,7 @@ moveCheckpointsToCleanupDirectory(
 		{
 			TemporaryPrivSentry sentry(PRIV_ROOT);
 			// dprintf( D_STATUS | D_VERBOSE, "chown(%s, %d, %d)\n", owner_dir.string().c_str(), owner_uid, owner_gid );
-			int rv = chown( owner_dir.string().c_str(), owner_uid, owner_gid );
+			int rv = lchown( owner_dir.string().c_str(), owner_uid, owner_gid );
 			if( rv == -1 ) {
 				dprintf( D_ALWAYS, "moveCheckpointsToCleanupDirectory(): failed to chown() checkpoint clean-up directory '%s' (%d: %s), will not clean up.\n", owner_dir.string().c_str(), errno, strerror(errno) );
 				return false;
