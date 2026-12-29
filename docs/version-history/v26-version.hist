@@ -1,5 +1,9 @@
 *** 26.0.4 bugs
 
+- Fixed a bug preventing :subcom:`transfer_plugins` from functioning for
+  common input transfer.
+  :jira:`4001`
+
 - Fixed a bug when Hierarchical Group quotas are enabled in the
   negotiator, group surplus is enabled, and all groups are using
   their full quota, and the *condor_schedd* restarts and
