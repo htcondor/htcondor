@@ -1,3 +1,6 @@
+#include <memory>
+#include <type_traits>
+
 #define CLASSAD2_MODULE_NAME  "classad2"
 #define HTCONDOR2_MODULE_NAME "htcondor2"
 
@@ -109,45 +112,6 @@ py_new_classad2_classad_via_copy(ClassAd * classAd) {
 	}
 
 	return py_new_classad2_classad(copy);
-}
-
-
-//
-// Returns a new reference to a Python list of classad2.ClassAds, each a copy
-// of the corresponding ad in `classAds`, which can be any range of ClassAd
-// (e.g., std::vector<ClassAd>).  An empty range results in an empty list.
-//
-// Returns NULL if and only if a Python exception has been set.
-//
-template<typename ClassAdRange>
-PyObject *
-py_new_classad2_classad_list(ClassAdRange & classAds) {
-	PyObject * list = PyList_New(0);
-	if( list == NULL ) {
-		// PyList_New() has already set an exception for us.
-		return NULL;
-	}
-
-	for( auto & classAd : classAds ) {
-		PyObject * pyClassAd = py_new_classad2_classad_via_copy(& classAd);
-		if( pyClassAd == NULL ) {
-			// py_new_classad2_classad_via_copy() has already set an exception for us.
-			Py_DecRef(list);
-			return NULL;
-		}
-
-		// PyList_Append() takes its own reference to pyClassAd.
-		auto rv = PyList_Append(list, pyClassAd);
-		Py_DecRef(pyClassAd);
-
-		if( rv != 0 ) {
-			// PyList_Append() has already set an exception for us.
-			Py_DecRef(list);
-			return NULL;
-		}
-	}
-
-	return list;
 }
 
 
@@ -484,13 +448,20 @@ py_list_to_projection( PyObject * l, classad::References & attrs, const char * n
 // former pointer is now owned by the PyList object (via a Python ClassAd
 // object).
 //
+// The "vector" may be any standard container of std::unique_ptr<ClassAd>.
+//
 // This allows the callers, if they pass a local vector, to just return this
 // function call: either everything worked; or NULL is returned, an exception
 // has been raised, and all of the C++ objects have been delete'd.
 //
 
+template<typename T>
 PyObject *
-py_list_from_vector( std::vector<std::unique_ptr<ClassAd>> & adList, const char * where ) {
+py_list_from_vector( T & adList, const char * where ) {
+	// Compile time assert that collection contains std::unique_ptr<ClassAd>
+	static_assert( std::is_same_v<typename T::value_type, std::unique_ptr<ClassAd>>,
+	               "py_list_from_vector() requires a container of std::unique_ptr<ClassAd>" );
+
 	PyObject * list = PyList_New(0);
 	if( list == NULL ) {
 		PyErr_SetString( PyExc_MemoryError, where );

@@ -1212,10 +1212,10 @@ _schedd_submit( PyObject *, PyObject * args ) {
 
 // Sets TimeoutError, with the ads received so far as its partial_results
 // attribute.  If not empty, `reason` (the underlying failure) is added to
-// the message.
+// the message.  Takes ownership of the ads (see py_list_from_vector()).
 static void
-_history_raise_timeout( long timeout, std::vector<ClassAd> & ads, const std::string & reason = "" ) {
-    PyObject * list = py_new_classad2_classad_list( ads );
+_history_raise_timeout( long timeout, std::vector<std::unique_ptr<ClassAd>> & ads, const std::string & reason = "" ) {
+    PyObject * list = py_list_from_vector( ads, "_history_raise_timeout" );
     if( list == NULL ) { return; }
 
     std::string message = "History query timed out after " + std::to_string(timeout) + " seconds";
@@ -1280,7 +1280,7 @@ _history_query(PyObject *, PyObject * args) {
         commandAd.InsertAttr(ATTR_HISTORY_NO_LIBRARIAN, true);
     }
 
-    std::vector<ClassAd> results;
+    std::vector<std::unique_ptr<ClassAd>> results;
 
     // With a time limit, the daemon is expected to end the query itself
     // (sending partial results) by the deadline. Stop waiting on it once
@@ -1412,14 +1412,14 @@ _history_query(PyObject *, PyObject * args) {
 
     long long owner = -1;
     while( true ) {
-        ClassAd result;
+        auto result = std::make_unique<ClassAd>();
 
         if( timeout > 0 ) {
             if( deadlinePassed() ) { return NULL; }
             sock->timeout_no_timeout_multiplier(secondsLeft() + 1);
         }
 
-        if(! getClassAd( sock.get(), result )) {
+        if(! getClassAd( sock.get(), * result )) {
             if( deadlinePassed() ) { return NULL; }
             // This was HTCondorIOError in version 1.
             PyErr_SetString( PyExc_HTCondorException, "Failed to receive history ad." );
@@ -1427,7 +1427,7 @@ _history_query(PyObject *, PyObject * args) {
         }
 
         // Why is our code base so broken?  This unconditionally clears `owner.`
-        if( result.EvaluateAttrInt(ATTR_OWNER, owner) && (owner == 0) ) {
+        if( result->EvaluateAttrInt(ATTR_OWNER, owner) && (owner == 0) ) {
             if(! sock->end_of_message()) {
                 if( deadlinePassed() ) { return NULL; }
                 // This was HTCondorIOError in version 1.
@@ -1438,16 +1438,16 @@ _history_query(PyObject *, PyObject * args) {
 
             long long errorCode = -1;
             std::string errorMessage;
-            if( result.EvaluateAttrInt(ATTR_ERROR_CODE, errorCode) &&
+            if( result->EvaluateAttrInt(ATTR_ERROR_CODE, errorCode) &&
               errorCode != 0 &&
-              result.EvaluateAttrString(ATTR_ERROR_STRING, errorMessage) ) {
+              result->EvaluateAttrString(ATTR_ERROR_STRING, errorMessage) ) {
                 // This was HTCondorIOError in version 1.
                 PyErr_SetString( PyExc_HTCondorException, errorMessage.c_str() );
                 return NULL;
             }
 
             long long malformedAds = -1;
-            if( result.EvaluateAttrInt("MalformedAds", malformedAds) &&
+            if( result->EvaluateAttrInt("MalformedAds", malformedAds) &&
               malformedAds != 0 ) {
                 // This was HTCondorIOError in version 1.
                 PyErr_SetString( PyExc_HTCondorException, "Remote side had parse errors in history file" );
@@ -1455,7 +1455,7 @@ _history_query(PyObject *, PyObject * args) {
             }
 
             long long matches = -1;
-            if( (! result.EvaluateAttrInt(ATTR_NUM_MATCHES, matches)) ||
+            if( (! result->EvaluateAttrInt(ATTR_NUM_MATCHES, matches)) ||
               matches != (long long)results.size() ) {
                 // This was (incorrectly) HTCondorValueError in version 1.
                 PyErr_SetString( PyExc_HTCondorException, "Incorrect number of ads received" );
@@ -1464,7 +1464,7 @@ _history_query(PyObject *, PyObject * args) {
 
             // The daemon ended the query at its time limit: results are incomplete
             bool timedOut = false;
-            if( result.EvaluateAttrBool(ATTR_HISTORY_TIMED_OUT, timedOut) && timedOut ) {
+            if( result->EvaluateAttrBool(ATTR_HISTORY_TIMED_OUT, timedOut) && timedOut ) {
                 _history_raise_timeout( timeout, results );
                 return NULL;
             }
@@ -1472,10 +1472,10 @@ _history_query(PyObject *, PyObject * args) {
             break;
         }
 
-        results.push_back(result);
+        results.push_back(std::move(result));
     }
 
-    return py_new_classad2_classad_list( results );
+    return py_list_from_vector( results, "_history_query" );
 }
 
 
