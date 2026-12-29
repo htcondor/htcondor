@@ -848,9 +848,15 @@ DedicatedScheduler::releaseClaim( match_rec* m_rec )
 	}
 
 	rsock.encode();
-    d.startCommand( RELEASE_CLAIM, &rsock);
-	rsock.put( m_rec->claimId() );
-	rsock.end_of_message();
+	// If we fail to tell the startd, we still drop our side of the
+	// match below; the startd's claim will time out on its own.
+	if( !d.startCommand( RELEASE_CLAIM, &rsock ) ||
+		!rsock.put( m_rec->claimId() ) ||
+		!rsock.end_of_message() )
+	{
+		dprintf( D_ALWAYS, "ERROR in releaseClaim(): failed to send "
+				 "RELEASE_CLAIM to startd %s\n", m_rec->peer );
+	}
 
 	if( IsFulldebug(D_FULLDEBUG) ) {
 		std::string name_buf;
