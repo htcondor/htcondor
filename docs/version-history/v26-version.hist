@@ -9,7 +9,29 @@
   and output file transfer. This also allows :tool:`condor_watch_q` to
   track job transfers when watching *condor_dagman* jobs. This behavior
   can disabled by setting :macro:`DAGMAN_TRACK_JOB_TRANSFERS` = ``False``.
+- *condor_dagman* now tracks jobs transferring input and output files
+  separately from idle and running jobs. As a result, jobs transferring
+  input no longer count towards :macro:`DAGMAN_MAX_JOBS_IDLE`, and jobs
+  transferring files are no longer included in :ad-attr:`DAG_JobsIdle` or
+  :ad-attr:`DAG_JobsRunning`. This also allows :tool:`condor_watch_q` to
+  show job transfers when watching *condor_dagman* jobs. To restore the
+  previous behavior, set :macro:`DAGMAN_TRACK_JOB_TRANSFERS` = ``False``.
   :jira:`4167`
+
+- The VNC console of a **vm** universe job that sets :subcom:`vm_vnc` is now
+  a Unix socket in the job's scratch directory, ``vnc.sock``, that only the
+  job's user can connect to. The new configuration variable
+  :macro:`VM_VNC_LISTEN` selects a loopback TCP port instead.
+  :jira:`4172`
+
+- The default :macro:`LIBVIRT_XML_SCRIPT` can now run Windows guests in
+  **kvm** jobs on x86-64: the job attributes ``VMGuestOS``, ``VMFirmware``
+  and ``VMTPM`` select Windows devices, UEFI firmware with or without
+  Secure Boot, and an emulated TPM 2.0. The VNC console no longer
+  sets a US keyboard map, so the guest's own layout applies to the keys a
+  viewer sends, and on x86-64 it adds a USB tablet so the viewer's pointer
+  lines up with the guest's.
+  :jira:`4174`
 
 - Set TCP socket option IP_BIND_ADDRESS_NO_PORT to allow for more shadows
   to run without *condor_shared_port* and to avoid problems with TIME_WAIT
@@ -130,6 +152,12 @@
   that node's job again.  This bug was introduced in HTCondor 23.5.2.
   :jira:`4134`
 
+- Fixed a bug where, when :macro:`NEGOTIATOR_DEPTH_FIRST` is true, the
+  *condor_negotiator* ignored GPUs when estimating how many jobs fit in a
+  partitionable slot.  Jobs requesting GPUs could stay idle until a later
+  negotiation cycle, even though another machine had GPUs available.
+  :jira:`4168`
+
 - Fixed a problem with handling of :subcom:`container_image` that can result
   in the container being transferred twice if containers are treated as common files
   but not all input files are common files.
@@ -142,6 +170,11 @@
 - Fixed a bug where use of :subcom:`run_as_owner` would cause jobs to fail to materialize
   when the submit was using late materialization in the *condor_schedd*.
   :jira:`4156`
+
+- Fixed a bug where the *condor_startd* applied :macro:`CLAIM_WORKLIFE` to the
+  claim held by an OCU, so that an OCU that had run a job would give up its
+  slot after 20 minutes, by default, and have to be matched again.
+  :jira:`4170`
 
 *** 26.0.4 bugs
 

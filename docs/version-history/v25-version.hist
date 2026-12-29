@@ -8,6 +8,14 @@
 
 *** 25.0.18 bugs
 
+- Fixed a bug where HTCondor daemons could crash when :macro:`USE_PROCD`
+  is set to ``False`` and a tracked process outlived its parent process.
+  This was most likely to happen on Windows and macOS.
+  :jira:`4171`
+
+- Fixed a bug where "noop" jobs would not work properly.
+  :jira:`4166`
+
 - Fixed a bug where DAGMan could reuse the job ID of a ``NOOP`` node or
   a node skipped via ``PRE_SKIP`` after being restarted in recovery mode.
   This caused DAGMan to fail with an assertion error, and to keep failing

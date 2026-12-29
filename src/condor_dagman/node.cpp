@@ -253,9 +253,7 @@ void Node::FinishProcOutputTransfer(int proc) {
 }
 
 //---------------------------------------------------------------------------
-JobStateCounts Node::CountJobStates() const {
-	JobStateCounts counts;
-
+void Node::CountJobStates(JobStateCounts& counts) const {
 	for (const auto& job : jobs) {
 		switch (job.state) {
 		case ProcState::Idle:
@@ -281,8 +279,6 @@ JobStateCounts Node::CountJobStates() const {
 
 		if (job.xferQueued) { counts.transfer_queued++; }
 	}
-
-	return counts;
 }
 
 //---------------------------------------------------------------------------

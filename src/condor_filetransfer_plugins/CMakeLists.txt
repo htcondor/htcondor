@@ -27,4 +27,4 @@ if (CURL_FOUND)
   endif ()
 endif()
 
-condor_exe( data_plugin "data_plugin.c" ${C_LIBEXEC} "" OFF)
+condor_exe( data_plugin "data_plugin.c;../safefile/safe_open.c;../safefile/safe_fopen.c" ${C_LIBEXEC} "" OFF)
