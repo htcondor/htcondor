@@ -349,8 +349,6 @@ public:
 	const std::vector<JobDetails>& GetJobInfo() const { return jobs; }
 	// Count tracked job procs by current state (nothing is tracked once Cleanup() has run)
 	void CountJobStates(JobStateCounts&) const;
-	// Same as CountJobStates(), but uses the recorded totals of finished procs once Cleanup() has run
-	JobStateCounts GetJobTotals() const;
 	// Record a job proc reaching a terminal state, surviving Cleanup()'s jobs.clear()
 	void RecordTermination(bool success) {
 		_finalJobsTerminated++;

@@ -281,15 +281,6 @@ void Node::CountJobStates(JobStateCounts& counts) const {
 	}
 }
 
-//---------------------------------------------------------------------------
-JobStateCounts Node::GetJobTotals() const {
-	JobStateCounts counts = CountJobStates();
-	if (IsJobTrackingDone()) {
-		counts.terminated = NumJobsTerminated();
-		counts.succeeded = NumJobsSucceeded();
-	}
-	return counts;
-}
 
 //---------------------------------------------------------------------------
 int Node::NumWaitingParents(const Dag& dag) const {

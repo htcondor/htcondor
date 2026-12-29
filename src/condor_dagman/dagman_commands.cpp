@@ -147,7 +147,13 @@ static std::string command_stats(const ClassAd& request, ClassAd& response, cons
 
 	auto fill_node_ad = [&](const Node& node, ClassAd& ad) {
 		const Node::status_t status = node.GetEffectiveStatus();
-		const JobStateCounts counts = node.GetJobTotals();
+
+		JobStateCounts counts;
+		node.CountJobStates(counts);
+		if (node.IsJobTrackingDone()) {
+			counts.terminated = node.NumJobsTerminated();
+			counts.succeeded = node.NumJobsSucceeded();
+		}
 
 		ad.InsertAttr("Node", node.GetNodeName());
 		ad.InsertAttr("NodeType", node.GetTypeName());
