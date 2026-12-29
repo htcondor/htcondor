@@ -35,6 +35,7 @@
 #include "shared_port_scm_rights.h"
 #include "fdpass.h"
 #endif
+#include "mount_volumes.h"
 
 extern class Starter *starter;
 
@@ -1249,25 +1250,11 @@ DockerProc::restartCheckpointedJob() {
 // additional comma-separated --mount suboptions (e.g. volume-driver=...,
 // volume-opt=...); it is not interpreted by HTCondor.
 static std::string volumeToMountSpec(const std::string &vol, const std::string &type, const std::string &extraOpts) {
-	std::string source;
-	std::string target;
-	std::string options;
-
-	size_t firstColon = vol.find(':');
-	if (firstColon == std::string::npos) {
-		// No colon: mount the source onto itself.
-		source = vol;
-		target = vol;
-	} else {
-		source = vol.substr(0, firstColon);
-		size_t secondColon = vol.find(':', firstColon + 1);
-		if (secondColon == std::string::npos) {
-			target = vol.substr(firstColon + 1);
-		} else {
-			target = vol.substr(firstColon + 1, secondColon - (firstColon + 1));
-			options = vol.substr(secondColon + 1);
-		}
-	}
+	htcondor::VolumeSpec parsed = htcondor::ParseVolumeSpec(vol);
+	const std::string &source = parsed.source;
+	// No colon: mount the source onto itself.
+	const std::string &target = parsed.has_target ? parsed.target : parsed.source;
+	const std::string &options = parsed.options;
 
 	std::string spec = "type=";
 	spec += type;
@@ -1362,15 +1349,10 @@ static void buildExtraVolumes(std::vector<std::string> &extras, std::vector<std:
 		std::string paramName("DOCKER_VOLUME_DIR_");
 		paramName += volumeName;
 		std::string volumePath;
-		if (param(volumePath, paramName.c_str())) {
-			// The path value is evaluated as a ClassAd expression in the
-			// context of the slot (machine) and job ads; if it is not a valid
-			// expression the literal value is used as-is.
-			std::string evaluatedPath;
-			if (param_eval_string(evaluatedPath, paramName.c_str(), "", &machAd, &jobAd)) {
-				volumePath = evaluatedPath;
-			}
-
+		// The path value is evaluated as a ClassAd expression in the
+		// context of the slot (machine) and job ads; if it is not a valid
+		// expression the literal value is used as-is.
+		if (htcondor::EvalVolumeParam(paramName, &machAd, &jobAd, volumePath)) {
 			// The mount type defaults to "bind" (a host directory), but the
 			// administrator may set DOCKER_VOLUME_DIR_xxx_TYPE = volume to use
 			// a docker-managed named volume instead.
@@ -1386,11 +1368,7 @@ static void buildExtraVolumes(std::vector<std::string> &extras, std::vector<std:
 			// expression in the context of the slot (machine) and job ads; if
 			// it is not a valid expression it is used as a literal string.
 			std::string mountOpts;
-			std::string mountOptsParam = paramName + "_MOUNT_OPTS";
-			if (!param_eval_string(mountOpts, mountOptsParam.c_str(), "", &machAd, &jobAd)) {
-				// Not an expression, maybe a literal
-				param(mountOpts, mountOptsParam.c_str());
-			}
+			htcondor::EvalVolumeParam(paramName + "_MOUNT_OPTS", &machAd, &jobAd, mountOpts);
 
 			// Translate the legacy source[:target[:options]] value into a
 			// docker --mount spec.  volumeToMountSpec() handles the no-colon
@@ -1401,24 +1379,13 @@ static void buildExtraVolumes(std::vector<std::string> &extras, std::vector<std:
 			// param, and it evals to true, add it to the list
 			// if there's no param, still add it
 			// If the param exists, but doesn't eval to true, don't
-			std::string paramNameConst = paramName + "_MOUNT_IF";
-			char *mountIfValue = param(paramNameConst.c_str());
-
-			if (mountIfValue == NULL) {
-				// there's no MOUNT_IF, assume true
-				mounts.push_back(mountSpec);
-				dprintf(D_ALWAYS, "Adding %s as a docker volume to mount\n", volumePath.c_str());
-			} else if (param_boolean(paramNameConst.c_str(), false /*deflt*/,
-				false /*do_log*/, &machAd, &jobAd)) {
-
-				// There is a MOUNT_IF, and it is true
+			if (htcondor::EvalVolumeMountIf(paramName, &machAd, &jobAd)) {
 				mounts.push_back(mountSpec);
 				dprintf(D_ALWAYS, "Adding %s as a docker volume to mount\n", volumePath.c_str());
 			} else {
 				// There is a MOUNT_IF, and it is false/undef
 				dprintf(D_ALWAYS, "Not adding %s as a docker volume to mount -- ...MOUNT_IF evaled to false.\n", volumePath.c_str());
 			}
-			free(mountIfValue);
 		} else {
 			dprintf(D_ALWAYS, "WARNING: DOCKER_VOLUME_DIR_%s is missing in config file.\n", volumeName.c_str());
 		}

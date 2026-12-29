@@ -1491,8 +1491,10 @@ See (:ref:`admin-manual/ep-policy-configuration:power management`) for more deta
 :macro-def:`DOCKER_VOLUME_DIR_xxx`
     Defines the volume named xxx, one of the volumes listed in
     :macro:`DOCKER_VOLUMES`. The value is evaluated as a ClassAd expression in
-    the context of the slot (machine) ad and the job ad; if it is not a valid
-    ClassAd expression it is used as a literal string. By default the first
+    the context of the slot (machine) ad, which is the ``SLOT.`` or ``MY.``
+    name space, and the job ad, which is the ``JOB.`` or ``TARGET.`` name
+    space; if it is not a valid ClassAd expression it is used as a literal
+    string. By default the first
     field of the value is a directory on the host execute machine, which is
     bind-mounted into the container; if :macro:`DOCKER_VOLUME_DIR_xxx_TYPE` is
     ``volume`` it is instead the name of a Docker-managed named volume. A
@@ -1501,7 +1503,8 @@ See (:ref:`admin-manual/ep-policy-configuration:power management`) for more deta
 
 :macro-def:`DOCKER_VOLUME_DIR_xxx_MOUNT_IF`
     This is a class ad expression, evaluated in the context of the job ad and the
-    machine ad. Only when it evaluates to TRUE, is the volume named xxx mounted.
+    machine ad, with the same name spaces as :macro:`DOCKER_VOLUME_DIR_xxx`.
+    Only when it evaluates to TRUE, is the volume named xxx mounted.
 
 :macro-def:`DOCKER_VOLUME_DIR_xxx_TYPE`
     The Docker ``--mount`` type used for the volume named xxx. The default is
@@ -1514,8 +1517,9 @@ See (:ref:`admin-manual/ep-policy-configuration:power management`) for more deta
     Additional ``--mount`` suboptions for the volume named xxx, appended
     (comma-separated) to the generated mount specification. This value is
     evaluated as a ClassAd expression in the context of the slot (machine) ad
-    and the job ad; if it is not a valid ClassAd expression it is used as a
-    literal string. The resulting text is not otherwise interpreted by HTCondor,
+    and the job ad, with the same name spaces as :macro:`DOCKER_VOLUME_DIR_xxx`;
+    if it is not a valid ClassAd expression it is used as a literal string.
+    The resulting text is not otherwise interpreted by HTCondor,
     so it may be used to pass options such as ``volume-driver=...`` or
     ``volume-opt=...`` that HTCondor does not otherwise expose. For example, a
     literal ``volume-opt=type=nfs,volume-opt=device=:/path``, or an expression

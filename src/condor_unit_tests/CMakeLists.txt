@@ -29,6 +29,7 @@ FTEST_getHostFromAddr.cpp
 FTEST_getPortFromAddr.cpp
 FTEST_host_in_domain.cpp
 FTEST_is_valid_sinful.cpp
+FTEST_mount_volumes.cpp
 FTEST_remaps.cpp
 FTEST_safe_open_dir_below.cpp
 FTEST_stl_string_utils.cpp
