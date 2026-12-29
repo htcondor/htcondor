@@ -1141,9 +1141,10 @@ UniShadow::before_common_file_transfer(
 	uLog.writeEvent( & cfStartEvent, jobAd );
 
 	ClassAd commonAd;
+	ClassAd * jobAd = Shadow->getJobAd();
 	CopyAttribute(
 		ATTR_JOB_IWD, commonAd,
-		ATTR_JOB_IWD, * Shadow->getJobAd()
+		ATTR_JOB_IWD, * jobAd
 	);
 	commonAd.InsertAttr( ATTR_TRANSFER_INPUT_FILES, commonInputFiles );
 	// Stage the files in the same layout that ordinary input transfer would
@@ -1152,12 +1153,32 @@ UniShadow::before_common_file_transfer(
 	// depends on this.
 	CopyAttribute(
 		ATTR_PRESERVE_RELATIVE_PATHS, commonAd,
-		ATTR_PRESERVE_RELATIVE_PATHS, * Shadow->getJobAd()
+		ATTR_PRESERVE_RELATIVE_PATHS, * jobAd
 	);
 	// If we neglect to set ATTR_TRANSFER_EXECUTABLE, the FTO adds the
 	// job's (non-existent) spool directory to the input list!
 	commonAd.InsertAttr( ATTR_TRANSFER_EXECUTABLE, false );
-
+	// We claim you can do anything in common file transfer that you can
+	// in uncommon file transfer, so somebody tried job-supplied plug-ins...
+	std::vector<std::string> pluginAttrs = {
+		ATTR_TRANSFER_PLUGINS,
+		// ... using the undocumented `PluginData` attributes.
+		"PluginData"
+	};
+	for( auto i : * jobAd ) {
+		if( i.first.ends_with( "_PluginData" ) ) {
+			pluginAttrs.push_back( i.first );
+		}
+	}
+	for( const auto & attr : pluginAttrs ) {
+		CopyAttribute( attr, commonAd, attr, * jobAd );
+	}
+	// See condor_utils/FileTransferControlBlock.h for a (complete* at the
+	// time) listing of job-ad attributes examined by the file-transfer
+	// object; at some point, we'll need to examine it to see what else
+	// we're missing and shouldn't be.
+	//
+	// *: You'll also have to check any use of `_fix_me_` in the FTO.
 
 	this->commonFTO = new FileTransfer();
 	if( this->commonFTO == NULL ) {
