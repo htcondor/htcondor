@@ -21,6 +21,7 @@
 import argparse
 import getpass
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -50,15 +51,28 @@ def usage():
 
 
 def run_cmd(cmd):
-	"""Run a shell command and return its output, stripping trailing newline."""
+	"""Run a shell command and return its output, stripping trailing newline.
+
+	cmd is interpreted by the shell, so it must only ever be a constant string.
+	Use run_cmd_to_file() for commands with arguments from anywhere else.
+	"""
 	result = subprocess.run(cmd, shell=True, capture_output=True, text=True)
 	return result.stdout.rstrip('\n')
 
 
-def run_cmd_to_file(cmd, output_file):
-	"""Run a shell command, redirecting stdout and stderr to output_file."""
+def run_cmd_to_file(argv, output_file):
+	"""Run a command, given as a list of arguments, without a shell,
+	redirecting stdout and stderr to output_file."""
 	with open(output_file, 'w') as f:
-		subprocess.run(cmd, shell=True, stdout=f, stderr=subprocess.STDOUT)
+		try:
+			subprocess.run(argv, stdout=f, stderr=subprocess.STDOUT)
+		except (OSError, ValueError) as e:
+			f.write(f"Failed to run {argv[0]}: {e}\n")
+
+
+def safe_filename(name):
+	"""Make an untrusted string safe to use as part of a file name."""
+	return re.sub(r'[^A-Za-z0-9_.@:+-]', '_', name)
 
 
 def parse_command_line():
@@ -156,13 +170,11 @@ def sigint_handler(signum, frame):
 
 
 def condor_history(jobid, output_file, *extra_args):
-	cmd = "condor_history " + " ".join(extra_args) + f" {jobid}"
-	run_cmd_to_file(cmd, output_file)
+	run_cmd_to_file(["condor_history", *extra_args, jobid], output_file)
 
 
 def condor_q(jobid, output_file, *extra_args):
-	cmd = "condor_q " + " ".join(extra_args) + f" {jobid}"
-	run_cmd_to_file(cmd, output_file)
+	run_cmd_to_file(["condor_q", *extra_args, jobid], output_file)
 
 
 def acquire_identity(output_file):
@@ -307,14 +319,14 @@ def acquire_job_userlog_lines(jobid, output_file):
 	tmpfile = f"{output_file}.query"
 
 	# Get the path of the user log file
-	condor_q(jobid, tmpfile, '-format "logfile: %s\\n"', 'UserLog')
+	condor_q(jobid, tmpfile, '-format', 'logfile: %s\\n', 'UserLog')
 
 	# Bail if no logfile or otherwise empty
 	if not os.path.exists(tmpfile) or os.path.getsize(tmpfile) == 0:
 		with open(output_file, 'w') as f:
 			f.write("No log file specified in job ad.\n")
 		print("Trying condor_history instead")
-		condor_history(jobid, tmpfile, '-format "logfile: %s\\n"', 'UserLog')
+		condor_history(jobid, tmpfile, '-format', 'logfile: %s\\n', 'UserLog')
 		if not os.path.exists(tmpfile) or os.path.getsize(tmpfile) == 0:
 			print("Not in condor_history either, giving up on looking for logfile in all the wrong places")
 			if os.path.exists(tmpfile):
@@ -424,9 +436,16 @@ def acquire_all_info_for_jobid(jobid):
 		else:
 			machine = remote_host
 
-		run_cmd_to_file(f"condor_fetchlog {machine} MASTER", f"{scratch}/MasterLog.{machine}")
-		run_cmd_to_file(f"condor_fetchlog {machine} STARTD", f"{scratch}/StartLog")
-		run_cmd_to_file(f"condor_fetchlog {machine} STARTER.{slot}", f"{scratch}/StarterLog.{slot}")
+		# The job ad is not trusted: the job's owner can set these attributes.
+		# So, never pass these values to a shell, nor let them be taken as
+		# an option or a path.
+		if machine.startswith('-'):
+			print(f"Ignoring invalid execute machine name {machine}")
+			return
+
+		run_cmd_to_file(["condor_fetchlog", machine, "MASTER"], f"{scratch}/MasterLog.{safe_filename(machine)}")
+		run_cmd_to_file(["condor_fetchlog", machine, "STARTD"], f"{scratch}/StartLog")
+		run_cmd_to_file(["condor_fetchlog", machine, f"STARTER.{slot}"], f"{scratch}/StarterLog.{safe_filename(slot)}")
 	else:
 		print("No Remote host found in job ad -- perhaps job this never ran?")
 
@@ -442,10 +461,10 @@ def package_payload():
 	saved_dir = os.getcwd()
 	parent = str(Path(args['scratch']).parent)
 	os.chdir(parent)
-	# Grab the only directory there
-	dir_name = os.listdir('.')[0]
+	# Don't list the directory to find this, as others may be able to write there
+	dir_name = Path(args['scratch']).name
 	print(f"\nCreating output file with all results in {dir_name}.tar.gz")
-	subprocess.run(f"tar czf {dir_name}.tar.gz {dir_name}", shell=True,
+	subprocess.run(["tar", "czf", f"{dir_name}.tar.gz", "--", dir_name],
 	               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 	os.chdir(saved_dir)
 	# Move tarball to current directory
