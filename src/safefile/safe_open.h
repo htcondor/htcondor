@@ -97,6 +97,21 @@ int safe_open_wrapper_follow(const char *fn, int flags,
 
 
 /*
+ * Open the directory path, which must be base or lie below it, following
+ * symbolic links in base but in no component below it.  See safe_open.c.
+ */
+int safe_open_dir_below(const char *base, const char *path, int flags,
+				size_t *bad_component_offset);
+
+/*
+ * Open the directory relpath below the open directory basefd, following
+ * symbolic links in no component.  See safe_open.c.
+ */
+int safe_openat_dir_below(int basefd, const char *relpath, int flags,
+				size_t *bad_component_offset);
+
+
+/*
  * Functions to provide a path manipulation warning facility.
  *
  * If any of the open/create functions detect the file system object has
