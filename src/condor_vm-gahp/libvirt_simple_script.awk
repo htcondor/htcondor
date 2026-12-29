@@ -225,6 +225,63 @@ function nvram_path(workdir, suffix,    private)
     return private "/" attrs["VMPARAM_VM_NAME"] suffix
 }
 
+# Escapes s for an XML attribute value in single quotes.
+function xml_attr(s)
+{
+    gsub(/&/, "\\&amp;", s)
+    gsub(/</, "\\&lt;", s)
+    gsub(/>/, "\\&gt;", s)
+    gsub(/'/, "\\&apos;", s)
+    return s
+}
+
+function vfs_fail(msg)
+{
+    warn("virtiofs: " msg)
+    exit(1)
+}
+
+# Reads the directories the starter exports to the guest over virtiofs
+# (VM_VOLUME_COUNT, then VM_VOLUME_<i>_TAG, _SOURCE and _READONLY) into
+# vfs_tag[], vfs_source[] and vfs_ro[], and the wrapper the VM GAHP wrote
+# for each, which libvirt runs in place of virtiofsd, into vfs_binary[].
+# Sets vfs_count, and vfs_idmap_uid and vfs_idmap_gid when guest root
+# reads and writes as the job's user.  Exits on any error.
+function virtiofs_prepare(    i)
+{
+    vfs_count = job_attr("VM_VOLUME_COUNT")
+    if(vfs_count == "" || vfs_count == "undefined")
+	vfs_count = 0
+    if(vfs_count !~ /^[0-9]+$/)
+	vfs_fail("VM_VOLUME_COUNT is '" vfs_count "'")
+    vfs_count += 0
+    if(vfs_count == 0)
+	return
+
+    vfs_idmap_uid = attrs["VMPARAM_VM_Volume_Idmap_UID"]
+    vfs_idmap_gid = attrs["VMPARAM_VM_Volume_Idmap_GID"]
+    gsub(/ /, "", vfs_idmap_uid)
+    gsub(/ /, "", vfs_idmap_gid)
+    if(vfs_idmap_uid != "" && (vfs_idmap_uid !~ /^[1-9][0-9]*$/ || vfs_idmap_gid !~ /^[1-9][0-9]*$/))
+	vfs_fail("the uid and gid for guest root are '" vfs_idmap_uid "' and '" vfs_idmap_gid "'")
+
+    for(i = 0; i < vfs_count; i++)
+    {
+	vfs_tag[i] = job_attr("VM_VOLUME_" i "_TAG")
+	vfs_source[i] = job_attr("VM_VOLUME_" i "_SOURCE")
+	vfs_ro[i] = (tolower(job_attr("VM_VOLUME_" i "_READONLY")) == "true")
+	vfs_binary[i] = attrs["VMPARAM_VM_Volume_" i "_Launcher"]
+	if(vfs_tag[i] !~ /^[A-Za-z0-9_.-]+$/ || length(vfs_tag[i]) > 36)
+	    vfs_fail("volume " i " has tag '" vfs_tag[i] "'")
+	if(vfs_source[i] !~ /^\//)
+	    vfs_fail("volume " vfs_tag[i] " has a relative source")
+	if(vfs_binary[i] !~ /^\//)
+	    vfs_fail("volume " vfs_tag[i] " has no launcher")
+	print "virtiofs " vfs_tag[i] ": " vfs_source[i] (vfs_ro[i] ? " (read-only)" : "") \
+	    " through " vfs_binary[i] >>debug_file
+    }
+}
+
 # The idea here is to collect the job attributes as they are passed to
 # us by the VM GAHP.  The GAHP then outputs a blank line to indicate
 # that the entire classad has been sent to us.
@@ -274,6 +331,13 @@ END {
     }
     print "<name>" attrs["VMPARAM_VM_NAME"] "</name>" ;
 
+    # Directories exported over virtiofs (kvm only).
+    vfs_count = 0
+    if(os_type == "hvm")
+    {
+	virtiofs_prepare()
+    }
+
     # Guest options for KVM on x86, from the job attributes VMGuestOS
     # ("windows"), VMFirmware ("bios", "uefi" or "uefi-secure-boot") and
     # VMTPM.  UEFI implies the q35 machine type.
@@ -300,6 +364,12 @@ END {
     	print "<memory>" attrs["JobVMMemory"] * 1024 "</memory>" ;
     } else {
 	    print "<memory>" attrs["RequestMemory"] * 1024 "</memory>" ;
+    }
+
+    # virtiofs needs the guest's memory shared with virtiofsd.
+    if(vfs_count > 0)
+    {
+	print "<memoryBacking><source type='memfd'/><access mode='shared'/></memoryBacking>" ;
     }
 
     if( attrs["JobVM_VCPUS"] != "" && attrs["JobVM_VCPUS"] != "undefined" ) {
@@ -540,6 +610,28 @@ END {
         }
 
         print "</disk>" ;
+    }
+
+    # One virtiofs device per exported directory, mounted in the guest by
+    # its tag.  virtiofsd runs as the job's user; guest root (or
+    # VMVolumeGuestUID) reads and writes as that user.
+    for(i = 0; i < vfs_count; i++)
+    {
+	print "<filesystem type='mount' accessmode='passthrough'>" ;
+	print "<driver type='virtiofs'/>" ;
+	print "<binary path='" xml_attr(vfs_binary[i]) "'/>" ;
+	if(vfs_idmap_uid != "")
+	{
+	    print "<idmap><uid start='0' target='" vfs_idmap_uid "' count='1'/>" \
+		"<gid start='0' target='" vfs_idmap_gid "' count='1'/></idmap>" ;
+	}
+	print "<source dir='" xml_attr(vfs_source[i]) "'/>" ;
+	print "<target dir='" vfs_tag[i] "'/>" ;
+	if(vfs_ro[i])
+	{
+	    print "<readonly/>" ;
+	}
+	print "</filesystem>" ;
     }
 
      print "</devices></domain>"

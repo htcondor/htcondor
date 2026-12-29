@@ -29,6 +29,19 @@
   lines up with the guest's.
   :jira:`4174`
 
+- A **vm** universe job of type **kvm** can now mount directories from
+  the Execution Point in its guest. The job's scratch directory is shared
+  under the tag ``scratch``, along with the volumes the new
+  :macro:`VM_VOLUMES`, :macro:`VM_MOUNT_VOLUMES` and
+  :macro:`VM_VOLUME_DIR_xxx` define. The *condor_startd* advertises
+  :ad-attr:`HasVMVolumes` when the Execution Point supports this: it
+  needs libvirt 11.0.0 or later and virtiofsd, which runs as the job's
+  user. The guest's memory is then backed by a shared ``memfd`` memory
+  file. The new configuration variable :macro:`VM_ENABLE_VOLUMES` turns
+  this off, and a job can set ``VMScratchExport = false`` to keep its
+  scratch directory from being shared.
+  :jira:`4180`
+
 - Set TCP socket option IP_BIND_ADDRESS_NO_PORT to allow for more shadows
   to run without *condor_shared_port* and to avoid problems with TIME_WAIT
   sockets on restart.

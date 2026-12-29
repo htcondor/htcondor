@@ -4285,6 +4285,124 @@ guest virtual machines. This restriction may be lifted in future
 versions, depending on features provided by the underlying tool
 *libvirt*.
 
+Sharing Host Directories with KVM Guests
+""""""""""""""""""""""""""""""""""""""""
+
+:index:`virtiofs`
+
+A **kvm** job's guest can mount directories from the Execution Point,
+called volumes. Every such job gets a built-in volume with the tag
+``scratch``: the job's scratch directory. The administrator can add
+more volumes, chosen per job. The guest mounts each volume by its tag
+(see :ref:`users-manual/env-of-job:virtual machine jobs`).
+
+The Execution Point needs:
+
+- libvirt 11.0.0 or later;
+- virtiofsd 1.13.0 or later (the ``virtiofsd`` package on Enterprise
+  Linux), at :macro:`VM_VIRTIOFSD`;
+- the *condor_vm-gahp* running as root;
+- user namespaces that processes without privileges can create.
+
+When all of these hold and :macro:`VM_ENABLE_VOLUMES` is ``True`` (the
+default), the *condor_startd* advertises :ad-attr:`HasVMVolumes` as
+``True``. Otherwise it advertises ``False``, the guest gets no volumes,
+and the virtual machine starts as it would without them. To turn volumes
+off, set :macro:`VM_ENABLE_VOLUMES` to ``False``.
+
+virtiofsd runs in a sandbox built from Linux namespaces. The
+*condor_vm-gahp* tests whether a process without privileges can create
+them; if it cannot, the *condor_vm-gahp* log names the sysctl in the
+way. Two sysctls control this:
+
+- ``user.max_user_namespaces`` must not be ``0``.
+- On Ubuntu 24.04 and later, ``kernel.apparmor_restrict_unprivileged_userns``
+  is ``1`` by default. Set it to ``0``, or give :macro:`VM_VIRTIOFSD` an
+  AppArmor profile that allows ``userns``.
+
+The *condor_starter* shares the job's scratch directory under the tag
+``scratch``, unless the job sets ``VMScratchExport`` to ``false``; the
+tag ``scratch`` stays reserved either way. The scratch directory must be
+a directory belonging to the job's user, not a symbolic link. If its
+path contains a space, a control character, ``"`` or ``\``, it is not
+shared, and the *condor_starter* logs why at ``D_FULLDEBUG``.
+
+The administrator defines more volumes with knobs shaped like the Docker
+universe's :macro:`DOCKER_VOLUMES`:
+
+.. code-block:: condor-config
+
+    VM_VOLUMES = HOME, SOFTWARE
+    VM_VOLUME_DIR_HOME = strcat("/home/", Owner, ":home")
+    VM_VOLUME_DIR_HOME_BASE = /home
+    VM_VOLUME_DIR_SOFTWARE = /opt/software:software:ro
+    VM_VOLUME_DIR_SOFTWARE_MOUNT_IF = TARGET.WantSoftware =?= true
+    VM_MOUNT_VOLUMES = HOME, SOFTWARE
+
+In this example, a job owned by ``smith`` gets ``/home/smith`` under the
+tag ``home``, and a job that sets ``WantSoftware = true`` also gets
+``/opt/software``, read-only, under the tag ``software``.
+
+The *condor_startd* advertises ``HasVMVolume<NAME> = True`` for each
+volume in :macro:`VM_VOLUMES`. :macro:`VM_MOUNT_VOLUMES` lists the
+volumes the guest gets, leaving out any whose
+:macro:`VM_VOLUME_DIR_xxx_MOUNT_IF` is ``False``.
+
+:macro:`VM_VOLUME_DIR_xxx` has the form ``source[:tag[:ro]]``. It is
+evaluated as a ClassAd expression against the slot ad and the job ad; if
+it is not a valid expression, it is used as a literal string. The slot ad
+is the ``SLOT.`` or ``MY.`` name space, and the job ad is the ``JOB.`` or
+``TARGET.`` name space. A reference with no name space, or with any other,
+counts as a reference to the job ad. The tag defaults to the
+volume's name in lower case. ``ro`` makes the volume read-only.
+
+A volume whose value refers to an attribute of the job ad must have a
+:macro:`VM_VOLUME_DIR_xxx_BASE`. The evaluated source must then be an
+absolute path, with no empty, ``.`` or ``..`` components, that is the
+base or lies below it, and no component below the base may be a symbolic
+link. The base may itself be a symbolic link or a mount point.
+
+Only root and the HTCondor user may be able to write the base of a
+volume (its source, if it has no base) and every directory above it.
+This does not apply to the scratch directory.
+
+The *condor_starter* checks each volume before it starts the
+*condor_vm-gahp*. If a volume fails a check, the job goes on hold with a
+reason that names the volume, and the virtual machine does not start.
+The *condor_vm-gahp* checks each directory again before it creates the
+domain, and :macro:`VM_VIRTIOFS_LAUNCHER` checks it once more when
+libvirt starts it. If either refuses a directory, the virtual machine
+does not start and the job goes on hold with the reason
+``VMGAHP_ERR_JOBCLASSAD_VM_VOLUME``. The *condor_vm-gahp* log
+(:macro:`VM_GAHP_LOG`) says why; a refusal by the launcher is also in
+libvirt's log for that virtiofsd.
+
+The default :macro:`LIBVIRT_XML_SCRIPT` gives each volume its own
+virtiofsd, which libvirt starts through :macro:`VM_VIRTIOFS_LAUNCHER`.
+virtiofsd always runs as the job's user: the job's file permissions
+apply, and files the guest creates belong to the job's user. The job
+attributes ``VMVolumeGuestUID`` and ``VMVolumeGuestGID`` name the user
+inside the guest whose requests map to the job's user (by default, guest
+root); they do not change the user on the Execution Point. See
+:ref:`users-manual/env-of-job:virtual machine jobs`. A virtual machine with volumes
+shares its memory with virtiofsd: the domain XML backs the guest's
+memory with a ``memfd`` memory file (``<memoryBacking>`` with shared
+access) rather than anonymous memory.
+
+Further reading:
+
+- `virtio-fs <https://virtio-fs.gitlab.io/>`__, the project behind
+  virtiofsd
+- `virtiofsd <https://gitlab.com/virtio-fs/virtiofsd>`__, its source and
+  options
+- `Sharing files with Virtiofs <https://libvirt.org/kbase/virtiofs.html>`__,
+  libvirt's guide
+- `virtiofs <https://docs.kernel.org/filesystems/virtiofs.html>`__, the
+  Linux guest's file system
+- `Virtiofs: Shared file system
+  <https://github.com/virtio-win/kvm-guest-drivers-windows/wiki/Virtiofs:-Shared-file-system>`__
+  and `WinFsp <https://winfsp.dev/>`__, for Windows guests
+
 When a vm Universe Job Fails to Start
 """""""""""""""""""""""""""""""""""""
 

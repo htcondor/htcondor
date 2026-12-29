@@ -25,6 +25,7 @@
 #include "vmgahp_common.h"
 #include "vmgahp.h"
 #include "xen_type.linux.h"
+#include "virtiofs_launchers.h"
 #include "subsystem_info.h"
 
 const char *vmgahp_version = "$VMGahpVersion " CONDOR_VMGAHP_VERSION " May 1 2007 Condor\\ VMGAHP $";
@@ -459,6 +460,16 @@ void main_init(int argc, char *argv[])
 		}
 		if( gahpconfig->m_vm_hardware_vt ) {
 			write_to_daemoncore_pipe("%s = TRUE\n", ATTR_VM_HARDWARE_VT);
+		}
+		{
+			std::string why;
+			priv_state priv = set_root_priv();
+			bool has_volumes = VirtiofsAvailable(gahpconfig->m_vm_type, why);
+			set_priv(priv);
+			if( ! has_volumes ) {
+				vmprintf(D_FULLDEBUG, "VM volumes are not available: %s\n", why.c_str());
+			}
+			write_to_daemoncore_pipe("%s = %s\n", ATTR_HAS_VM_VOLUMES, has_volumes ? "TRUE" : "FALSE");
 		}
 		DC_Exit(0);
 	}

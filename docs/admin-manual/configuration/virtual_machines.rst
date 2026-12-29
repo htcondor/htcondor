@@ -137,6 +137,77 @@ machine within the pool. They specify items related to the
     attribute ``VMPARAM_VNC_Listen``; with ``socket``, it requires
     ``setfacl`` and ``setpriv`` on the Execution Point.
 
+:macro-def:`VM_ENABLE_VOLUMES[Virtual Machines]`
+    A boolean that defaults to ``True``. When ``True``, a **kvm** job's
+    guest can mount host directories: the job's scratch directory, as a
+    built-in volume with the tag ``scratch``, and the volumes in
+    :macro:`VM_MOUNT_VOLUMES`. When ``False``, the guest gets no host
+    directories.
+
+    Requirements: the guest gets host directories, and the
+    *condor_startd* advertises :ad-attr:`HasVMVolumes` as ``True``, only
+    when all of the following hold on the Execution Point.
+
+    - The *condor_vm-gahp* runs as root.
+    - libvirt is version 11.0.0 or later.
+    - :macro:`VM_VIRTIOFSD` and :macro:`VM_VIRTIOFS_LAUNCHER` are
+      installed.
+    - Processes without privileges can create user namespaces.
+
+    See :ref:`admin-manual/ep-policy-configuration:sharing host directories with kvm guests`.
+
+:macro-def:`VM_VOLUMES[Virtual Machines]`
+    A list of the names of volumes that **kvm** guests may mount, each
+    defined by :macro:`VM_VOLUME_DIR_xxx`. The *condor_startd* advertises
+    ``HasVMVolume<NAME> = True`` for each one, so that jobs can match on
+    it, when it advertises :ad-attr:`HasVMVolumes` as ``True``.
+
+:macro-def:`VM_MOUNT_VOLUMES[Virtual Machines]`
+    A list of the volumes, each defined by :macro:`VM_VOLUME_DIR_xxx`, that
+    a **kvm** job's guest gets. A volume whose
+    :macro:`VM_VOLUME_DIR_xxx_MOUNT_IF` is ``False`` for the job is left
+    out. To share the same volumes as the Docker universe, write
+    ``VM_MOUNT_VOLUMES = $(DOCKER_MOUNT_VOLUMES)``.
+
+:macro-def:`VM_VOLUME_DIR_xxx[Virtual Machines]`
+    Defines the volume named xxx as ``source[:tag[:ro]]``. The source is a
+    directory on the Execution Point. The tag is the name the guest mounts
+    it by; it defaults to xxx in lower case, is 1 to 36 letters, digits,
+    ``_``, ``-`` or ``.``, and may not be ``scratch``. ``ro`` makes the
+    volume read-only. The value is evaluated as a ClassAd expression in
+    the context of the slot ad, which is the ``SLOT.`` or ``MY.`` name
+    space, and the job ad, which is the ``JOB.`` or ``TARGET.`` name
+    space; if it is not a valid ClassAd expression, it is used as a
+    literal string.
+
+:macro-def:`VM_VOLUME_DIR_xxx_BASE[Virtual Machines]`
+    The directory that the source of the volume named xxx must be, or lie
+    below. A volume whose :macro:`VM_VOLUME_DIR_xxx` refers to an
+    attribute of the job ad must have one, and the base itself must not
+    refer to the job ad. No component of the source below the base may be
+    a symbolic link. Only root and the HTCondor user may be able to write
+    the base (or the source, if there is no base) and every directory
+    above it. Attributes written as ``SLOT.x`` or ``MY.x`` are the
+    slot's; the *condor_startd* copies some of them from the job or the
+    claim (for example those in :macro:`STARTD_JOB_ATTRS`, ``RemoteOwner``
+    and ``AccountingGroup``), so a volume without a base should refer only
+    to slot attributes the administrator controls.
+
+:macro-def:`VM_VOLUME_DIR_xxx_MOUNT_IF[Virtual Machines]`
+    A ClassAd expression, evaluated in the context of the slot ad and the
+    job ad, with the same name spaces as :macro:`VM_VOLUME_DIR_xxx`. The
+    guest gets the volume named xxx only when it evaluates to ``True``.
+
+:macro-def:`VM_VIRTIOFSD[Virtual Machines]`
+    The path to virtiofsd, the program that serves a volume to the guest.
+    The default is ``/usr/libexec/virtiofsd``.
+
+:macro-def:`VM_VIRTIOFS_LAUNCHER[Virtual Machines]`
+    The program libvirt runs in place of virtiofsd for each volume. It
+    checks the volume's directory and runs :macro:`VM_VIRTIOFSD` as
+    the job's user. The default is
+    ``$(LIBEXEC)/condor_virtiofs_launcher``.
+
 The following configuration variables are specific to the Xen virtual
 machine software.
 

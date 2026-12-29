@@ -1,2 +1,3 @@
 usr/sbin/condor_vm-gahp
 usr/libexec/condor/libvirt_simple_script.awk
+usr/libexec/condor/condor_virtiofs_launcher

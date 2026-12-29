@@ -1328,7 +1328,7 @@ VMGahpServer::publishVMClassAd(const char *workingdir)
 
 	// The job ad, then the attributes the starter sets, which take
 	// precedence over job attributes of the same name.
-	ClassAd starter_attrs;
+	ClassAd starter_attrs = m_starter_attrs;
 	starter_attrs.Assign("VM_WORKING_DIR", workingdir);
 	std::vector<std::string> lines;
 	vm_gahp_classad_lines(*m_job_ad, starter_attrs, m_send_all_classad, lines);

@@ -1242,6 +1242,7 @@ rm -rf %{buildroot}
 %defattr(-,root,root,-)
 %_sbindir/condor_vm-gahp
 %_libexecdir/condor/libvirt_simple_script.awk
+%_libexecdir/condor/condor_virtiofs_launcher
 
 %endif
 #################

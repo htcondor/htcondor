@@ -665,6 +665,88 @@ For example, for a Windows 11 disk image:
 On x86-64, any KVM virtual machine with a VNC console also gets a USB
 tablet, so a VNC viewer's pointer lines up with the guest's.
 
+On an Execution Point that advertises :ad-attr:`HasVMVolumes` as
+``True``, a KVM guest can mount directories from the Execution Point,
+called volumes. The job's scratch directory is a volume with the tag
+``scratch``; the administrator may add others, which the machine
+advertises as ``HasVMVolume<NAME>``. A job that needs volumes can add
+``HasVMVolumes`` to its requirements. In a Linux guest, mount a volume by
+its tag with
+
+.. code-block:: console
+
+    # mount -t virtiofs scratch /mnt/scratch
+
+or with an ``/etc/fstab`` line such as
+``scratch /mnt/scratch virtiofs defaults 0 0``. In a Windows guest, install
+the virtio-win guest tools and WinFsp, and start the ``VirtioFsSvc``
+service, which shows the volume as a drive.
+
+The guest sees the whole scratch directory: the job's input files, the
+virtual machine's disk images, and the files HTCondor keeps there, such
+as ``.job.ad``, ``.machine.ad`` and the job's
+credentials in ``.condor_creds``. Writing to a disk image file from
+inside the guest corrupts the virtual machine's disk.
+
+Files the guest writes in the scratch directory are returned like the
+rest of the **vm** universe's output. When the virtual machine shuts
+down, new and changed files at the top of the scratch directory are
+transferred back; subdirectories are not, unless they are listed in
+:subcom:`transfer_output_files`, which then replaces the automatic
+choice. With :subcom:`vm_no_output_vm` set to ``True``, nothing is
+returned.
+
+A job that does not want the scratch directory shared can set
+
+.. code-block:: condor-submit
+
+    +VMScratchExport = false
+
+Directories the administrator shares are still shared.
+
+On the Execution Point, the guest reads and writes volumes as the job's
+user. The guest can do in a volume what the job's user can do on the
+Execution Point, and no more. One guest uid is mapped to the job's user;
+it decides which guest users can create files and whom the guest sees as
+the owner of a file.
+
+By default, the mapped guest uid is 0, the guest's root user. For
+example, for a job that belongs to ``alice``:
+
+- A process running as root in the guest that writes
+  ``/mnt/scratch/out.txt`` creates a file that belongs to ``alice`` on the
+  Execution Point, not to root.
+- Files that belong to ``alice`` on the Execution Point appear in the
+  guest to belong to root. Files that belong to other users appear to
+  belong to uid 65534 (``nobody``).
+- Guest root cannot read a file that ``alice`` cannot read, cannot give a
+  file to another user, and cannot create device files. A file it makes
+  setuid can be setuid only to ``alice``.
+- Other guest users see the same owners and can read what the file
+  permissions allow them to read, but cannot create files. An attempt
+  fails with ``EACCES`` (permission denied) where the guest's
+  permissions forbid it, and with ``EINVAL`` (invalid argument)
+  elsewhere, even in a directory with mode ``0777``.
+
+A job can map another guest uid, and optionally a gid (which defaults to
+the uid), to the job's user:
+
+.. code-block:: condor-submit
+
+    +VMVolumeGuestUID = 1000
+    +VMVolumeGuestGID = 1000
+
+Then files that belong to ``alice`` on the Execution Point appear in the
+guest to belong to uid and gid 1000, so guest user 1000 sees them as its
+own. Every guest user, root and 1000 included, reads and writes as
+``alice``; a file any of them creates belongs to ``alice`` on the
+Execution Point and appears in the guest to belong to uid 1000. A change
+of owner made in the guest leaves the file belonging to ``alice``.
+
+These attributes choose only which guest user sees the job's files as
+its own. On the Execution Point the files always belong to the job's
+user.
+
 Modified disk images are transferred back to the machine from which the
 job was submitted as the **vm** universe job completes. Job completion
 for a **vm** universe job occurs when the virtual machine is shut down,

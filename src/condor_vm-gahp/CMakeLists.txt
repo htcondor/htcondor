@@ -24,12 +24,15 @@ if (LINUX AND WITH_LIBVIRT)
     vmgahp.cpp
     vmgahp_main.cpp
     vm_request.cpp
+    virtiofs_launchers.cpp
     vm_type.cpp
     xen_type.linux.cpp
   )
 
   condor_exe( condor_vm-gahp "${SourceFiles}" ${C_SBIN} "${CONDOR_LIBS}" OFF )
   target_link_libraries(condor_vm-gahp PRIVATE LIBVIRT::LIBVIRT)
+
+  condor_exe( condor_virtiofs_launcher "condor_virtiofs_launcher.cpp" ${C_LIBEXEC} "${CONDOR_TOOL_LIBS}" OFF )
 
 
    install ( FILES libvirt_simple_script.awk DESTINATION ${C_LIBEXEC} PERMISSIONS ${CONDOR_SCRIPT_PERMS} )
