@@ -344,12 +344,10 @@ KillFamily::takesnapshot( int /* timerID */ )
 							// we alrady have the decendants.
 							if ( !searchLogin ) {
 								std::vector<pid_t> detached_family;
-								detached_family[0] = 0;
 								if (ProcAPI::getPidFamily(currpid,&m_penvid,detached_family,ignore_status) != PROCAPI_FAILURE) {
-									for (int k = 0; detached_family[k] != 0; k++) {
-										if (detached_family[k] != currpid) {
-											pidfamily.push_back(detached_family[k]);
-										}
+									for (auto pid : detached_family) {
+										if (pid == 0) { break; }
+										if (pid != currpid) { pidfamily.emplace_back(pid); }
 									}
 										// If we found the family, this pid
 										// is still here.

@@ -363,6 +363,11 @@ default=
 type=string
 tags=vm-gahp
 
+[VM_VNC_LISTEN]
+default=socket
+type=string
+tags=vm-gahp
+
 [VM_NETWORKING_MAC_PREFIX]
 default=
 type=string
