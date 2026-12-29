@@ -461,10 +461,10 @@ def package_payload():
 	saved_dir = os.getcwd()
 	parent = str(Path(args['scratch']).parent)
 	os.chdir(parent)
-	# Grab the only directory there
-	dir_name = os.listdir('.')[0]
+	# Don't list the directory to find this, as others may be able to write there
+	dir_name = Path(args['scratch']).name
 	print(f"\nCreating output file with all results in {dir_name}.tar.gz")
-	subprocess.run(["tar", "czf", f"{dir_name}.tar.gz", dir_name],
+	subprocess.run(["tar", "czf", f"{dir_name}.tar.gz", "--", dir_name],
 	               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 	os.chdir(saved_dir)
 	# Move tarball to current directory
