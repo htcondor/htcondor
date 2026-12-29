@@ -255,7 +255,11 @@ static bool isOCUSuperUser(ReliSock* sock) {
 #endif
 extern int grow_prio_recs(int); // reserve space if PrioRec is a vector
 
-bool ReadProxyFileIntoAd( const char *file, const OwnerInfo *owner, ClassAd &x509_attrs );
+class condor_x509proxy_fields;
+bool ReadProxyFileFields(const char *file, const OwnerInfo *owner, condor_x509proxy_fields &x509_fields, std::string & errorstr);
+void WriteProxyFieldsIntoAd(condor_x509proxy_fields &x509_fields, ClassAd &x509_attrs);
+void AuditLogJobProxy( DPF_IDENT ident, PROC_ID job_id, const char *proxy_file, const condor_x509proxy_fields& x509_fields);
+void UpdateJobProxyAttrs( PROC_ID job_id, const condor_x509proxy_fields &x509_fields );
 
 void cleanup_ckpt_files(int , int);
 void send_vacate(match_rec*, int);
@@ -360,83 +364,6 @@ void AuditLogNewConnection( int cmd, Sock &sock, bool failure )
 	}
 }
 
-void AuditLogJobProxy( const Sock &sock, PROC_ID job_id, const char *proxy_file )
-{
-	dprintf( D_AUDIT, sock, "Received proxy for job %d.%d\n",
-			 job_id.cluster, job_id.proc );
-	dprintf( D_AUDIT, sock, "proxy path: %s\n", proxy_file );
-
-#if !defined(WIN32)
-	X509Credential* proxy_handle = x509_proxy_read( proxy_file );
-
-	if ( proxy_handle == NULL ) {
-		dprintf( D_AUDIT|D_ERROR_ALSO, sock, "Failed to read job proxy: %s\n",
-				 x509_error_string() );
-		return;
-	}
-
-	time_t expire_time = x509_proxy_expiration_time( proxy_handle );
-	char *proxy_subject = x509_proxy_subject_name( proxy_handle );
-	char *proxy_identity = x509_proxy_identity_name( proxy_handle );
-	char *proxy_email = x509_proxy_email( proxy_handle );
-	char *voname = NULL;
-	char *firstfqan = NULL;
-	char *fullfqan = NULL;
-	extract_VOMS_info( proxy_handle, 0, &voname, &firstfqan, &fullfqan );
-
-	delete proxy_handle;
-
-	dprintf( D_AUDIT, sock, "proxy expiration: %lld\n", (long long)expire_time );
-	dprintf( D_AUDIT, sock, "proxy identity: %s\n", proxy_identity );
-	dprintf( D_AUDIT, sock, "proxy subject: %s\n", proxy_subject );
-	if ( proxy_email ) {
-		dprintf( D_AUDIT, sock, "proxy email: %s\n", proxy_email );
-	}
-	if ( voname ) {
-		dprintf( D_AUDIT, sock, "proxy vo name: %s\n", voname );
-	}
-	if ( firstfqan ) {
-		dprintf( D_AUDIT, sock, "proxy first fqan: %s\n", firstfqan );
-	}
-	if ( fullfqan ) {
-		dprintf( D_AUDIT, sock, "proxy full fqan: %s\n", fullfqan );
-	}
-
-	free( proxy_subject );
-	free( proxy_identity );
-	free( proxy_email );
-	free( voname );
-	free( firstfqan );
-	free( fullfqan );
-#endif
-}
-
-void AuditLogJobProxy( const Sock &sock, ClassAd *job_ad )
-{
-	PROC_ID job_id;
-	std::string iwd;
-	std::string proxy_file;
-	std::string buff;
-
-	ASSERT( job_ad );
-
-	if ( !job_ad->LookupString( ATTR_X509_USER_PROXY, buff ) || buff.empty() ) {
-		return;
-	}
-	if ( buff[0] == DIR_DELIM_CHAR ) {
-		proxy_file = buff;
-	} else {
-		job_ad->LookupString( ATTR_JOB_IWD, iwd );
-		formatstr( proxy_file, "%s%c%s", iwd.c_str(), DIR_DELIM_CHAR, buff.c_str() );
-	}
-
-	job_ad->LookupInteger( ATTR_CLUSTER_ID, job_id.cluster );
-	job_ad->LookupInteger( ATTR_PROC_ID, job_id.proc );
-
-	AuditLogJobProxy( sock, job_id, proxy_file.c_str() );
-}
-
-//PRAGMA_REMIND("Owner/user change to take fully qualified user as a single string, remove separate domain string")
 GridUserIdentity::GridUserIdentity(JobQueueJob& job_ad):
 	m_ownerinfo(job_ad.ownerinfo)
 {
@@ -6911,12 +6838,18 @@ Scheduler::spoolJobFilesReaper(int tid,int exit_status)
 		if (job && GetAttributeString(cluster, proc, ATTR_X509_USER_PROXY, proxy_file) == 0) {
 			std::string iwd;
 			std::string full_file;
-			ClassAd proxy_attrs;
 			GetAttributeString(cluster, proc, ATTR_JOB_IWD, iwd);
 			formatstr(full_file, "%s%c%s", iwd.c_str(), DIR_DELIM_CHAR, proxy_file.c_str());
 
-			if ( ReadProxyFileIntoAd(full_file.c_str(), job->ownerinfo, proxy_attrs) ) {
-				UpdateJobProxyAttrs((*jobs)[jobIndex], proxy_attrs);
+			std::string errorstr;
+			condor_x509proxy_fields x509_fields;
+			if (ReadProxyFileFields(full_file.c_str(), job->ownerinfo, x509_fields, errorstr)) {
+				AuditLogJobProxy(former_sock.ident, job->jid, proxy_file.c_str(), x509_fields);
+				UpdateJobProxyAttrs(job->jid, x509_fields);
+			} else {
+				// this is what the fork worker would have printed
+				if (errorstr.empty()) { errorstr = "file does not exist"; }
+				dprintf( D_AUDIT|D_ERROR_ALSO, former_sock, "Failed to read job proxy: %s\n", errorstr.c_str() );
 			}
 		}
 
@@ -7202,14 +7135,6 @@ Scheduler::generalJobFilesWorkerThread(void *arg, Stream* s)
 
 			// receive sandbox into the schedd
 			result = ftrans.DownloadFiles();
-
-			if ( result ) {
-				TemporaryPrivSentry old_priv;
-				if ( xfer_priv == PRIV_USER ) {
-					set_user_priv();
-				}
-				AuditLogJobProxy( *rsock, ad );
-			}
 		} else {
 			// send sandbox out of the schedd
 			rsock->encode();
@@ -7838,11 +7763,22 @@ UpdateGSICredContinuation::finish_update(ReliSock *rsock, ReliSock::x509_delegat
 		} else {
 			reply = 1;	// reply of 1 means success
 
-			ClassAd proxy_attrs;
-			if ( ReadProxyFileIntoAd(m_final_path.c_str(), NULL, proxy_attrs) ) {
-				UpdateJobProxyAttrs(m_jobid, proxy_attrs);
+			std::string errorstr;
+			condor_x509proxy_fields x509_fields;
+			if (ReadProxyFileFields(m_final_path.c_str(), nullptr, x509_fields, errorstr)) {
+				AuditLogJobProxy(rsock->getUniqueId(), m_jobid, m_final_path.c_str(), x509_fields);
+				UpdateJobProxyAttrs(m_jobid, x509_fields);
+			} else {
+				// this is what ReadProxyFileIntoAd would have printed.
+				if ( ! errorstr.empty()) {
+					dprintf( D_ERROR, "Failed to read job proxy file: %s\n", errorstr.c_str() );
+				} else {
+				#ifdef WIN32
+					// return of false above is normal on windows, so we just log the path
+					AuditLogJobProxy(rsock->getUniqueId(), m_jobid, m_final_path.c_str(), x509_fields);
+				#endif
+				}
 			}
-			AuditLogJobProxy( *rsock, m_jobid, m_final_path.c_str() );
 		}
 	}
 

@@ -6647,16 +6647,20 @@ void AddClusterEditedAttributes(std::vector<JobQueueKey> & exist_keys)
 }
 
 bool
-ReadProxyFileIntoAd( [[maybe_unused]] const char *file, [[maybe_unused]] const OwnerInfo *owner, [[maybe_unused]] ClassAd &x509_attrs )
+ReadProxyFileFields(
+	[[maybe_unused]] const char *file,
+	[[maybe_unused]] const OwnerInfo *owner,
+	[[maybe_unused]] condor_x509proxy_fields &x509_attrs,
+	[[maybe_unused]] std::string & errorstr)
 {
-#if defined(WIN32)
-	return false;
-#else
+	errorstr.clear();
+	x509_attrs = std::move(condor_x509proxy_fields());
+
 	// owner==NULL means don't try to switch our priv state.
 	TemporaryPrivSentry tps( owner != nullptr );
 	if ( owner != nullptr ) {
 		if ( !init_user_ids_from_ad(*owner) ) {
-			dprintf( D_ERROR, "ReadProxyFileIntoAd(%s): Failed to switch to user priv\n", owner->Name() );
+			formatstr(errorstr, "Failed to switch to user priv for %s", owner->Name());
 			return false;
 		}
 		set_user_priv();
@@ -6669,45 +6673,94 @@ ReadProxyFileIntoAd( [[maybe_unused]] const char *file, [[maybe_unused]] const O
 		return false;
 	}
 
-	X509Credential* proxy_handle = x509_proxy_read( file );
-
-	if ( proxy_handle == nullptr ) {
-		dprintf( D_ERROR, "Failed to read job proxy: %s\n",
-				 x509_error_string() );
+	std::unique_ptr<X509Credential> proxy_handle(x509_proxy_read(file));
+	if ( ! proxy_handle.get()) {
+		errorstr = x509_error_string();
 		return false;
 	}
 
-	time_t expire_time = x509_proxy_expiration_time( proxy_handle );
-	char *proxy_identity = x509_proxy_identity_name( proxy_handle );
-	char *proxy_email = x509_proxy_email( proxy_handle );
+	x509_attrs.expire_time = x509_proxy_expiration_time(proxy_handle.get());
+	x509_attrs.identity.set(x509_proxy_identity_name(proxy_handle.get()));
+	x509_attrs.subject.set(x509_proxy_subject_name(proxy_handle.get()));
+	x509_attrs.email.set(x509_proxy_email(proxy_handle.get()));
 	char *voname = nullptr;
 	char *firstfqan = nullptr;
 	char *fullfqan = nullptr;
-	extract_VOMS_info( proxy_handle, 0, &voname, &firstfqan, &fullfqan );
+	extract_VOMS_info( proxy_handle.get(), 0, &voname, &firstfqan, &fullfqan );
+	x509_attrs.voname.set(voname);
+	x509_attrs.firstfqan.set(firstfqan);
+	x509_attrs.fullfqan.set(fullfqan);
 
-	delete proxy_handle;
-
-	x509_attrs.Assign( ATTR_X509_USER_PROXY_EXPIRATION, expire_time );
-	x509_attrs.Assign( ATTR_X509_USER_PROXY_SUBJECT, proxy_identity );
-	if ( proxy_email ) {
-		x509_attrs.Assign( ATTR_X509_USER_PROXY_EMAIL, proxy_email );
-	}
-	if ( voname ) {
-		x509_attrs.Assign( ATTR_X509_USER_PROXY_VONAME, voname );
-	}
-	if ( firstfqan ) {
-		x509_attrs.Assign( ATTR_X509_USER_PROXY_FIRST_FQAN, firstfqan );
-	}
-	if ( fullfqan ) {
-		x509_attrs.Assign( ATTR_X509_USER_PROXY_FQAN, fullfqan );
-	}
-	free( proxy_identity );
-	free( proxy_email );
-	free( voname );
-	free( firstfqan );
-	free( fullfqan );
 	return true;
-#endif
+}
+
+void UpdateJobProxyAttrs( PROC_ID job_id, const condor_x509proxy_fields &x509_fields )
+{
+	if (x509_fields.identity) {
+		SetSecureAttributeInt(job_id, ATTR_X509_USER_PROXY_EXPIRATION, x509_fields.expire_time);
+		// we set the ATTR_X509_USER_PROXY_SUBJECT from the identity field in purpose
+		// (we audit log the subject field, but we never store it in the ad)
+		SetSecureAttributeString(job_id, ATTR_X509_USER_PROXY_SUBJECT, x509_fields.identity.c_str());
+		if ( x509_fields.email ) {
+			SetSecureAttributeString(job_id, ATTR_X509_USER_PROXY_EMAIL, x509_fields.email.c_str());
+		}
+		if ( x509_fields.voname ) {
+			SetSecureAttributeString(job_id, ATTR_X509_USER_PROXY_VONAME, x509_fields.voname.c_str());
+		}
+		if ( x509_fields.firstfqan ) {
+			SetSecureAttributeString(job_id, ATTR_X509_USER_PROXY_FIRST_FQAN, x509_fields.firstfqan.c_str());
+		}
+		if ( x509_fields.fullfqan ) {
+			SetSecureAttributeString(job_id, ATTR_X509_USER_PROXY_FQAN, x509_fields.fullfqan.c_str());
+		}
+	}
+}
+
+void WriteProxyFieldsIntoAd(
+	condor_x509proxy_fields &x509_fields,
+	ClassAd &x509_attrs)
+{
+	if (x509_fields.identity) {
+		x509_attrs.Assign(ATTR_X509_USER_PROXY_EXPIRATION, x509_fields.expire_time);
+		// we set the ATTR_X509_USER_PROXY_SUBJECT from the identity field in purpose
+		// (we audit log the subject field, but we never store it in the ad)
+		x509_attrs.Assign(ATTR_X509_USER_PROXY_SUBJECT, x509_fields.identity.c_str());
+		if (x509_fields.email) {
+			x509_attrs.Assign(ATTR_X509_USER_PROXY_EMAIL, x509_fields.email.c_str());
+		}
+		if (x509_fields.voname) {
+			x509_attrs.Assign(ATTR_X509_USER_PROXY_VONAME, x509_fields.voname.c_str());
+		}
+		if (x509_fields.firstfqan) {
+			x509_attrs.Assign(ATTR_X509_USER_PROXY_FIRST_FQAN, x509_fields.firstfqan.c_str());
+		}
+		if (x509_fields.fullfqan) {
+			x509_attrs.Assign(ATTR_X509_USER_PROXY_FQAN, x509_fields.fullfqan.c_str());
+		}
+	}
+}
+
+void AuditLogJobProxy( DPF_IDENT ident, PROC_ID job_id, const char *proxy_file, const condor_x509proxy_fields& proxy_fields)
+{
+	FormerSock sock(ident);
+	dprintf( D_AUDIT, sock, "Received proxy for job %d.%d\n", job_id.cluster, job_id.proc );
+	dprintf( D_AUDIT, sock, "proxy path: %s\n", proxy_file );
+
+	dprintf( D_AUDIT, sock, "proxy expiration: %lld\n", (long long)proxy_fields.expire_time );
+	dprintf( D_AUDIT, sock, "proxy identity: %s\n", proxy_fields.identity.c_str() );
+	dprintf( D_AUDIT, sock, "proxy subject: %s\n", proxy_fields.subject.c_str() );
+	if (proxy_fields.email) {
+		dprintf( D_AUDIT, sock, "proxy email: %s\n", proxy_fields.email.c_str() );
+	}
+	if (proxy_fields.voname) {
+		dprintf( D_AUDIT, sock, "proxy vo name: %s\n", proxy_fields.voname.c_str() );
+	}
+	if (proxy_fields.firstfqan) {
+		dprintf( D_AUDIT, sock, "proxy first fqan: %s\n", proxy_fields.firstfqan.c_str() );
+	}
+	if (proxy_fields.fullfqan) {
+		dprintf( D_AUDIT, sock, "proxy full fqan: %s\n", proxy_fields.fullfqan.c_str() );
+	}
 }
 
 // category values for aSpecialUserRecAttrs
@@ -7363,7 +7416,13 @@ AddSessionAttributes(const std::vector<JobQueueKey> &new_keys, CondorError *errs
 				const OwnerInfo *ownerinfo = scheduler.lookup_owner_const(user.c_str());
 				last_proxy_file = full_path;
 				proxy_file_attrs.Clear();
-				ReadProxyFileIntoAd( last_proxy_file.c_str(), ownerinfo, proxy_file_attrs );
+				std::string errorstr;
+				condor_x509proxy_fields proxy_fields;
+				if (ReadProxyFileFields( last_proxy_file.c_str(), ownerinfo, proxy_fields, errorstr)) {
+					WriteProxyFieldsIntoAd(proxy_fields, proxy_file_attrs);
+				} else if ( ! errorstr.empty()) {
+					dprintf( D_ERROR, "Failed to read job proxy file: %s\n", errorstr.c_str() );
+				}
 			}
 			if ( proxy_file_attrs.size() > 0 ) {
 				x509_attrs = &proxy_file_attrs;
