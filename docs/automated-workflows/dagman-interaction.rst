@@ -158,27 +158,31 @@ Status Information for the DAG in a ClassAd
 The :tool:`condor_dagman` job places information about its status in its ClassAd
 as the following job ad attributes:
 
-+-----------------+-----------------------------+-----------------------------+
-|                 | :ad-attr:`DAG_Status`       | :ad-attr:`DAG_InRecovery`   |
-| DAG Info        +-----------------------------+-----------------------------+
-|                 | :ad-attr:`DAG_AdUpdateTime` |                             |
-+-----------------+-----------------------------+-----------------------------+
-|                 | :ad-attr:`DAG_NodesTotal`   | :ad-attr:`DAG_NodesDone`    |
-|                 +-----------------------------+-----------------------------+
-|                 | :ad-attr:`DAG_NodesPrerun`  | :ad-attr:`DAG_NodesPostrun` |
-|                 +-----------------------------+-----------------------------+
-| Node Info       | :ad-attr:`DAG_NodesReady`   | :ad-attr:`DAG_NodesUnready` |
-|                 +-----------------------------+-----------------------------+
-|                 | :ad-attr:`DAG_NodesFailed`  | :ad-attr:`DAG_NodesFutile`  |
-|                 +-----------------------------+-----------------------------+
-|                 | :ad-attr:`DAG_NodesQueued`  |                             |
-+-----------------+-----------------------------+-----------------------------+
-|                 | :ad-attr:`DAG_JobsSubmitted`| :ad-attr:`DAG_JobsCompleted`|
-|                 +-----------------------------+-----------------------------+
-| DAG Process Info| :ad-attr:`DAG_JobsIdle`     | :ad-attr:`DAG_JobsRunning`  |
-|                 +-----------------------------+-----------------------------+
-|                 | :ad-attr:`DAG_JobsHeld`     |                             |
-+-----------------+-----------------------------+-----------------------------+
++-----------------+---------------------------------------+----------------------------------------+
+|                 | :ad-attr:`DAG_Status`                 | :ad-attr:`DAG_InRecovery`              |
+| DAG Info        +---------------------------------------+----------------------------------------+
+|                 | :ad-attr:`DAG_AdUpdateTime`           |                                        |
++-----------------+---------------------------------------+----------------------------------------+
+|                 | :ad-attr:`DAG_NodesTotal`             | :ad-attr:`DAG_NodesDone`               |
+|                 +---------------------------------------+----------------------------------------+
+|                 | :ad-attr:`DAG_NodesPrerun`            | :ad-attr:`DAG_NodesPostrun`            |
+|                 +---------------------------------------+----------------------------------------+
+| Node Info       | :ad-attr:`DAG_NodesReady`             | :ad-attr:`DAG_NodesUnready`            |
+|                 +---------------------------------------+----------------------------------------+
+|                 | :ad-attr:`DAG_NodesFailed`            | :ad-attr:`DAG_NodesFutile`             |
+|                 +---------------------------------------+----------------------------------------+
+|                 | :ad-attr:`DAG_NodesQueued`            |                                        |
++-----------------+---------------------------------------+----------------------------------------+
+|                 | :ad-attr:`DAG_JobsSubmitted`          | :ad-attr:`DAG_JobsCompleted`           |
+|                 +---------------------------------------+----------------------------------------+
+| DAG Process Info| :ad-attr:`DAG_JobsIdle`               | :ad-attr:`DAG_JobsRunning`             |
+|                 +---------------------------------------+----------------------------------------+
+|                 | :ad-attr:`DAG_JobsHeld`               |                                        |
+|                 +---------------------------------------+----------------------------------------+
+|                 | :ad-attr:`DAG_JobsTransferringInput`  | :ad-attr:`DAG_JobsTransferringOutput`  |
+|                 +---------------------------------------+----------------------------------------+
+|                 | :ad-attr:`DAG_JobsTransferQueued`     |                                        |
++-----------------+---------------------------------------+----------------------------------------+
 
 .. note::
     Most of this information is also available in the ``dagman.out`` file, and
@@ -498,9 +502,10 @@ Throttling at DAG Submission
     The total number of idle jobs associated with nodes managed by DAGMan in the HTCondor
     queue at a time. If DAGMan submits jobs and goes over this limit then DAGMan will
     wait until the number of idle jobs under its management drops below this max value
-    prior to submitting ready nodes. This is specified either at submit time via
-    :tool:`condor_submit_dag`\s **-maxidle** option or via the configuration option
-    :macro:`DAGMAN_MAX_JOBS_IDLE`.
+    prior to submitting ready nodes. Jobs transferring input files are not considered
+    idle by default (see :macro:`DAGMAN_TRACK_JOB_TRANSFERS`). This limit is specified either
+    at submit time via :tool:`condor_submit_dag`\s **-maxidle** option or via the
+    configuration option :macro:`DAGMAN_MAX_JOBS_IDLE`.
 #. PRE/POST script:
     The total number of PRE and POST scripts DAGMan will execute at a time on the
     Access Point. These limits can either be specified via :tool:`condor_submit_dag`\s

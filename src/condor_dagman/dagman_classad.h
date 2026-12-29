@@ -77,6 +77,11 @@ class ScheddClassad {
 
 	bool GetAttributeExpr(const char* attrName, std::string& attrVal) const;
 
+		/** Remove an attribute from this DAGMan's classad if it is set.
+			@param attrName The name of the (integer) attribute to remove.
+		*/
+	void RemoveIntAttribute(const char* attrName) const;
+
 		// The condor ID for this connection client.
 	CondorID _jobId;
 
@@ -125,6 +130,7 @@ public:
 private:
 
 	bool isSubDag{false};
+	bool m_cleared_transfer_counts{false}; // Removed counts left by a previous run that tracked transfers
 };
 
 

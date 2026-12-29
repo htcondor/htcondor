@@ -429,6 +429,9 @@ bool Dagman::Config() {
 	config[conf::b::HoldFailedJobs] = param_boolean("DAGMAN_PUT_FAILED_JOBS_ON_HOLD", false);
 	debug_printf(DEBUG_NORMAL, "DAGMAN_PUT_FAILED_JOBS_ON_HOLD setting: %s\n", config[conf::b::HoldFailedJobs] ? "True" : "False");
 
+	config[conf::b::TrackTransfers] = param_boolean("DAGMAN_TRACK_JOB_TRANSFERS", true);
+	debug_printf(DEBUG_NORMAL, "DAGMAN_TRACK_JOB_TRANSFERS setting: %s\n", config[conf::b::TrackTransfers] ? "True" : "False");
+
 	config[conf::b::EnforceNewJobLimits] = param_boolean("DAGMAN_REMOVE_JOBS_AFTER_LIMIT_CHANGE", false);
 	debug_printf(DEBUG_NORMAL, "DAGMAN_REMOVE_JOBS_AFTER_LIMIT_CHANGE setting: %s\n",
 	             config[conf::b::EnforceNewJobLimits] ? "True" : "False");
@@ -1550,16 +1553,23 @@ void condor_event_timer(int /* tid */) {
 
 	time_t printJobTableDelay = (time_t)dagman.config[conf::i::JobStateTableInterval];
 	if (printJobTableDelay && ((time(nullptr) - lastPrintJobTable) >= printJobTableDelay)) {
-		int jobsIdle, jobsHeld, jobsRunning, jobsTerminated, jobsSuccess;
-		dagman.dag->NumJobProcStates(&jobsHeld, &jobsIdle, &jobsRunning);
-		jobsSuccess = dagman.dag->TotalJobsSuccessful();
-		jobsTerminated = dagman.dag->TotalJobsCompleted();
+		const JobStateCounts counts = dagman.dag->NumJobProcStates();
+		int jobsSuccess = dagman.dag->TotalJobsSuccessful();
+		int jobsTerminated = dagman.dag->TotalJobsCompleted();
 
 		debug_printf(DEBUG_VERBOSE, "Total jobs placed to AP: %d\n", dagman.dag->TotalJobsSubmitted());
-		debug_printf(DEBUG_VERBOSE, "     Idle     Held     Running     Successful     Failed\n");
-		debug_printf(DEBUG_VERBOSE, "      ===      ===         ===            ===        ===\n");
-		debug_printf(DEBUG_VERBOSE, "  %7d  %7d     %7d     %10d %10d\n", jobsIdle, jobsHeld, jobsRunning, jobsSuccess,
-		             jobsTerminated - jobsSuccess);
+		if (dagman.config[conf::b::TrackTransfers]) {
+			debug_printf(DEBUG_VERBOSE, "     Idle     Held    Xfer-In     Running   Xfer-Out     Successful     Failed\n");
+			debug_printf(DEBUG_VERBOSE, "      ===      ===        ===         ===        ===            ===        ===\n");
+			debug_printf(DEBUG_VERBOSE, "  %7d  %7d    %7d     %7d    %7d     %10d %10d\n", counts.idle, counts.held,
+			             counts.transferring_input, counts.running, counts.transferring_output, jobsSuccess,
+			             jobsTerminated - jobsSuccess);
+		} else {
+			debug_printf(DEBUG_VERBOSE, "     Idle     Held     Running     Successful     Failed\n");
+			debug_printf(DEBUG_VERBOSE, "      ===      ===         ===            ===        ===\n");
+			debug_printf(DEBUG_VERBOSE, "  %7d  %7d     %7d     %10d %10d\n", counts.idle, counts.held, counts.running,
+			             jobsSuccess, jobsTerminated - jobsSuccess);
+		}
 		lastPrintJobTable = time(nullptr);
 	}
 
