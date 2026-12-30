@@ -21,6 +21,7 @@ import os
 from pathlib import Path
 
 from pytest_httpserver import HTTPServer
+from werkzeug.wrappers import Response
 
 from ornithology import (
     config,
@@ -87,6 +88,49 @@ def multiple_bad_urls(server):
     server.expect_request("/badurl2").respond_with_data(status=500)
     server.expect_request("/badurl3").respond_with_data(status=500)
     return "http://localhost:{}/badurl1, http://localhost:{}/badurl2, http://localhost:{}/badurl3".format(server.port, server.port, server.port)
+
+
+RESUME_DATA = bytes(range(256)) * 512
+
+
+def range_handler(cut=None):
+    """
+    Return a request handler which honors Range requests.  If `cut` is given,
+    the first response is cut off after that many bytes.
+    """
+    interrupted = cut is None
+
+    def handler(request):
+        nonlocal interrupted
+        if not interrupted:
+            interrupted = True
+            response = Response(RESUME_DATA[:cut])
+            response.headers["Content-Length"] = str(len(RESUME_DATA))
+            return response
+        response = Response(RESUME_DATA)
+        response.make_conditional(
+            request, accept_ranges=True, complete_length=len(RESUME_DATA)
+        )
+        return response
+
+    return handler
+
+
+@action
+def interrupted_urls(server):
+    # Interrupt one download halfway and one before its first byte.  The last
+    # download is not interrupted, but reuses the plugin's curl handle.
+    server.expect_request("/cuthalf").respond_with_handler(
+        range_handler(cut=len(RESUME_DATA) // 2 + 100)
+    )
+    server.expect_request("/cutempty").respond_with_handler(
+        range_handler(cut=0)
+    )
+    server.expect_request("/uncut").respond_with_handler(range_handler())
+    return ", ".join(
+        "http://localhost:{}/{}".format(server.port, name)
+        for name in ("cuthalf", "cutempty", "uncut")
+    )
 
 
 @action
@@ -174,6 +218,23 @@ def job_with_multiple_bad_urls(default_condor, multiple_bad_urls, test_dir, path
 
 
 @action
+def job_with_interrupted_urls(default_condor, interrupted_urls, test_dir, path_to_sleep):
+    job = default_condor.submit(
+        {
+            "executable": path_to_sleep,
+            "arguments": "0",
+            "log": (test_dir / "interrupted_urls.log").as_posix(),
+            "transfer_input_files": interrupted_urls,
+            "transfer_output_files": "cuthalf, cutempty, uncut",
+            "should_transfer_files": "YES",
+            "requirements": "(SlotID == 1)"
+        }
+    )
+    assert job.wait(condition=ClusterState.all_terminal)
+    return job
+
+
+@action
 def job_with_bad_remaps(default_condor, test_dir, path_to_sleep):
     job = default_condor.submit(
         {
@@ -226,6 +287,15 @@ class TestCurlPlugin:
 
     def test_job_with_multiple_bad_urls_holds(self, job_with_multiple_bad_urls):
         assert job_with_multiple_bad_urls.state[0] == JobStatus.HELD
+
+    def test_job_with_interrupted_urls_succeeds(self, job_with_interrupted_urls):
+        assert job_with_interrupted_urls.state[0] == JobStatus.COMPLETED
+
+    def test_job_with_interrupted_urls_file_contents_are_correct(
+        self, job_with_interrupted_urls, test_dir
+    ):
+        for name in ("cuthalf", "cutempty", "uncut"):
+            assert Path(name).read_bytes() == RESUME_DATA, name
 
 
     def test_job_with_bad_remaps(self, job_with_bad_remaps):
