@@ -95,6 +95,10 @@ KEY_ERRORS = "Errors"
 KEY_STATS = "Stats"
 KEY_OPTIONS = "ExtraCmdOptions"
 KEY_OVERRIDE = "OverrideRootDagFile"
+KEY_ENV = "Environment"
+
+# Non-existent config file (absolute path includes drive letter and backslashes on Windows)
+DNE_CONFIG = os.path.abspath("/dne/first.conf")
 
 TEST_CASES = {
     # Test Case: Check parser syntax errors (note full parser syntax errors checked in unit test)
@@ -134,7 +138,7 @@ DNE blah blah blah
     },
     # Test Case: Check post syntax parse validation errors
     "VALIDATION_ERRORS": {
-        KEY_DAG: """# Syntactically correct DAG with validation issues
+        KEY_DAG: f"""# Syntactically correct DAG with validation issues
 FINAL F desc
 FINAL F2 desc
 PROVISIONER P desc
@@ -170,7 +174,7 @@ TOLERANCE S1 5
 
 CATEGORY DNE FOO
 
-CONFIG /dne/first.conf
+CONFIG {DNE_CONFIG}
 CONFIG second.conf
 
 REJECT
@@ -317,7 +321,7 @@ REJECT
                 "DagCommand": "CATEGORY",
             },
             {
-                "Reason": "Configuration file /dne/first.conf does not exist",
+                "Reason": f"Configuration file {DNE_CONFIG} does not exist",
                 "SourceFile": "VALIDATION_ERRORS.dag",
                 "SourceLine": 37,
                 "DagCommand": "CONFIG",
@@ -722,6 +726,30 @@ SCRIPT POST A /dne/post.sh
             },
         ],
     },
+    # Test Case: Every SCRIPT command is an error when DAGMAN_DISABLE_SCRIPTS = True
+    "SCRIPTS_DISABLED": {
+        KEY_DAG: """JOB A desc
+SCRIPT PRE A pre.sh
+SCRIPT DEFER 1 10 DEBUG post.debug ALL POST A post.sh
+SCRIPT HOLD ALL_NODES hold.sh
+""",
+        KEY_ENV: {"_CONDOR_DAGMAN_DISABLE_SCRIPTS": "True"},
+        KEY_EXIT: 1,
+        KEY_ERRORS: [
+            {
+                "Reason": "Administrator disabled use of scripts",
+                "SourceFile": "SCRIPTS_DISABLED.dag",
+                "SourceLine": line,
+                "DagCommand": "SCRIPT",
+            } for line in (2, 3, 4)
+        ],
+    },
+    # Test Case: DAG without scripts is unaffected by DAGMAN_DISABLE_SCRIPTS = True
+    "SCRIPTS_DISABLED_NONE_USED": {
+        KEY_DAG: "JOB A desc\n",
+        KEY_ENV: {"_CONDOR_DAGMAN_DISABLE_SCRIPTS": "True"},
+        KEY_EXIT: 0,
+    },
     # Test Case: Statistics for a WEAK dependency chain -- same shape as SHISKABOB,
     # confirming the checker treats WEAK arcs identically to strong ones structurally
     "WEAK_DEPENDENCY_STATS": {
@@ -817,7 +845,8 @@ def run_command(default_condor, test_dir, request):
         CMD.extend(DETAILS.get(KEY_OPTIONS, []))
 
         # Run command
-        p = default_condor.run_command(CMD)
+        with SetEnv(DETAILS.get(KEY_ENV, {})):
+            p = default_condor.run_command(CMD)
 
         # Dump command stdout for debugging
         with open("cmd.out", "w") as f:

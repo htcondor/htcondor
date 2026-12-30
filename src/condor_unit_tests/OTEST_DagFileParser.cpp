@@ -28,6 +28,7 @@
 #include "emit.h"
 #include "dag_parser.h"
 
+#include <algorithm>
 #include <vector>
 
 //------------------------------------------------------------------------------------
@@ -804,6 +805,47 @@ static bool test_allow_illegal_chars() {
 }
 
 //------------------------------------------------------------------------------------
+static bool test_disable_scripts() {
+	const auto& [dag, _] = TEST_FILES[SUCCESS_TEST];
+	const std::string expected = "Failed to parse SCRIPT command: Administrator disabled use of scripts";
+	const auto num_scripts = std::ranges::count_if(TEST_EXPECTED_RESULTS[SUCCESS_TEST],
+	                                               [](const std::string& cmd) { return cmd.starts_with("SCRIPT > "); });
+	DagParser test(dag);
+
+	test.DisableScripts().ContOnParseFailure();
+
+	emit_test("Test Parser fails for only SCRIPT commands when scripts are disabled");
+	emit_input_header();
+	emit_param("DAG File", dag);
+
+	for (const auto& item : test) {
+		if (item && item->GetCommand() == DAG::CMD::SCRIPT) {
+			emit_comment("Parser returned a SCRIPT command when scripts are disabled");
+			FAIL;
+		}
+	}
+
+	emit_output_expected_header();
+	emit_param("Number of errors", "%zu", static_cast<size_t>(num_scripts));
+
+	emit_output_actual_header();
+	emit_param("Number of errors", "%zu", static_cast<size_t>(test.NumErrors()));
+
+	if (static_cast<size_t>(test.NumErrors()) != static_cast<size_t>(num_scripts)) {
+		FAIL;
+	}
+
+	for (const auto& err : test.GetParseErrorList()) {
+		emit_retval(err.c_str());
+		if ( ! err.str().ends_with(expected)) {
+			FAIL;
+		}
+	}
+
+	PASS;
+}
+
+//------------------------------------------------------------------------------------
 static bool test_missing_final_newline() {
 	const char* file = TEST_FILES[MISSING_NEWLINE_TEST].first;
 	DagParser test(file);
@@ -1055,6 +1097,7 @@ bool OTEST_DagFileParser() {
 
 	// Other parser functionality testing
 	driver.register_function(test_allow_illegal_chars);
+	driver.register_function(test_disable_scripts);
 	driver.register_function(test_dag_file_parser_search_filter);
 	driver.register_function(test_dag_file_parser_ignore_filter);
 

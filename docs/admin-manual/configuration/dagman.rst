@@ -202,6 +202,21 @@ General
         Disabling the command port will make tools, such as :tool:`htcondor dag halt`
         that talk directly to a running DAGMan process fail.
 
+:macro-def:`DAGMAN_DISABLE_SCRIPTS`
+    A boolean that defaults to ``False``. When ``True``, DAGMan will not run any
+    :ref:`node scripts<DAG Node Scripts>` on the Access Point. Any DAG that uses
+    the :dag-cmd:`SCRIPT` command will fail to parse, causing DAGMan to exit with an
+    error before submitting any jobs. :tool:`condor_dag_checker` will also report
+    each use of the :dag-cmd:`SCRIPT` command as an error.
+
+    .. note::
+
+        This option may only be set in the HTCondor system configuration.
+        DAGMan will exit with an error if this option is set in the user
+        configuration file (:macro:`USER_CONFIG_FILE`) or via a ``_CONDOR_*``
+        environment variable. Values set in a DAG specific configuration file
+        are ignored.
+
 :index:`Throttling<single: DAGMan Configuration Sections; Throttling>`
 
 Throttling

@@ -49,6 +49,7 @@ namespace DagmanConfigOptions {
 		RemoveJobListOnFailure,        // Job batch should be removed once the list is determined to be failed
 		SubmitSendReschedule,          // Submit is supposed to do reschedule to schedd (i.e. SUBMIT_SEND_RESCHEDULE)
 		TrackTransfers,                // Track job input/output file transfers as distinct job states
+		DisableScripts,                // Disable all script behavior (fail at parse time if defined)
 		_SIZE // MUST BE FINAL ITEM
 	};
 

@@ -65,6 +65,9 @@ these external files do not exist.
 This tool will process files specified by the :dag-cmd:`INCLUDE` and
 :dag-cmd:`SPLICE` commands.
 
+This tool will report any use of the :dag-cmd:`SCRIPT` command as an error
+if :macro:`DAGMAN_DISABLE_SCRIPTS` is set to ``True``.
+
 Exit Status
 -----------
 
