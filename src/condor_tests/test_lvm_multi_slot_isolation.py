@@ -52,12 +52,16 @@ def condor(test_dir, thin_provisioning):
 
 
 @action
-def job_a_mount_file(test_dir):
+def job_a_mount_file(test_dir, condor):
+    # Depend on condor so this is re-evaluated for each config variant;
+    # otherwise the first variant's path is cached and we can read stale data.
     return test_dir / "job_a_mount_source.txt"
 
 
 @action
-def job_b_mount_file(test_dir):
+def job_b_mount_file(test_dir, condor):
+    # Depend on condor so this is re-evaluated for each config variant;
+    # otherwise the first variant's path is cached and we can read stale data.
     return test_dir / "job_b_mount_source.txt"
 
 
