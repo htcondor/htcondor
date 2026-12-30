@@ -84,6 +84,7 @@ public:
 	ScriptType _type{}; // Script Type (PRE, POST, HOLD)
 
 	bool _done{false}; // Script has been run?
+	bool _waiting{false}; // Script is in the queue of scripts waiting to run
 
 private:
 	Node *_node{nullptr};

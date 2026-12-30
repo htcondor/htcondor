@@ -281,6 +281,39 @@ void Node::CountJobStates(JobStateCounts& counts) const {
 	}
 }
 
+
+//---------------------------------------------------------------------------
+int Node::NumWaitingParents(const Dag& dag) const {
+	if (!IsWaiting()) { return 0; }
+	return HasSingleParent() ? 1 : (int)dag.edge_table.GetWaitEdge(m_parents).Waiting();
+}
+
+//---------------------------------------------------------------------------
+const char* Node::GetEffectiveStatusName() const {
+	switch (GetEffectiveStatus()) { // compiler should warn if missing enum case
+	case STATUS_NOT_READY: return "NOT_READY";
+	case STATUS_READY: return "READY";
+	case STATUS_PRERUN: return "PRERUN";
+	case STATUS_SUBMITTED: return "SUBMITTED";
+	case STATUS_POSTRUN: return "POSTRUN";
+	case STATUS_DONE: return "DONE";
+	case STATUS_ERROR: return "ERROR";
+	case STATUS_FUTILE: return "FUTILE";
+	}
+	return "UNKNOWN";
+}
+
+//---------------------------------------------------------------------------
+const char* Node::GetTypeName() const {
+	switch (_type) { // compiler should warn if missing enum case
+	case NodeType::JOB: return "JOB";
+	case NodeType::FINAL: return "FINAL";
+	case NodeType::PROVISIONER: return "PROVISIONER";
+	case NodeType::SERVICE: return "SERVICE";
+	}
+	return "UNKNOWN";
+}
+
 //---------------------------------------------------------------------------
 bool Node::CheckBatchFailed(int tolerance) {
 	int check = tolerance;

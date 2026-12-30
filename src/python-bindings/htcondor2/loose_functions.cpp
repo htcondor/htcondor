@@ -443,7 +443,7 @@ _send_generic_payload_command( PyObject *, PyObject * args ) {
 	Daemon d(DT_GENERIC, address);
 	const ClassAd * sendPayload = (ClassAd *)handle->t;
 
-	Sock * sock = d.startCommand(command, Stream::reli_sock, 0);
+	std::unique_ptr<Sock> sock(d.startCommand(command, Stream::reli_sock, 0));
 	if (! sock) {
 		PyTuple_SetItem(result_tuple, 0, Py_None);
 		PyTuple_SetItem(result_tuple, 1, PyLong_FromLong(1));
@@ -451,7 +451,7 @@ _send_generic_payload_command( PyObject *, PyObject * args ) {
 		return result_tuple;
 	}
 
-	if (! putClassAd(sock, *sendPayload) || ! sock->end_of_message()) {
+	if (! putClassAd(sock.get(), *sendPayload) || ! sock->end_of_message()) {
 		sock->close();
 		PyTuple_SetItem(result_tuple, 0, Py_None);
 		PyTuple_SetItem(result_tuple, 1, PyLong_FromLong(2));
@@ -463,7 +463,7 @@ _send_generic_payload_command( PyObject *, PyObject * args ) {
 
 	ClassAd returnPayload;
 
-	if (! getClassAd(sock, returnPayload) || ! sock->end_of_message()) {
+	if (! getClassAd(sock.get(), returnPayload) || ! sock->end_of_message()) {
 		sock->close();
 		PyTuple_SetItem(result_tuple, 0, Py_None);
 		PyTuple_SetItem(result_tuple, 1, PyLong_FromLong(3));

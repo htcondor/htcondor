@@ -1,5 +1,10 @@
 *** 26.3.1 features
 
+- Added :meth:`htcondor2.DAGMan.status` to query a running *condor_dagman*
+  directly for the current status of the DAG, specific nodes, or all nodes in
+  a category, including why a node has not started yet.
+  :jira:`4169`
+
 - *condor_dagman* now tracks jobs transferring input and output files
   separately from idle and running jobs. As a result, jobs transferring
   input no longer count towards :macro:`DAGMAN_MAX_JOBS_IDLE`, and jobs
