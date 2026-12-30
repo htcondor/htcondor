@@ -841,7 +841,7 @@ int DaemonCore::Register_UnregisteredCommandHandler(
 		dprintf(D_ERROR, "DaemonCore: Unregistered command handler already registered\n");
 		return -1;
 	}
-	m_unregisteredCommand.std_handler = handlercpp;
+	m_unregisteredCommand.std_handler = std::move(handlercpp);
 	m_unregisteredCommand.command_descrip = strdup("UNREGISTERED COMMAND");
 	m_unregisteredCommand.handler_descrip = strdup(handler_descrip ? handler_descrip : EMPTY_DESCRIP);
 	m_unregisteredCommand.num = 1;
@@ -857,7 +857,7 @@ int DaemonCore::Register_HTTP_CommandHandler(
 		dprintf(D_ERROR, "DaemonCore: HTTP command handler already registered\n");
 		return -1;
 	}
-	m_httpCommand.std_handler = handler;
+	m_httpCommand.std_handler = std::move(handler);
 	m_httpCommand.command_descrip = strdup("HTTP HANDLER");
 	m_httpCommand.handler_descrip = strdup(handler_descrip ? handler_descrip : EMPTY_DESCRIP);
 	m_httpCommand.num = 1;
@@ -899,7 +899,7 @@ int DaemonCore::Register_Command(int command, const char* command_descrip,
 
 	// Found a blank entry. Now add in the new data.
 	entry->num = command;
-	entry->std_handler = handler;
+	entry->std_handler = std::move(handler);
 	entry->perm = perm;
 	entry->force_authentication = force_authentication;
 	entry->data_ptr = nullptr;
@@ -1417,7 +1417,7 @@ DaemonCore::Register_Signal( int sig, const char * sig_descrip,
 	struct SignalEnt::HandlerEntry entry;
 
 	entry.valid = true;
-	entry.std_handler = handler;
+	entry.std_handler = std::move(handler);
 	entry.destroyer = destroyer;
 
 	if ( sig_descrip )
@@ -1739,7 +1739,7 @@ int DaemonCore::Register_Socket(Stream *iosock, const char* iosock_descrip,
 		// If this slot's handler is running (it is re-registering its own
 		// socket), keep that handler alive until it returns.
 	retireRunningHandler(sockTable[i]);
-	sockTable[i].std_handler = handler;
+	sockTable[i].std_handler = std::move(handler);
 	sockTable[i].handler_type = handler_type;
 	sockTable[i].data_ptr = NULL;
 	sockTable[i].waiting_for_data = false;
@@ -2196,7 +2196,7 @@ int DaemonCore::Register_Pipe(int pipe_end, const char* pipe_descrip,
 	pipeTable[i].in_handler = false;
 	pipeTable[i].index = index;
 	pipeTable[i].handler_type = handler_type;
-	pipeTable[i].std_handler = handler;
+	pipeTable[i].std_handler = std::move(handler);
 	pipeTable[i].data_ptr = NULL;
 	free(pipeTable[i].pipe_descrip);
 	if ( pipe_descrip )
@@ -2718,7 +2718,7 @@ int DaemonCore::Register_Reaper(int rid, const char* reap_descrip,
 
 	// Found the entry to use at index i. Now add in the new data.
 	reapTable[i].num = rid;
-	reapTable[i].std_handler = handler;
+	reapTable[i].std_handler = std::move(handler);
 	reapTable[i].data_ptr = nullptr;
 	free(reapTable[i].reap_descrip);
 	if ( reap_descrip )
