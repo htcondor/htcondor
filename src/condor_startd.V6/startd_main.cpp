@@ -673,7 +673,7 @@ init_params( int first_time)
 
 		if ((condor_uid != 0) && (condor_gid != 0)) {
 			TemporaryPrivSentry sentry(PRIV_ROOT);
-			int r = chown(cache_file.c_str(), condor_uid, condor_gid);
+			int r = lchown(cache_file.c_str(), condor_uid, condor_gid);
 			if ((r != 0 ) && (errno != ENOENT)) {
 				dprintf(D_ALWAYS, "Cannot chown docker image cache: %s\n", strerror(errno));
 			}

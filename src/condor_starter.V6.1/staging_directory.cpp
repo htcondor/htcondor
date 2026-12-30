@@ -539,7 +539,7 @@ HardlinkStagingDirectory::entry_is_directory(
 #ifdef WINDOWS
 	// See comment in createStagingDirectory().
 #else
-	int rv = chown( dir.c_str(), get_user_uid(), get_user_gid() );
+	int rv = lchown( dir.c_str(), get_user_uid(), get_user_gid() );
 	if( rv != 0 ) {
 		dprintf( D_ALWAYS, "%s: Unable to change owner of common input directory, aborting: %s (%d)\n", log_prefix.c_str(), strerror(errno), errno );
 		return std::error_code(errno, std::system_category());
@@ -573,7 +573,7 @@ HardlinkStagingDirectory::entry_is_file(
 #ifdef WINDOWS
 	// See comment in createStagingDirectory().
 #else
-	int rv = chown( (stagingDir/relative_path).c_str(), get_user_uid(), get_user_gid() );
+	int rv = lchown( (stagingDir/relative_path).c_str(), get_user_uid(), get_user_gid() );
 	if( rv != 0 ) {
 		dprintf( D_ALWAYS, "%s: Unable to change owner of common input file hardlink, aborting: %s (%d)\n", log_prefix.c_str(), strerror(errno), errno );
 		return std::error_code(errno, std::system_category());
@@ -603,7 +603,7 @@ CopyStagingDirectory::entry_is_directory(
 #ifdef WINDOWS
 	// See comment in createStagingDirectory().
 #else
-	int rv = chown( dir.c_str(), get_user_uid(), get_user_gid() );
+	int rv = lchown( dir.c_str(), get_user_uid(), get_user_gid() );
 	if( rv != 0 ) {
 		dprintf( D_ALWAYS, "%s: Unable to change owner of common input directory, aborting: %s (%d)\n", log_prefix.c_str(), strerror(errno), errno );
 		return std::error_code(errno, std::system_category());

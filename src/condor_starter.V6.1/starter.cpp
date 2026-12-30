@@ -2112,7 +2112,7 @@ Starter::createTempExecuteDir( void )
 #if !defined(WIN32)
 	if (use_chown) {
 		priv_state p = set_root_priv();
-		if (chown(WorkingDir.c_str(),
+		if (lchown(WorkingDir.c_str(),
 					get_user_uid(),
 					get_user_gid()) == -1)
 		{

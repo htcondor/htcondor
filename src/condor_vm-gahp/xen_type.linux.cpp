@@ -607,7 +607,7 @@ VirshType::Suspend()
 	}
 
 	priv = set_root_priv();
-	result = chown( tmpfilename.c_str(), get_user_uid(), get_user_gid() );
+	result = lchown( tmpfilename.c_str(), get_user_uid(), get_user_gid() );
 	set_priv( priv );
 
 	if( result != 0 ) {
