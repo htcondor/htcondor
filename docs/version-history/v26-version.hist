@@ -5,10 +5,6 @@
   a category, including why a node has not started yet.
   :jira:`4169`
 
-- *condor_dagman* now tracks information about managed jobs doing input
-  and output file transfer. This also allows :tool:`condor_watch_q` to
-  track job transfers when watching *condor_dagman* jobs. This behavior
-  can disabled by setting :macro:`DAGMAN_TRACK_JOB_TRANSFERS` = ``False``.
 - *condor_dagman* now tracks jobs transferring input and output files
   separately from idle and running jobs. As a result, jobs transferring
   input no longer count towards :macro:`DAGMAN_MAX_JOBS_IDLE`, and jobs

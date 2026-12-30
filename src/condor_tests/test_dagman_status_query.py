@@ -246,6 +246,9 @@ def edge_dagman(default_condor, test_dir, path_to_python):
             # POST script runs until told to stop
             f.write(node("JOB", "POST", exits(0)))
             f.write(f"SCRIPT POST POST {path_to_python} post.py\n")
+            # Nodes marked as DONE that never run (rescue files use the DONE command)
+            f.write("JOB DONE_INLINE does_not_exist.sub DONE\n")
+            f.write("JOB DONE_CMD does_not_exist.sub\nDONE DONE_CMD\n")
 
         with default_condor.use_config():
             dag = htcondor.Submit.from_dag(EDGE_DAG_FILENAME)
@@ -296,6 +299,13 @@ class TestDAGManStatusQueryEdgeCases:
         assert ad["ErrorMsg"] == "Job submit failed"
         assert "ReturnValue" not in ad
         assert "ClusterId" not in ad
+
+    @pytest.mark.parametrize("name", ["DONE_INLINE", "DONE_CMD"])
+    def test_marked_done(self, edge_dagman, name):
+        client, _ = edge_dagman
+        ad = client.status(nodes=name)["Nodes"][name]
+        assert ad["NodeStatusName"] == "DONE"
+        assert "ReturnValue" not in ad
 
     def test_retry(self, edge_dagman):
         client, _ = edge_dagman

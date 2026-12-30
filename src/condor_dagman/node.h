@@ -236,9 +236,12 @@ public:
 	// Set node status
 	bool SetStatus(status_t newStatus);
 	// Set Node return value
-	void SetReturnValue(int val) { retval = val; }
+	void SetReturnValue(int val) { retval = val; m_has_return_value = true; }
 	// Get Node return value
 	int GetReturnValue() const { return retval; }
+	// Check if a return value was ever set (i.e. false if marked DONE without running).
+	// Note: retval can't be compared to its default because -1 is also death by signal 1
+	bool HasReturnValue() const { return m_has_return_value; }
 
 	// Check if node should cause DAG to abort
 	bool DoAbort() const { return have_abort_dag_val && retval == abort_dag_val; }
@@ -484,7 +487,7 @@ public:
 		va_end(args);
 	}
 	// Return node specific error message
-	const char* GetErrorMsg() const { return error_text.c_str(); }
+	std::string_view GetErrorMsg() const { return error_text; }
 
 	// Reset internal variables upon retry
 	void ResetInfo() {
@@ -633,6 +636,7 @@ private:
 	bool _hold{false}; // Indicate this node should place jobs on hold
 	bool m_is_join{false}; // Internal node joining multiple parents and children
 	bool m_submit_failed{false}; // Node failed because jobs could not be placed to AP
+	bool m_has_return_value{false}; // Nodes return code has been set
 };
 
 #endif /* ifndef NODE_H */

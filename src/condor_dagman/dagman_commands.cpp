@@ -82,7 +82,7 @@ static void command_set_throttles(const ClassAd& request, ClassAd& response, Dag
 	for (size_t i = 0; i < static_cast<size_t>(Throttle::_SIZE); i++) { response.InsertAttr(THROTTLE_ATTR[i], dm.throttles[i]); }
 }
 
-static void insert_dag_stats(ClassAd& response, const Dagman& dm) {
+static void insert_dag_info(ClassAd& response, const Dagman& dm) {
 	const JobStateCounts counts = dm.dag->NumJobProcStates();
 
 	response.InsertAttr(ATTR_DAG_NODES_TOTAL, dm.dag->NumNodes(true));
@@ -117,7 +117,7 @@ static void insert_dag_stats(ClassAd& response, const Dagman& dm) {
 }
 
 // Request attributes (any combination):
-//     DagStats   = boolean (default is true if no nodes are requested)
+//     DagInfo    = boolean (default is true if no nodes are requested)
 //     AllNodes   = boolean (if true then Nodes and Categories are ignored)
 //     Nodes      = string of comma separated node names
 //     Categories = string of comma separated category names to get all nodes of
@@ -128,7 +128,7 @@ static void insert_dag_stats(ClassAd& response, const Dagman& dm) {
 // Note: The node ads are intentionally independent of the node status file, so changes to
 //       what can be queried never affect the file (and vice versa)
 // Returns an error message (empty on success)
-static std::string command_stats(const ClassAd& request, ClassAd& response, const Dagman& dm) {
+static std::string command_status(const ClassAd& request, ClassAd& response, const Dagman& dm) {
 	std::string error;
 
 	// Get comma separated names from the request (names is not set if the attribute doesn't exist)
@@ -164,16 +164,20 @@ static std::string command_stats(const ClassAd& request, ClassAd& response, cons
 			if (const int parents = node.NumWaitingParents(*dm.dag); parents > 0) { ad.InsertAttr("WaitingParents", parents); }
 		}
 		const std::string wait_reason = dm.dag->GetWaitReason(node, dm);
-		if (!wait_reason.empty()) { ad.InsertAttr("WaitReason", wait_reason); }
+		if ( ! wait_reason.empty()) { ad.InsertAttr("WaitReason", wait_reason); }
 		if (node.HasCategory()) { ad.InsertAttr(ATTR_DAG_NODE_CATEGORY, node.GetCategory().data()); }
-		if (node.GetErrorMsg()) { ad.InsertAttr("ErrorMsg", node.GetErrorMsg()); }
+
+		std::string_view error_msg = node.GetErrorMsg();
+		if ( ! error_msg.empty()) { ad.InsertAttr("ErrorMsg", error_msg.data()); }
 
 		if (node.GetRetryMax() > 0) {
 			ad.InsertAttr("RetryCount", node.GetRetries());
 			ad.InsertAttr("RetryMax", node.GetRetryMax());
 		}
-		// Return value is only meaningful once the node has finished executing
-		if ((status == Node::STATUS_DONE && !node.IsPreDone()) || (status == Node::STATUS_ERROR && !node.SubmitFailed())) {
+		// Return value is only meaningful once the node has finished executing, and is never
+		// set for nodes marked as DONE without running (i.e. by the DAG, rescue, or save file)
+		const bool finished = status == Node::STATUS_DONE || (status == Node::STATUS_ERROR && !node.SubmitFailed());
+		if (finished && node.HasReturnValue()) {
 			ad.InsertAttr("ReturnValue", node.GetReturnValue());
 		}
 
@@ -206,9 +210,9 @@ static std::string command_stats(const ClassAd& request, ClassAd& response, cons
 	if (!parse_names("Nodes", node_names) || !parse_names("Categories", category_names)) { return error; }
 
 	const bool want_nodes = all_nodes || node_names || category_names;
-	bool dag_stats = !want_nodes;
-	request.LookupBool("DagStats", dag_stats);
-	if (dag_stats) { insert_dag_stats(response, dm); }
+	bool want_dag = !want_nodes;
+	request.LookupBool("DagInfo", want_dag);
+	if (want_dag) { insert_dag_info(response, dm); }
 
 	if (!want_nodes) { return error; }
 
@@ -283,8 +287,8 @@ bool handle_command_generic(const ClassAd& request, ClassAd& response, Dagman& d
 		case DAG_GENERIC_CMD::SET_THROTTLES:
 			command_set_throttles(request, response, dm);
 			break;
-		case DAG_GENERIC_CMD::STATS:
-			error = command_stats(request, response, dm);
+		case DAG_GENERIC_CMD::STATUS:
+			error = command_status(request, response, dm);
 			break;
 		default:
 			formatstr(error, "DAG command (%d) not implemented", cmd);

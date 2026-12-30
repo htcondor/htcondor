@@ -41,7 +41,7 @@ class DAGMan():
         HALT = 1
         RESUME = 2
         SET_THROTTLES = 3
-        STATS = 4
+        STATUS = 4
 
     class Failure(enum.IntEnum):
         """
@@ -241,7 +241,7 @@ class DAGMan():
                     raise ValueError(f"Can not query name containing a comma: {name}")
             return ",".join(names)
 
-        request = classad.ClassAd({"DagCommand" : self.Command.STATS})
+        request = classad.ClassAd({"DagCommand" : self.Command.STATUS})
 
         if isinstance(nodes, bool):
             request["AllNodes"] = nodes
@@ -252,7 +252,7 @@ class DAGMan():
             request["Categories"] = name_list(categories)
 
         if dag is not None:
-            request["DagStats"] = dag
+            request["DagInfo"] = dag
 
         result, ret, err = self.__contact_dagman(self._CMD_DAGMAN_GENERIC, request)
 
