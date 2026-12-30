@@ -86,6 +86,8 @@ read_user_log.cpp
 read_user_log.h
 read_user_log_state.cpp
 read_user_log_state.h
+safe_paths.h
+safe_paths.cpp
 setenv.cpp
 setenv.h
 single_provider_syndicate.cpp
