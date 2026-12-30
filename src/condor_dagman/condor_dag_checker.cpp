@@ -995,6 +995,7 @@ int main(int argc, const char** argv) {
 
 	bool use_dag_dir = false;
 	bool allow_illegal_chars = param_boolean("DAGMAN_ALLOW_ANY_NODE_NAME_CHARACTERS", false);
+	bool disable_scripts = param_boolean("DAGMAN_DISABLE_SCRIPTS", false);
 	use_join_nodes = param_boolean("DAGMAN_USE_JOIN_NODES", true);
 	bool print_json = false;
 
@@ -1065,7 +1066,8 @@ int main(int argc, const char** argv) {
 				);
 			} else {
 				parser.AllowIllegalChars(allow_illegal_chars)
-				      .ContOnParseFailure();
+				      .ContOnParseFailure()
+				      .DisableScripts(disable_scripts);
 
 				ChangeDir cd(file.parent_path(), use_dag_dir);
 				if (cd.failed()) {

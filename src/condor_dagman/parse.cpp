@@ -71,6 +71,7 @@ bool DagProcessor::process(const Dagman& dm, Dag& dag, const std::string& file, 
 
 	parser.SearchFor(pre_parse_commands).Ignore(ignore_commands);
 	if (config[conf::b::AllowIllegalChars]) { parser.AllowIllegalChars(); }
+	if (config[conf::b::DisableScripts]) { parser.DisableScripts(); }
 
 	if (parser.failed()) {
 		debug_printf(DEBUG_QUIET, "ERROR: Failed to open %s: %s\n", file.c_str(), parser.c_error());

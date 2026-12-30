@@ -130,6 +130,7 @@ bool Dagman::Config() {
 	std::vector<std::string> admin_only = {
 		"DAGMAN_DISABLE_ADMIN_THROTTLE_LIMITING",
 		"DAGMAN_USER_LOG_SCAN_INTERVAL_FLOOR",
+		"DAGMAN_DISABLE_SCRIPTS"
 	};
 
 	// Add <throttle>_CEILING configuration options
@@ -168,6 +169,9 @@ bool Dagman::Config() {
 			adminThrottles[type] = param_integer(knob.c_str(), config.preset * 2, config.min, config.max);
 		}
 	}
+
+	config[conf::b::DisableScripts] = param_boolean("DAGMAN_DISABLE_SCRIPTS", false);
+	debug_printf(DEBUG_NORMAL, "DAGMAN_DISABLE_SCRIPTS setting: %s\n", config[conf::b::DisableScripts] ? "True" : "False");
 
 	// Get and process the DAGMan-specific config file (if any)
 	// before getting any of the other parameters.

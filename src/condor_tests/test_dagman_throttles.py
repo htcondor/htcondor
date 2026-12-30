@@ -12,6 +12,10 @@
 #          E. Verify DAGMan exits with an error when admin only options are set
 #             via _CONDOR_* environment variables or the user config file
 #             (USER_CONFIG_FILE) including any files it includes
+#     4. Admin disabling of node scripts (DAGMAN_DISABLE_SCRIPTS)
+#          A. DAGs using SCRIPT (directly or in a splice) fail to parse
+#          B. Ensure user cannot re-enable scripts via the DAGMan config file
+#          C. DAGs without scripts still run
 
 from ornithology import *
 import htcondor2
@@ -565,11 +569,18 @@ ADMIN_ONLY_CASES = {
             "_CONDOR_DAGMAN_USER_LOG_SCAN_INTERVAL_FLOOR": "1",
         },
     ),
-    # Admin ceilings set directly in the user config and via a file the user config includes
+    # Script disabling altered via _CONDOR_* environment variable
+    "ENV_SCRIPTS": AdminOnlyCase(
+        False,
+        {"DAGMAN_DISABLE_SCRIPTS": "<Environment>"},
+        env={"_CONDOR_DAGMAN_DISABLE_SCRIPTS": "False"},
+    ),
+    # Admin ceilings and script disabling set directly in the user config and via a file the user config includes
     "USER_CONFIG": AdminOnlyCase(
         True,
         {
             "DAGMAN_MAX_POST_SCRIPTS_CEILING": "user.config",
+            "DAGMAN_DISABLE_SCRIPTS": "user.config",
             "DAGMAN_MAX_JOBS_IDLE_CEILING": "user_include.config",
         },
     ),
@@ -586,7 +597,7 @@ def user_config_condor(test_dir):
 
     # Note: avoid file names matching (case insensitive) a test case directory name
     user_config = test_dir / "user.config"
-    user_config.write_text(to_config_text({"DAGMAN_MAX_POST_SCRIPTS_CEILING": 500}) + f"include : {user_include}\n")
+    user_config.write_text(to_config_text({"DAGMAN_MAX_POST_SCRIPTS_CEILING": 500, "DAGMAN_DISABLE_SCRIPTS": False}) + f"include : {user_include}\n")
 
     with Condor(
         local_dir=local_dir,
@@ -650,3 +661,106 @@ class TestAdminOnlyConfig():
         name, _, _ = admin_only_case
         # DAGMan exits before parsing the DAG so no node jobs are ever submitted
         assert not (test_dir / name / f"{DAG_FILENAME}.nodes.log").exists()
+
+
+#=========================================================================================
+# Admin disabled scripts: DAGMan should fail to parse any DAG using the SCRIPT command
+SCRIPTS_DISABLED_ERROR = "Failed to parse SCRIPT command: Administrator disabled use of scripts"
+SCRIPT_OUTPUT = "script.ran"
+
+class DisableScriptsCase():
+    def __init__(self, dag: str, fails: bool, dag_config: Optional[Dict[str, Any]] = None) -> None:
+        self.dag = dag # DAG file contents in addition to node A
+        self.fails = fails # Expect DAGMan to fail due to disabled scripts
+        self.dag_config = dag_config # DAGMan config file (CONFIG command) contents
+
+
+DISABLE_SCRIPTS_CASES = {
+    # DAG using a script fails
+    "SCRIPT_USED": DisableScriptsCase("SCRIPT PRE A {script}", True),
+    # DAG using a script only within a splice fails
+    "SCRIPT_IN_SPLICE": DisableScriptsCase("SPLICE S {splice}", True),
+    # Verify user can not re-enable scripts via DAGMan config file
+    "SCRIPT_DAG_CONFIG": DisableScriptsCase(
+        "SCRIPT PRE A {script}",
+        True,
+        dag_config={"DAGMAN_DISABLE_SCRIPTS": False},
+    ),
+    # DAG without scripts is unaffected
+    "SCRIPT_NOT_USED": DisableScriptsCase("", False),
+}
+
+#-----------------------------------------------------------------------------------------
+@action
+def no_scripts_condor(test_dir):
+    """Condor configured with DAGMan scripts disabled by the administrator"""
+    with Condor(
+        local_dir=test_dir / "no_scripts_condor",
+        config={"DAGMAN_DISABLE_SCRIPTS": True},
+    ) as condor:
+        yield condor
+
+#-----------------------------------------------------------------------------------------
+@action
+def run_disable_scripts_dags(no_scripts_condor, test_dir, path_to_sleep):
+    DAGS = dict()
+
+    for TEST, DETAILS in DISABLE_SCRIPTS_CASES.items():
+        case_dir = test_dir / TEST
+        if case_dir.exists():
+            rmtree(case_dir)
+
+        os.mkdir(case_dir)
+
+        node = f"""
+JOB A @=desc
+    executable = {path_to_sleep}
+    arguments  = 0
+@desc
+"""
+
+        script = case_dir / "script.sh"
+        script.write_text(f"#!/bin/sh\ntouch {case_dir / SCRIPT_OUTPUT}\n")
+        script.chmod(0o755)
+
+        splice = case_dir / "splice.dag"
+        splice.write_text(f"{node}\nSCRIPT PRE A {script}\n")
+
+        contents = node + DETAILS.dag.format(script=script, splice=splice) + "\n"
+        if DETAILS.dag_config is not None:
+            dag_config = case_dir / "dagman.config"
+            dag_config.write_text(to_config_text(DETAILS.dag_config))
+            contents += f"CONFIG {dag_config}\n"
+
+        DAG_FILE = case_dir / DAG_FILENAME
+        DAG_FILE.write_text(contents)
+
+        with ChangeDir(TEST):
+            DAG = htcondor2.Submit.from_dag(str(DAG_FILE))
+            DAGS[TEST] = (no_scripts_condor.submit(DAG), DETAILS.fails)
+
+    yield DAGS
+
+@action(params={name: name for name in DISABLE_SCRIPTS_CASES})
+def disable_scripts_case(request, run_disable_scripts_dags):
+    return (request.param, *run_disable_scripts_dags[request.param])
+
+@action
+def disable_scripts_dagman_out(test_dir, disable_scripts_case):
+    name, handle, _ = disable_scripts_case
+    assert handle.wait(condition=ClusterState.all_complete, timeout=TIMEOUT)
+    return (test_dir / name / f"{DAG_FILENAME}.dagman.out").read_text()
+
+
+class TestDisableScripts():
+    def test_dagman_exit_status(self, disable_scripts_case, disable_scripts_dagman_out):
+        _, _, fails = disable_scripts_case
+        assert f"EXITING WITH STATUS {1 if fails else 0}" in disable_scripts_dagman_out
+
+    def test_script_parse_error(self, disable_scripts_case, disable_scripts_dagman_out):
+        _, _, fails = disable_scripts_case
+        assert (SCRIPTS_DISABLED_ERROR in disable_scripts_dagman_out) == fails
+
+    def test_script_not_run(self, test_dir, disable_scripts_case, disable_scripts_dagman_out):
+        name, _, _ = disable_scripts_case
+        assert not (test_dir / name / SCRIPT_OUTPUT).exists()

@@ -191,6 +191,7 @@ public:
 
 	DagParser& ContOnParseFailure(bool copf=true) { this->copf = copf; return *this; }
 	DagParser& AllowIllegalChars(bool allow=true) { allow_illegal_chars = allow; return *this; }
+	DagParser& DisableScripts(bool disable=true) { disable_scripts = disable; return *this; }
 	DagParser& SearchFor(DAG::CMD cmd) { filter_only.insert(cmd); return *this; }
 	DagParser& SearchFor(std::set<DAG::CMD> cmds) { filter_only.insert(cmds.begin(), cmds.end()); return *this; }
 	DagParser& ClearSearch() { filter_only.clear(); return *this; }
@@ -356,6 +357,7 @@ protected:
 	std::set<DAG::CMD> filter_ignore{}; // Takes precendence over filter_only
 
 	bool allow_illegal_chars{false}; // Allow use of illegal Characters in node names
+	bool disable_scripts{false}; // Disable ability for DAGMan to run scripts
 	bool copf{false}; // Continue parsing even if error occurs
 private:
 	bool get_inline_desc_end(const std::string& desc, std::string& end);

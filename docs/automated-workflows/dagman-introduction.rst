@@ -264,6 +264,12 @@ overall workflow and no error is reported.
     The script executable does not have to be a shell script (Unix) or batch file
     (Windows), but should be lightweight since it runs directly on the AP.
 
+.. note::
+
+    Administrators can disable the use of scripts by setting
+    :macro:`DAGMAN_DISABLE_SCRIPTS` to ``True``, in which case any DAG that
+    uses the :dag-cmd:`SCRIPT` command will fail to parse.
+
 The syntax used for *SCRIPT* commands is
 
 .. code-block:: condor-dagman

@@ -587,6 +587,12 @@ type=bool
 tags=dagman
 restart=never
 
+[DAGMAN_DISABLE_SCRIPTS]
+default=false
+type=bool
+tags=dagman,dagman_main
+restart=never
+
 [DAGMAN_PROHIBIT_MULTI_JOBS]
 default=false
 type=bool

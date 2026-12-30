@@ -461,6 +461,10 @@ DagParser::ParseParentChild(DagLexer& details, const std::string& keyword) {
 
 std::string
 DagParser::ParseScript(DagLexer& details) {
+	if (disable_scripts) {
+		return "Administrator disabled use of scripts";
+	}
+
 	data.reset(new ScriptCommand);
 	ScriptCommand* cmd = (ScriptCommand*)data.get();
 	assert(cmd != nullptr);
