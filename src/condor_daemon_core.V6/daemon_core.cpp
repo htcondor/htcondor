@@ -581,7 +581,7 @@ int	DaemonCore::Register_CommandWithPayload(int command, const char* com_descrip
 				DCpermission perm, bool force_authentication,
 				int wait_for_payload, std::vector<DCpermission> *alternate_perm)
 {
-	return( Register_Command(command, com_descrip, handler,
+	return( Register_Command(command, com_descrip, std::move(handler),
 							 handler_descrip, perm, force_authentication,
 							 wait_for_payload, alternate_perm) );
 }
@@ -706,19 +706,19 @@ bool DaemonCore::TooManyRegisteredSockets(int fd,std::string *msg,int num_fds)
 int	DaemonCore::Register_Reaper(const char* reap_descrip, StdReaperHandler handler,
 				const char* handler_descrip)
 {
-	return( Register_Reaper(-1, reap_descrip, handler, handler_descrip) );
+	return( Register_Reaper(-1, reap_descrip, std::move(handler), handler_descrip) );
 }
 
 int	DaemonCore::Reset_Reaper(int rid, const char* reap_descrip,
 				StdReaperHandler handler, const char* handler_descrip)
 {
-	return( Register_Reaper(rid, reap_descrip, handler, handler_descrip) );
+	return( Register_Reaper(rid, reap_descrip, std::move(handler), handler_descrip) );
 }
 
 int	DaemonCore::Register_Timer(time_t deltawhen, StdTimerHandler handler,
 				const char *event_descrip)
 {
-	return( Register_Timer(deltawhen, 0, handler, event_descrip) );
+	return( Register_Timer(deltawhen, 0, std::move(handler), event_descrip) );
 }
 
 int DaemonCore::Register_PumpWork_TS(PumpWorkCallback handler, void* cls, void* data)
@@ -788,13 +788,13 @@ int DaemonCore::DoPumpWork() {
 
 int DaemonCore::Register_Timer( time_t deltawhen, time_t period, StdTimerHandler f, const char * event_description )
 {
-	return t.NewTimer(deltawhen, period, f, event_description);
+	return t.NewTimer(deltawhen, period, std::move(f), event_description);
 }
 
 
 int DaemonCore::Register_Timer (const Timeslice &timeslice,StdTimerHandler handler,const char * event_descrip)
 {
-	return t.NewTimer(timeslice, handler, event_descrip );
+	return t.NewTimer(timeslice, std::move(handler), event_descrip );
 }
 
 int	DaemonCore::Cancel_Timer( int id )
