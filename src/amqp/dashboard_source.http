@@ -1,0 +1,141 @@
+#!/usr/bin/env python3
+
+import time
+
+from libRabbitMQ import RabbitMQHTTP
+
+import classad2
+import htcondor2
+
+
+def send_ads_to_broker(
+    rmq: RabbitMQHTTP,
+    results: list[classad2.ClassAd]
+) -> None:
+
+    htcondor2.log(
+        htcondor2.LogLevel.Always,
+        f"Sending {len(results)} ads to the broker..."
+    )
+
+    with rmq.session(verify="/home/tlmiller/condor/test/rabbitmq/ca_cert.pem") as session:
+        sent = 0
+        sent_successfully = 0
+        for ad in results:
+            r = rmq.send_message(session, str(ad))
+            sent += 1
+            if r is not None:
+                sent_successfully += 1
+            if sent % 1024 == 0:
+                htcondor2.log(
+                    htcondor2.LogLevel.Always,
+                    f"... sent 1024 ads to the broker... "
+                )
+
+    htcondor2.log(
+        htcondor2.LogLevel.Always,
+        f"... sent {len(results)} total ads to the broker."
+    )
+
+
+def main():
+    htcondor2.set_subsystem('DASHBOARD_SOURCE')
+    htcondor2.enable_log()
+
+    host = htcondor2.param['DASHBOARD_HTTPS_HOST']
+    username = htcondor2.param['DASHBOARD_HTTPS_USERNAME']
+    password = htcondor2.param['DASHBOARD_HTTPS_PASSWORD']
+    vhost = htcondor2.param['DASHBOARD_HTTPS_VHOST']
+    routing_key = htcondor2.param['DASHBOARD_HTTPS_ROUTING_KEY']
+    exchange = htcondor2.param['DASHBOARD_HTTPS_EXCHANGE']
+
+    rmq = RabbitMQHTTP(
+        host,
+        username,
+        password,
+        vhost,
+        routing_key,
+        exchange
+    )
+
+
+    # We won't have to do this in production -- and probably shouldn't --
+    # but for testing, we need to create the queue.
+    with rmq.session(verify="/home/tlmiller/condor/test/rabbitmq/ca_cert.pem") as session:
+        (ok, response) = rmq.declare_queue(session)
+        if not ok:
+            raise RuntimeError("Failed to declare the queue.")
+
+
+    pool = htcondor2.param.get('DASHBOARD_SOURCE_COLLECTOR')
+    i = htcondor2.param['DASHBOARD_SOURCE_INTERVAL']
+    try:
+        interval = int(i)
+    except ValueError:
+        htcondor2.log(
+                htcondor2.LogLevel.Always,
+                f"DASHBOARD_SOURCE_INTERVAL ('{i}') is not an integer"
+        )
+        return
+
+    try:
+        #
+        # Attempt to connect to the collector.
+        #
+        htcondor2.log(
+            htcondor2.LogLevel.Always,
+            f"Connecting to collector..."
+        )
+        collector = htcondor2.Collector(pool=pool)
+
+        # No update constraint for the first query.
+        htcondor2.log(
+            htcondor2.LogLevel.Always,
+            f"Fetching all ads from the collector..."
+        )
+        last_query = time.time()
+        results = collector.query(
+            ad_type=htcondor2.AdType.Startd,
+        )
+        htcondor2.log(
+            htcondor2.LogLevel.Always,
+            f"... fetched {len(results)} ads from the collector."
+        )
+
+        send_ads_to_broker(rmq, results)
+
+        while True:
+            htcondor2.log(
+                htcondor2.LogLevel.Always,
+                f"Sleeping for {interval} seconds..."
+            )
+            time.sleep(interval)
+
+            this_query = time.time()
+            results = collector.query(
+                ad_type=htcondor2.AdType.Startd,
+            )
+            last_query = this_query
+
+            htcondor2.log(
+                htcondor2.LogLevel.Always,
+                f"Fetched {len(results)} ads from the collector."
+            )
+
+            send_ads_to_broker(rmq, results)
+
+            htcondor2.log(
+                htcondor2.LogLevel.Always,
+                f"Sent {len(results)} ads to the broker."
+            )
+
+    except htcondor2.HTCondorException:
+        htcondor2.log(
+            htcondor2.LogLevel.Always,
+            f"Failed to connect to collector '{pool}'"
+        )
+        return
+
+
+if __name__ == "__main__":
+    main()
