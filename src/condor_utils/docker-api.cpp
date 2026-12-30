@@ -16,6 +16,7 @@
 
 #include "docker-api.h"
 #include <algorithm>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -78,6 +79,61 @@ int DockerAPI::pruneContainers() {
 }
 
 
+// Evaluate DOCKER_RUNTIME with the machine ad as MY and the job ad as TARGET.
+// Returns true with an empty runtime if docker's default should be used.
+// Returns false if the knob is set but isn't an expression that evaluates to a
+// string: the admin asked for something other than the default, so the caller
+// must not start the container.
+static bool
+get_container_runtime(std::string &runtime, ClassAd &machineAd, ClassAd &jobAd, CondorError &err)
+{
+	runtime.clear();
+
+	std::string expr;
+	if ( ! param(expr, "DOCKER_RUNTIME")) {
+		return true;
+	}
+
+	classad::ExprTree *raw_tree = nullptr;
+	if (ParseClassAdRvalExpr(expr.c_str(), raw_tree) != 0) {
+		dprintf(D_ERROR, "DOCKER_RUNTIME is not a valid ClassAd expression, refusing to create the container: %s\n", expr.c_str());
+		err.push("DOCKER", 1, "DOCKER_RUNTIME on the execution point is not a valid ClassAd expression");
+		return false;
+	}
+	std::unique_ptr<classad::ExprTree> tree(raw_tree);
+
+	classad::Value value;
+	if (EvalExprTree(tree.get(), &machineAd, &jobAd, value, classad::Value::ValueType::ALL_VALUES) && value.IsStringValue(runtime)) {
+		return true;
+	}
+
+	std::string result;
+	ClassAdValueToString(value, result);
+	dprintf(D_ERROR, "DOCKER_RUNTIME evaluated to %s instead of a string, refusing to create the container.  "
+		"A literal runtime name must be in double quotes.  The expression is: %s\n",
+		result.c_str(), expr.c_str());
+	err.pushf("DOCKER", 1, "DOCKER_RUNTIME on the execution point evaluated to %s instead of a string", result.c_str());
+	return false;
+}
+
+// Evaluate DOCKER_LIMIT_CPUS with the machine ad as MY and the job ad as
+// TARGET.  Unlike param_boolean(), a result that isn't a boolean is not fatal.
+static bool
+want_cpu_limit(ClassAd &machineAd, ClassAd &jobAd)
+{
+	std::string expr;
+	if ( ! param(expr, "DOCKER_LIMIT_CPUS")) {
+		return false;
+	}
+
+	bool limit = false;
+	if ( ! string_is_boolean_param(expr.c_str(), limit, &machineAd, &jobAd, "DOCKER_LIMIT_CPUS")) {
+		dprintf(D_ERROR, "DOCKER_LIMIT_CPUS did not evaluate to a boolean, not limiting the container's CPUs: %s\n", expr.c_str());
+		return false;
+	}
+	return limit;
+}
+
 //
 // Because we fork before calling docker, we don't actually
 // care if the image is stored locally or not (except to the extent that
@@ -99,7 +155,7 @@ int DockerAPI::createContainer(
 	int & pid,
 	int * childFDs,
 	bool & shouldAskForPorts,
-	CondorError & /* err */,
+	CondorError & err,
 	int * affinity_mask /*= NULL*/)
 {
 	//
@@ -148,6 +204,25 @@ int DockerAPI::createContainer(
 		std::string cpuShareStr;
 		formatstr(cpuShareStr, "--cpu-shares=%d", cpuShare);
 		runArgs.AppendArg(cpuShareStr);
+	}
+
+	std::string container_runtime;
+	if ( ! get_container_runtime(container_runtime, machineAd, jobAd, err)) {
+		return DockerAPI::refused_by_config;
+	}
+	if ( ! container_runtime.empty()) {
+		runArgs.AppendArg("--runtime=" + container_runtime);
+	}
+
+	// Shares only matter when containers compete.  Runtimes that start a
+	// virtual machine size it by this limit.
+	if (want_cpu_limit(machineAd, jobAd)) {
+		int cpu_limit = 0;
+		if (machineAd.LookupInteger(ATTR_CPUS, cpu_limit) && cpu_limit > 0) {
+			runArgs.AppendArg("--cpus=" + std::to_string(cpu_limit));
+		} else {
+			dprintf(D_ERROR, "DOCKER_LIMIT_CPUS is true, but the slot ad has no positive integer %s; not limiting the container's CPUs\n", ATTR_CPUS);
+		}
 	}
 
 	// Now memory

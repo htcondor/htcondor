@@ -1552,6 +1552,53 @@ See (:ref:`admin-manual/ep-policy-configuration:power management`) for more deta
     don't pass the --rm flag in DOCKER_EXTRA_ARGUMENTS, because then
     HTCondor cannot get the final exit status from a Docker job.
 
+:macro-def:`DOCKER_RUNTIME`
+    A ClassAd expression for the container runtime of a Docker universe job,
+    passed to Docker with ``--runtime``. It is evaluated in the context of the
+    slot (machine) ad, as ``MY``, and the job ad, as ``TARGET``. If it is not
+    set, or evaluates to an empty string, Docker's default runtime is used. A
+    fixed runtime name must be in double quotes:
+
+    .. code-block:: condor-config
+
+          DOCKER_RUNTIME = "io.containerd.kata.v2"
+
+    If the expression evaluates to anything other than a string, including
+    ``UNDEFINED``, or is not a valid ClassAd expression, the container is not
+    created and the job goes on hold; the machine continues to run other
+    Docker universe jobs. A runtime name without quotes is a reference to an
+    attribute, and usually evaluates to ``UNDEFINED``. Use the ``=?=`` and
+    ``=!=`` operators to compare attributes that may be missing from an ad.
+
+    This example runs jobs in a virtual machine unless their ``JobOrigin``
+    attribute is ``local``:
+
+    .. code-block:: condor-config
+
+          DOCKER_RUNTIME = ifThenElse(TARGET.JobOrigin =?= "local", "", "io.containerd.kata.v2")
+          DOCKER_LIMIT_CPUS = TARGET.JobOrigin =!= "local"
+
+    The submitter sets the attributes in the job ad, unless the site controls
+    them. If the runtime is needed to isolate jobs, choose it by something the
+    submitter cannot set.
+
+    A ``--runtime`` in :macro:`DOCKER_EXTRA_ARGUMENTS` overrides this setting.
+
+:macro-def:`DOCKER_LIMIT_CPUS`
+    A ClassAd expression, evaluated in the context of the slot (machine) ad, as
+    ``MY``, and the job ad, as ``TARGET``, which defaults to false. When true,
+    the container is limited to the slot's number of CPUs with ``--cpus``, in
+    addition to the CPU shares or CPU affinity it is otherwise given. Runtimes
+    that start a virtual machine use this limit to size it. If the expression
+    does not evaluate to a boolean, the container is not limited, and a message
+    is written to the *condor_starter* log.
+
+    Docker refuses to create a container whose limit is more than the number
+    of CPUs in the machine, which can happen if :macro:`NUM_CPUS` is set higher
+    than that. A ``--cpus`` in :macro:`DOCKER_EXTRA_ARGUMENTS` overrides this
+    setting; Docker does not allow ``--cpu-period`` or ``--cpu-quota`` together
+    with it.
+
 :macro-def:`DOCKER_NETWORKS`
     An optional, comma-separated list of admin-defined networks that a job
     may request with the ``docker_network_type`` submit file command.

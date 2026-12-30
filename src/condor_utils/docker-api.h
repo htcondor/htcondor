@@ -9,6 +9,7 @@ class DockerAPI {
 	public:
 		static int default_timeout;
 		static const int docker_hung = -9; // this error code is returned when we timed out a command to docker.
+		static const int refused_by_config = -10; // createContainer() returns this when the configuration doesn't give a usable answer for this job; docker itself is fine.
 
 		static int pruneContainers();
 
@@ -35,7 +36,7 @@ class DockerAPI {
 		 * @param pid			On success, will be set to the PID of a process which will terminate when the container does.  Otherwise, unchanged.
 		 * @param childFDs		The redirected std[in|out|err] FDs.
 		 * @param askForPorts	If you should ask for the redirected ports.
-		 * @param error			On success, unchanged.  Otherwise, [TODO].
+		 * @param error			On success, unchanged.  Set to the reason if the return value is refused_by_config.  Otherwise, [TODO].
 		 * @return 				0 on success, negative otherwise.
 		 */
 		static int createContainer(	ClassAd &machineAd,

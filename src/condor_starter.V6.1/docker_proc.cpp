@@ -89,7 +89,7 @@ static bool handleFTL(int error) {
 // the full container ID as (part of) the cgroup identifier(s).
 //
 
-DockerProc::DockerProc( ClassAd * jobAd ) : VanillaProc( jobAd ), updateTid(-1), memUsage(0), max_memUsage(0), netIn(0), netOut(0), userCpu(0), sysCpu(0), waitForCreate(false), execReaperId(-1), shouldAskForServicePorts(false) { }
+DockerProc::DockerProc( ClassAd * jobAd ) : VanillaProc( jobAd ), updateTid(-1), memUsage(0), max_memUsage(0), netIn(0), netOut(0), userCpu(0), sysCpu(0), waitForCreate(false), launchRefused(false), execReaperId(-1), shouldAskForServicePorts(false) { }
 
 DockerProc::~DockerProc() { 
 	if ( daemonCore && daemonCore->SocketIsRegistered(&listener)) {
@@ -345,6 +345,11 @@ DockerProc::LaunchContainer() {
 
 	if( rv < 0 ) {
 		dprintf( D_ERROR, "DockerAPI::createContainer( %s, %s, ... ) failed with return value %d\n", imageName.c_str(), command.c_str(), rv );
+		if (rv == DockerAPI::refused_by_config) {
+			// Docker is fine, so don't take it offline.
+			refuseLaunch(err.message());
+			return FALSE;
+		}
 		handleFTL(rv);
 		return FALSE;
 	}
@@ -357,6 +362,27 @@ DockerProc::LaunchContainer() {
 	free(affinity_mask);
 	waitForCreate = true;  // Tell the reaper to run start container on exit
 	return TRUE;
+}
+
+// Put the job on hold without ever having created a container, and exit.
+void
+DockerProc::refuseLaunch(const char *reason) {
+	launchRefused = true;
+
+	std::string message = "Unable to Launch Container: ";
+	message += reason;
+	starter->jic->holdJob(message.c_str(), CONDOR_HOLD_CODE::InvalidDockerImage, 0);
+
+	// After holdJob(), RemoteShutdownFast() assumes that a shutdown is already
+	// in progress and does nothing, so call ShutdownFast() to exit.  Use a
+	// timer because it may delete this object.
+	daemonCore->Register_Timer(0,
+		[](int /* timerID */) -> void {
+			if (starter->ShutdownFast()) {
+				starter->StarterExit(starter->GetShutdownExitCode());
+			}
+		},
+		"DockerProc::refuseLaunch");
 }
 
 int
@@ -377,7 +403,7 @@ DockerProc::PullReaper(int pid, int status) {
 	dprintf(D_FULLDEBUG, "DockerProc::pullReaper fired for pid %d with status %d\n", pid, status);
 	if (status == 0) {
 		bool success = LaunchContainer();
-		if (!success) {
+		if (!success && !launchRefused) {
 			starter->jic->holdJob("Unable to Launch Container", CONDOR_HOLD_CODE::InvalidDockerImage, 0);
 		}
 		return 0;
@@ -1055,7 +1081,7 @@ bool DockerProc::ShutdownGraceful() {
 bool DockerProc::ShutdownFast() {
 	dprintf( D_ALWAYS, "DockerProc::ShutdownFast() container '%s'\n", containerName.c_str() );
 
-	if( containerName.empty() ) {
+	if( containerName.empty() || launchRefused ) {
 		// We haven't started a Docker yet, probably because we're still
 		// doing file transfer.  Since we're all done, just return true;
 		// the FileTransfer object will clean itself up.

@@ -50,6 +50,7 @@ class DockerProc : public VanillaProc {
 	protected:
 		virtual bool restartCheckpointedJob();
 	private:
+		void refuseLaunch(const char *reason);
 
 		ReliSock listener;
 		std::string containerID;
@@ -61,6 +62,7 @@ class DockerProc : public VanillaProc {
 		int updateTid;
 		uint64_t memUsage, max_memUsage, netIn, netOut, userCpu, sysCpu;
 		bool waitForCreate;
+		bool launchRefused; // the configuration refused to create a container
 		int execReaperId;
 
 		bool shouldAskForServicePorts;

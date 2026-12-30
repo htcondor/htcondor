@@ -63,6 +63,13 @@
   the job runs without file transfer.
   :jira:`4153`
 
+- Added the configuration variables :macro:`DOCKER_RUNTIME`, to choose the
+  container runtime of each Docker universe job with a ClassAd expression, and
+  :macro:`DOCKER_LIMIT_CPUS`, to limit a container to the number of CPUs in its
+  slot. Runtimes that run containers in virtual machines, such as Kata
+  Containers, use this limit to size the virtual machine.
+  :jira:`4181`
+
 *** 26.3.1 bugs
 
 - Fixed a bug where the *condor_starter* could crash on Windows when a common files transfer was

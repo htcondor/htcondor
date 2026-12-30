@@ -5851,6 +5851,16 @@ default=
 type=string
 tags=starter
 
+[DOCKER_RUNTIME]
+default=
+type=string
+tags=starter,docker-api
+
+[DOCKER_LIMIT_CPUS]
+default=false
+type=bool
+tags=starter,docker-api
+
 [DOCKER_NETWORKS]
 default=
 type=string
