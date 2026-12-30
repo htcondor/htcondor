@@ -63,7 +63,7 @@ def completed_cif_job(
         "request_memory":           1,
 
         "transfer_plugins":         f"debug={path_to_debug_plugin}",
-        "transfer_input_files":     "input.txt",
+        "transfer_input_files":     "input.txt,debug://sleep/2",
         "transfer_common_input":    "debug://sleep/1",
 
         "leave_in_queue":           True,
