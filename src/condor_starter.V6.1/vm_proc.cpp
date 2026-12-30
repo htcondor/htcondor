@@ -353,7 +353,9 @@ VMProc::StartJob()
 		set_priv( oldpriv );
 	}
 
-	ClassAd recovery_ad = *JobAd;
+	// The startd acts on the contents of the recovery file as root, so
+	// write only the attributes it needs.
+	ClassAd recovery_ad;
 	std::string vm_name;
 	if ( strcasecmp( m_vm_type.c_str(), CONDOR_VM_UNIVERSE_KVM ) == MATCH ||
 		 strcasecmp( m_vm_type.c_str(), CONDOR_VM_UNIVERSE_XEN ) == MATCH ) {
@@ -361,6 +363,7 @@ VMProc::StartJob()
 	} else {
 		vm_name = starter->GetWorkingDir(WD::OUTER);
 	}
+	recovery_ad.Assign( ATTR_JOB_UNIVERSE, CONDOR_UNIVERSE_VM );
 	recovery_ad.Assign( "JobVMId", vm_name );
 	starter->WriteRecoveryFile( &recovery_ad );
 
