@@ -176,7 +176,8 @@ check_recovery_file( const char *sandbox_dir, bool abnormal_exit )
 		recovery_file += ".recover";
 	}
 
-	recovery_fp = safe_fopen_wrapper_follow( recovery_file.c_str(), "r" );
+	// The starter always writes a regular file
+	recovery_fp = safe_fopen_wrapper( recovery_file.c_str(), "r" );
 	if ( recovery_fp == NULL ) {
 		int err = errno;
 		if (errno != ENOENT) {
@@ -222,9 +223,12 @@ check_recovery_file( const char *sandbox_dir, bool abnormal_exit )
 		}
 	}
 
-	// Check if it is a lost Docker container, and remove it if so
+	// Check if it is a lost Docker container, and remove it if so.
+	// VM universe jobs don't have containers.
 	std::string containerId;
-	recovery_ad->LookupString("DockerContainerName", containerId);
+	if ( universe != CONDOR_UNIVERSE_VM ) {
+		recovery_ad->LookupString("DockerContainerName", containerId);
+	}
 	if ( !containerId.empty() ) {
 		CondorError err;
 		dprintf(D_ALWAYS, "Removing orphaned docker container %s\n", containerId.c_str());
