@@ -2188,8 +2188,6 @@ Starter::jobEnvironmentCannotReady(int status, const struct UnreadyReason & urea
 int
 Starter::jobEnvironmentReady( void )
 {
-	m_job_environment_is_ready = true;
-
 	// Ask the AP what to do.
 	std::ignore = daemonCore->Register_Timer(
 		0, 0,

@@ -570,7 +570,18 @@ private:
 		//
 	bool m_configured;
 
-		// true if jobEnvironmentReady() has been called
+		//
+		// True if runPrepareJobHook() has been called.  We now use
+		// jobEnvironmentReady() to signal that uncommon file transfer
+		// has completed; the shadow may have additional guidance, including
+		// additional file transfer(s), at that point, so it wouldn't be
+		// proper to accept ssh-to-job connections until the shadow has
+		// advised the starter to actually start the job.
+		//
+		// It's safe to make this move because every path to starting the
+		// job -- quite correctly -- runs through runPrepareJobHook(),
+		// specifically including the guidance failure cases.
+		//
 	bool m_job_environment_is_ready;
 
 		// true if allJobsDone() has been called

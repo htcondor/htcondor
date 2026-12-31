@@ -899,6 +899,10 @@ JobInfoCommunicator::setupCompleted(int status, const struct UnreadyReason * pur
 
 void
 JobInfoCommunicator::runPrepareJobHook() {
+	// Every path that starts the job passes through here, and all
+	// file transfer (including any done at the AP's guidance) is done.
+	starter->SetJobEnvironmentReady(true);
+
 #if HAVE_JOB_HOOKS
 	if (m_hook_mgr) {
 		int rval = m_hook_mgr->tryHookPrepareJob();
