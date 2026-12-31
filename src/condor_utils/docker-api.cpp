@@ -1093,6 +1093,16 @@ DockerAPI::stats(const std::string &container, uint64_t &memUsage, uint64_t &net
 		if (count > 0) {
 			memUsage = tmp;
 		}
+		if (memUsage == 0) {
+			// Kata Containers advertises an rss that is always zero. The anon
+			// lists hold the same as anon + shmem below.
+			for (const std::string key: {"\"active_anon\":", "\"inactive_anon\":"}) {
+				pos = response.find(key);
+				if (pos != std::string::npos) {
+					memUsage += strtoull(response.c_str() + pos + key.size(), nullptr, 10);
+				}
+			}
+		}
 	} else {
 		// docker running on cgroup v2 systems does not advertise rss.
 		// Instead do calculation for current memory usage like current

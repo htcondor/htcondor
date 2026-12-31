@@ -77,6 +77,10 @@
   or when a self-checkpointing job was restarted.
   :jira:`4181`
 
+- Fixed a bug where the memory, CPU, and network usage of Docker universe jobs
+  was not recorded when the containers were run by Kata Containers.
+  :jira:`4181`
+
 - Fixed a bug where the *condor_starter* could crash on Windows when a common files transfer was
   used on a file with a filename that had non ANSI characters.
   :jira:`4161`
