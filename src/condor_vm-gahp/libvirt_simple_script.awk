@@ -122,7 +122,7 @@ function vm_fallback_dir(workdir,    d, dir)
 	    continue
 	d = vm_root "/" d
 	if(system("test -s " shell_quote(d "/workdir") " && ! test -d \"$(cat " shell_quote(d "/workdir") ")\"") == 0)
-	    system("rm -rf " shell_quote(d))
+	    system("rm -rf --one-file-system " shell_quote(d))
     }
     close("ls " shell_quote(vm_root) " 2>/dev/null")
 
@@ -189,14 +189,14 @@ function vnc_socket_prepare(workdir,    private, dir, sock, qemu, as_user)
     if(private == "")
 	return vnc_fail("cannot create a directory in " vm_root)
     dir = private "/vnc"
-    if(system("rm -rf " shell_quote(dir) " && mkdir " shell_quote(dir)) != 0)
+    if(system("rm -rf --one-file-system " shell_quote(dir) " && mkdir " shell_quote(dir)) != 0)
 	return vnc_fail("cannot create " dir)
     sock = dir "/vnc.sock"
 
     if(system("chmod 0711 " shell_quote(dir) " && setfacl -m " \
 	      shell_quote("u:" qemu ":rwx,d:u::rw,d:u:" job_uid ":rw,d:g::-,d:m::rw,d:o::-") " " shell_quote(dir)) != 0)
     {
-	system("rm -rf " shell_quote(dir))
+	system("rm -rf --one-file-system " shell_quote(dir))
 	return vnc_fail("cannot set a default ACL on " dir " (is setfacl installed, and does its file system support ACLs?)")
     }
 
