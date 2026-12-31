@@ -29,6 +29,8 @@
 #include "classad/util.h"
 #include "classad/natural_cmp.h"
 
+#include <memory>
+
 #ifdef WIN32
  #if _MSC_VER < 1900
  double rint(double rval) { return floor(rval + .5); }
@@ -2724,6 +2726,15 @@ matchPatternMember( const char*,const ArgumentList &argList,EvalState &state,
     return true;
 }
 
+static void free_substring_list(PCRE2_UCHAR **list)
+{
+#if PCRE2_MAJOR == 10 && PCRE2_MINOR < 43
+	pcre2_substring_list_free(const_cast<PCRE2_SPTR *>(list));
+#else
+	pcre2_substring_list_free(list);
+#endif
+}
+
 static bool regexp_helper(
     const char *pattern,
     const char *target,
@@ -2802,7 +2813,10 @@ static bool regexp_helper(
 			addl_opts = 0;
 		}
 
-		pcre2_match_data * match_data = pcre2_match_data_create_from_pattern(re, NULL);
+		// Freed on every way out of the loop body, including the errors below
+		std::unique_ptr<pcre2_match_data, decltype(&pcre2_match_data_free)>
+			match_data_owner(pcre2_match_data_create_from_pattern(re, NULL), pcre2_match_data_free);
+		pcre2_match_data * match_data = match_data_owner.get();
 		status = pcre2_match(re, target_pcre2str, target_len, target_idx, addl_opts, match_data, NULL);
 		ovector = pcre2_get_ovector_pointer(match_data);
 		if (empty_match && status == PCRE2_ERROR_NOMATCH) {
@@ -2832,6 +2846,7 @@ static bool regexp_helper(
 						int offset = replace_ptr[1] - '0';
 						replace_ptr++;
 						if( offset >= ngroups ) {
+							free_substring_list(groups_pcre2);
 							result.SetErrorValue();
 							goto cleanup;
 						}
@@ -2845,19 +2860,13 @@ static bool regexp_helper(
 				replace_ptr++;
 			}
 
-#if PCRE2_MAJOR == 10 && PCRE2_MINOR < 43
-			pcre2_substring_list_free(const_cast<PCRE2_SPTR *>(groups_pcre2));
-#else
-			pcre2_substring_list_free(groups_pcre2);
-#endif
+			free_substring_list(groups_pcre2);
 
 			target_idx = ovector[1];
 			if ( ovector[0] == ovector[1] ) {
 				empty_match = true;
 			}
 		}
-	
-		pcre2_match_data_free(match_data);
 
     } while (status >= 0 && find_all);
 
