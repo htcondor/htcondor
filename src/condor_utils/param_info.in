@@ -363,6 +363,11 @@ default=
 type=string
 tags=vm-gahp
 
+[VM_VNC_LISTEN]
+default=socket
+type=string
+tags=vm-gahp
+
 [VM_NETWORKING_MAC_PREFIX]
 default=
 type=string
@@ -883,6 +888,13 @@ restart=never
 
 [DAGMAN_PUT_FAILED_JOBS_ON_HOLD]
 default=false
+type=bool
+customization=normal
+tags=dagman,dagman_main
+restart=never
+
+[DAGMAN_TRACK_JOB_TRANSFERS]
+default=true
 type=bool
 customization=normal
 tags=dagman,dagman_main

@@ -1837,7 +1837,8 @@ JobQueueCluster::~JobQueueCluster()
 
 bool JobQueueJob::IsNoopJob()
 {
-	if (run == JobRunnableState::DirtyNoop) {
+	// check the ad again when the cache says Noop, so that a stale value can't leave the job stuck in the queue
+	if (run == JobRunnableState::DirtyNoop || run == JobRunnableState::Noop) {
 		bool noop = false;
 		if (this->LookupBool(ATTR_JOB_NOOP, noop) && noop) {
 			run = JobRunnableState::Noop;
@@ -2079,6 +2080,15 @@ void JobQueueJob::PopulateFromAd()
 
 	if ( ! set_id) {
 		this->LookupInteger(ATTR_JOB_SET_ID, set_id);
+	}
+
+	// SetAttribute can't mark the cached noop state as dirty for a new job, because
+	// there is no job object until the transaction commits. So set it here.
+	if (run == JobRunnableState::Unset) {
+		bool noop = false;
+		if (this->LookupBool(ATTR_JOB_NOOP, noop) && noop) {
+			run = JobRunnableState::Noop;
+		}
 	}
 
 	// NOTE: we do *NOT* want to populate job state here because we 
@@ -10273,11 +10283,16 @@ prio_rec* FindRunnableJob(
 						continue;
 					}
 				} else {
-					// Someone else's OCU claim
-					// only allow a job that is willing
-					bool OCUWilling = false;
-					job->LookupBool("OCUWilling", OCUWilling);
-					if ( ! OCUWilling) {
+					// Someone else's OCU claim: only allow a job that satisfies
+					// the OCU's borrower requirements, or, if it has none,
+					// a job that is willing.
+					bool may_borrow = false;
+					if (my_match_ad->Lookup(ATTR_OCU_BORROWER_REQUIREMENTS)) {
+						EvalBool(ATTR_OCU_BORROWER_REQUIREMENTS, my_match_ad, job, may_borrow);
+					} else {
+						job->LookupBool("OCUWilling", may_borrow);
+					}
+					if ( ! may_borrow) {
 						continue;
 					}
 				}

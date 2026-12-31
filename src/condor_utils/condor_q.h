@@ -86,7 +86,6 @@ class CondorQ
 	bool requestservertime{false};
 	bool for_analysis{false};
 	int connect_timeout{20}; // default timeout when talking the schedd (via ConnectQ())
-	time_t scheddBirthdate{0};
 	
 	// use DCSchedd::queryJobs(QUERY_JOB_ADS or QUERY_JOB_ADS_WITH_AUTH) to iterate
 	int fetchQueueFromHostAndProcessV2 ( const char * host, const std::vector<std::string> &attrs, int fetch_opts, int match_limit, condor_q_process_func process_func, void * process_func_data, int connect_timeout, int useFastPath, CondorError* errstack = 0, ClassAd ** psummary_ad=NULL);

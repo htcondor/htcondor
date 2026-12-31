@@ -39,9 +39,15 @@ class Create(Verb):
             "default": None,
             "help": "Evict any job that runs longer than this many seconds on the OCU",
         },
+        "borrower_requirements": {
+            "args": ("--borrower-requirements",),
+            "default": None,
+            "help": "ClassAd expression another user's job must satisfy to borrow "
+                    "the idle OCU (slot is MY, job is TARGET; default TARGET.OCUWilling)",
+        },
     }
 
-    def __init__(self, logger, request_file, time_limit=None, **options):
+    def __init__(self, logger, request_file, time_limit=None, borrower_requirements=None, **options):
         # Make sure the specified request file exists and is readable
         request_file = Path(request_file)
         if not request_file.exists():
@@ -57,7 +63,8 @@ class Create(Verb):
             ocu_ad = classad.parseOne(f)
 
         try:
-            result_ad = schedd.create_ocu(ocu_ad, time_limit=time_limit)
+            result_ad = schedd.create_ocu(ocu_ad, time_limit=time_limit,
+                borrower_requirements=borrower_requirements)
             if result_ad["Result"] != 0:
                 raise RuntimeError(f"Failed to create ocu: {result_ad['ErrorString']}")
             ocu_id = result_ad["OCUId"]

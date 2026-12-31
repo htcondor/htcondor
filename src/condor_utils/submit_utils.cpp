@@ -7120,7 +7120,7 @@ int SubmitHash::SetVMParams()
 	return 0;
 }
 
-int SubmitHash::process_container_input_files(std::vector<std::string> & input_files, long long * accumulate_size_kb) {
+int SubmitHash::process_container_input_files(std::vector<std::string> & input_files, long long * accumulate_size_kb, ShouldTransferFiles_t should_transfer) {
 	auto_free_ptr container_image(submit_param(SUBMIT_KEY_ContainerImage, ATTR_CONTAINER_IMAGE));
 
 	// Did user ask for container transfer?
@@ -7168,6 +7168,13 @@ int SubmitHash::process_container_input_files(std::vector<std::string> & input_f
 			job->Assign(ATTR_CONTAINER_IMAGE_SOURCE, prefix.substr(0, prefix.length() - 3).c_str());
 			return 0;
 		}
+	}
+
+	// Without file transfer, the image is used in place, on the shared
+	// filesystem, just like the job's other files.
+	if (should_transfer == STF_NO) {
+		job->Assign(ATTR_CONTAINER_IMAGE_SOURCE, "local");
+		return 0;
 	}
 
 	// otherwise, add the container image to the list of input files to be xfered
@@ -7381,12 +7388,6 @@ int SubmitHash::SetTransferFiles()
 	}
 	RETURN_IF_ABORT();
 
-	if (IsContainerJob) {
-		if (process_container_input_files(input_file_list, pInputFilesSizeKb) > 0) {
-			in_files_specified = true;
-		};
-	}
-
 	// Add in the docker credentials, if requested
 	bool sendDockerCreds = false;
 	job->LookupBool(ATTR_DOCKER_SEND_CREDENTIALS, sendDockerCreds);
@@ -7504,6 +7505,14 @@ int SubmitHash::SetTransferFiles()
 			err_msg += ") for " ATTR_SHOULD_TRANSFER_FILES ".  Please either specify YES, NO, or IF_NEEDED and try again.";
 			print_wrapped_text(err_msg.c_str(), stderr);
 			ABORT_AND_RETURN(1);
+		}
+	}
+
+	// The container image is an implicit input file, but only when we are
+	// transferring files; with should_transfer_files = NO it is used in place.
+	if (IsContainerJob) {
+		if (process_container_input_files(input_file_list, pInputFilesSizeKb, should_transfer) > 0) {
+			in_files_specified = true;
 		}
 	}
 

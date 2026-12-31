@@ -64,8 +64,8 @@ state. To resume normal operation (negotiation) at that time or any
 previous time during draining, the **-cancel** option may be used. The
 **-resume-on-completion** option results in automatic resumption of
 normal operation once draining has completed, and may be used when
-initiating draining. This is useful for forcing a machine with a
-partitionable slots to join all of the resources back together into one
+initiating draining. This is useful for forcing a machine with partitionable
+slots to join all of the resources back together into one
 machine, facilitating de-fragmentation and whole machine negotiation.
 
 Options

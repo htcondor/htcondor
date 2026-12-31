@@ -11,7 +11,7 @@ what to do based on at most two pieces of information: the plugin's exit
 status and an arbitrary error string.  There are only two exit codes
 with defined meanings: success and failure.  This makes it difficult to
 determine what to do in the event of a failure; in practice, if a plug-in
-fails, HTCondor always places the job hold.
+fails, HTCondor always places the job on hold.
 
 This has led job submitters and administrators to write periodic release
 expressions that do string comparisons on the error string so that
@@ -29,7 +29,7 @@ We want HTCondor to be able to make better decisions when file-transfer
 plug-ins fail.  To that end, we will define a set of structured data
 types for error reporting.  These error types should be:
 
-* Clear; plug-in authors should only but very rarely be uncertain about
+* Clear; plug-in authors should very rarely be uncertain about
   how to report their specific error case.
 * Few; the objective is to reduce the number of different errors that
   HTCondor has to know about in order to make better decisions.  This will
@@ -45,7 +45,7 @@ caches/proxies, and EPs.
 
 These data are not intended to improve the error messages given to the user,
 although adding another data channel should reduce the temptation to include
-too much information in user-facing errors messages.  Neither are these data
+too much information in user-facing error messages.  Neither are these data
 intended for AP administrators.
 
 Data intended for developers goes into its own structured-but-untyped
@@ -216,7 +216,7 @@ some reason, or if the file failed post-transfer validation.*
 This includes the transfer timing out (client-side), any particular byte
 never arriving, the checksum (if the protocol includes one) not
 matching, the transfer timing out (server-side), an inexplicably closed
-socket, and so on.  This does not include running out space in the
+socket, and so on.  This does not include running out of space in the
 sandbox; plug-ins should not remove partial transfers so that the
 starter will be able to determine if the job didn't request enough
 space, or if the provisioned disk was filled up by some other process.

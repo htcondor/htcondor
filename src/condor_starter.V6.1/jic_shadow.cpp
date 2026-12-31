@@ -1835,6 +1835,17 @@ JICShadow::initNoFileTransfer( void )
 		return false;
 	}
 
+		// When submit planned to transfer the container image (e.g.
+		// should_transfer_files = IF_NEEDED), it rewrote ContainerImage
+		// to the basename of the transferred copy.  We are not
+		// transferring, so use the image in place, from its original path.
+	std::string container_full_path;
+	if( job_ad->LookupString( ATTR_CONTAINER_IMAGE "FullPath", container_full_path ) ) {
+		dprintf( D_FULLDEBUG, "Not transferring files, so using container image "
+				 "%s in place\n", container_full_path.c_str() );
+		job_ad->Assign( ATTR_CONTAINER_IMAGE, container_full_path );
+	}
+
 		// now that we've got the iwd we're using and all our
 		// transfer-related flags set, we can finally initialize the
 		// job's standard files.  this is shared code if we're
@@ -2465,7 +2476,7 @@ JICShadow::publishUpdateAd( ClassAd* ad )
 	// up on a machine without enough local disk space.
 	if ( filetrans ) {
 		auto [execsz, file_count] = starter->GetDiskUsage(false);
-		dprintf( D_TEST, "sizeOnDisk = %ld (publishUpdateAd())\n", (execsz+1023) / 1024 );
+		dprintf( D_TEST, "sizeOnDisk = %lld (publishUpdateAd())\n", (long long)((execsz+1023) / 1024) );
 		ad->Assign(ATTR_DISK_USAGE, (execsz+1023) / 1024);
 		ad->Assign(ATTR_SCRATCH_DIR_FILE_COUNT, file_count);
 
@@ -2668,9 +2679,8 @@ JICShadow::syscall_sock_disconnect()
 	}
 	syscall_sock_lost_tid = daemonCore->Register_Timer(
 			lease_duration,
-			(TimerHandlercpp)&JICShadow::job_lease_expired,
-			"job_lease_expired",
-			this );
+			[this](int timerID) -> void { this->job_lease_expired(timerID); },
+			"job_lease_expired");
 	dprintf(D_ALWAYS,
 		"Lost connection to shadow, last activity was %lld secs ago, waiting %lld secs for reconnect\n",
 		(long long) (now - syscall_last_rpc_time), (long long)lease_duration);
@@ -2710,8 +2720,8 @@ JICShadow::syscall_sock_reconnect()
 	if (syscall_sock_registered == false) {
 		int reg_rc = daemonCore->
 			Register_Socket( syscall_sock, "syscall sock to shadow",
-			  (SocketHandlercpp)&JICShadow::syscall_sock_handler,
-			  "JICShadow::syscall_sock_handler", this );
+			  [this](Stream* stream) -> int { return this->syscall_sock_handler(stream); },
+			  "JICShadow::syscall_sock_handler");
 		if(reg_rc < 0) {
 			dprintf( D_ALWAYS,
 		         "Failed to register syscall socket to shadow\n" );
@@ -2857,7 +2867,7 @@ JICShadow::beginInputTransfer( void )
 		int delay = param_integer("STARTER_XFER_LAST_ALIVE_DELAY", 20);
 		int interval = param_integer("STARTER_XFER_LAST_ALIVE_INTERVAL", 300);
 		this->file_xfer_last_alive_tid =
-			daemonCore->Register_Timer(delay, interval, (TimerHandlercpp) &JICShadow::verifyXferProgressing, "verify xfer progress", this);
+			daemonCore->Register_Timer(delay, interval, [this](int timerID) -> void { this->verifyXferProgressing(timerID); }, "verify xfer progress");
 #endif
 		return true;
 	}
@@ -3624,9 +3634,8 @@ resettimer:
 		if (m_refresh_sandbox_creds_tid == -1) {
 			m_refresh_sandbox_creds_tid = daemonCore->Register_Timer(
 				sec_cred_refresh,
-				(TimerHandlercpp)&JICShadow::refreshSandboxCredentialsKRB_from_timer,
-				"refreshSandboxCredentialsKRB",
-				this );
+				[this](int timerID) -> void { this->refreshSandboxCredentialsKRB_from_timer(timerID); },
+				"refreshSandboxCredentialsKRB");
 		} else {
 			daemonCore->Reset_Timer(m_refresh_sandbox_creds_tid, sec_cred_refresh);
 		}
@@ -3655,9 +3664,8 @@ JICShadow::refreshSandboxCredentialsOAuth()
 		if (m_refresh_sandbox_creds_tid == -1) {
 			m_refresh_sandbox_creds_tid = daemonCore->Register_Timer(
 				sec_cred_refresh,
-				(TimerHandlercpp)&JICShadow::refreshSandboxCredentialsOAuth_from_timer,
-				"refreshSandboxCredentialsOAuth",
-				this );
+				[this](int timerID) -> void { this->refreshSandboxCredentialsOAuth_from_timer(timerID); },
+				"refreshSandboxCredentialsOAuth");
 		} else {
 			daemonCore->Reset_Timer(m_refresh_sandbox_creds_tid, sec_cred_refresh);
 		}

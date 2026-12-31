@@ -64,6 +64,7 @@
 /* Extra ClassAd Attributes for VM */
 #define VMPARAM_NO_OUTPUT_VM			"VMPARAM_No_Output_VM"
 #define VMPARAM_BRIDGE_INTERFACE        "VMPARAM_Bridge_Interface"
+#define VMPARAM_VNC_LISTEN              "VMPARAM_VNC_Listen"
 
 #endif
 

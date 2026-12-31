@@ -16,6 +16,7 @@ Synopsis
 **condor_history** [**-debug**] [**-name** *name*] [**-pool** *hostname[:port]*]
 [**-backwards** | **-forwards**] [**-constraint**] [**-since** *jobid | expr*]
 [**-completedsince** *timestamp*] [**-scanlimit** *N*] [**-match | -limit** *N*]
+[**-timeout** *seconds*]
 [**-local**] [**-schedd** | **-startd** | **-epochs[:d] | -transfer-history[iIoOcC]** | **-daemon**]
 [**-file** *filename*] [**-userlog** *filename*] [**-search** *path*] [**-dir/-directory**]
 [**-format** *FormatString* *Attribute*] [**-af/-autoformat[:jlhVr,tng]** *Attribute [Attribute ...]*]
@@ -135,6 +136,14 @@ Options
     This option is equivalent to **-since** *'CompletionDate<=time_expr'*.
 **-scanlimit** *N*
     Stop scanning when the given number of ClassAds have been read.
+**-timeout** *seconds*
+    Stop the query after the given number of seconds, display the ClassAds
+    found so far, and exit with status 124. The default of 0 means no limit.
+    For remote queries, the limit includes time spent waiting in the daemon's
+    queue, and :tool:`condor_history` gives up on a daemon that has not
+    finished within a few seconds after the limit.
+    The limit does not shorten the time spent locating the daemon.
+    Can not be used with **-userlog** or **-epochs:d**.
 **-limit** *N*
     Limit the number of ClassAds displayed to *Number*. Same option as **-match**.
 **-match** *Number*
@@ -149,11 +158,11 @@ Options
     Schedd's history files. Use the *-name* option to query a remote StartD.
 **-epochs[:d]**
     Query for ClassAds recorded in the :macro:`JOB_EPOCH_HISTORY` rather than the
-    Schedd's default completion history file.This option may be followed by a colon
+    Schedd's default completion history file. This option may be followed by a colon
     character for extra functionality:
 
     **d** Delete job epoch files after finished reading. This option only deletes
-    epoch files store within :macro:`JOB_EPOCH_HISTORY_DIR`, and can not be used with
+    epoch files stored within :macro:`JOB_EPOCH_HISTORY_DIR`, and can not be used with
     **-match**, **-limit**, or **-scanlimit**.
 **-transfer/-transfer-history[:iIoOcC]**
     Query input, output, and checkpoint transfer ClassAds recorded in the :macro:`JOB_EPOCH_HISTORY`.
@@ -181,14 +190,14 @@ Options
 **-userlog** *filename*
     Display HTCondor job information coming from a job event log. A job event
     log does not contain all of the job information so some fields in the normal
-    output of will be blank.
+    output will be blank.
 **-search** *path*
     Query ClassAd records from the specified *path* filename and all matching HTCondor
     time rotated files (``filename.YYYYMMDDTHHMMSS``). If used with **-dir** option
     then the *path* directory is used to search for specific pattern matching history
     files.
 **-dir/-directory**
-    Search for files in a sources alternate directory configuration knob to
+    Search for files in a source's alternate directory configuration knob to
     read from instead of default history file.
 
     .. note::
@@ -266,13 +275,13 @@ Options
 
         .. warning::
 
-            Only used internally be Daemons executing History Helper functionality
+            Only used internally by Daemons executing History Helper functionality
     **-inherit**
         Inherit the command socket of the Daemon that shelled this tool.
 
         .. warning::
 
-            Only used internally be Daemons executing History Helper functionality
+            Only used internally by Daemons executing History Helper functionality
     **-type** *type[,type,...]*
         Specify historical ClassAd banner types to use as an allow filter. Use ``ALL``
         to parse all ClassAds found in the history files.
@@ -359,6 +368,9 @@ Exit Status
 0  -  Success
 
 1  -  Failure has occurred
+
+124  -  The query reached its time limit (see **-timeout**); the ClassAds
+displayed are incomplete
 
 Examples
 --------

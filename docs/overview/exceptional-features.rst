@@ -25,8 +25,7 @@ Exceptional Features
     HTCondor runs on most Linux distributions and on Windows.  A single HTCondor
     pool can support machines of different OSes. Worker nodes need not be identically
     provisioned -- HTCondor detects the memory, CPU cores, GPUs and other machine resources
-    available on a machine, and only runs jobs that match their needs to the machine's
-    capabilities.
+    available on a machine, and only runs jobs whose needs match the machine's capabilities.
  Pools of Machines can be Joined Together
     Flocking allows jobs submitted from one pool of HTCondor machines 
     to execute on another authorized pool.

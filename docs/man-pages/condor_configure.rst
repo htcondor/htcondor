@@ -29,7 +29,7 @@ Description
 
 *condor_configure* and *condor_install* refer to a single script that
 installs and/or configures HTCondor on Unix machines. As the names
-imply, *condor_install* is intended to perform a HTCondor installation,
+imply, *condor_install* is intended to perform an HTCondor installation,
 and *condor_configure* is intended to configure (or reconfigure) an
 existing installation. Both will run with Perl 5.6.0 or more recent
 versions.
@@ -172,7 +172,7 @@ Options
     Always backup the ``sbin`` directory in the installation directory.
     By default, *condor_install* will not install if it finds an
     existing ``sbin`` directory with HTCondor programs in it. In this
-    case, *condor_install* with exit with an error message. You must
+    case, *condor_install* will exit with an error message. You must
     specify **-overwrite** or **-backup** to tell *condor_install* what
     to do.
 

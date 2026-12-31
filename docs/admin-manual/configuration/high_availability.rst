@@ -81,7 +81,7 @@ These macros affect the high availability operation of HTCondor.
 :macro-def:`HA_<SUBSYS>_LOCK_HOLD_TIME`
     This macro controls the High Availability lock hold time for a
     specific subsystem as specified in the configuration variable name,
-    and it overrides the system wide poll period specified by
+    and it overrides the system-wide lock hold time specified by
     :macro:`HA_LOCK_HOLD_TIME`. If not defined for each subsystem,
     :macro:`HA_<SUBSYS>_LOCK_HOLD_TIME` is ignored, and the value of
     :macro:`HA_LOCK_HOLD_TIME` is used.

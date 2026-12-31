@@ -35,7 +35,7 @@ To print the fingerprint of a host certificate
 Exit Status
 -----------
 
-*condor_token_list* will exit with a non-zero status value if it
+*condor_ssl_fingerprint* will exit with a non-zero status value if it
 fails to read the token directory, tokens are improperly formatted,
 or if it experiences some other error.  Otherwise, it will exit 0.
 

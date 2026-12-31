@@ -72,7 +72,8 @@ override_dh_shlibdeps:
 
 docs/build:
 	mkdir -p $@
-	$(MAKE) -C docs man
+	# Leave the '.. hidden::' sections out of the man pages
+	SPHINX_HIDE_HIDDEN_SECTIONS=True $(MAKE) -C docs man
 	mkdir -p $@/man
 	mv docs/_build/man/* $@/man
 

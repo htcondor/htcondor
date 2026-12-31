@@ -432,6 +432,20 @@ bool VirshType::CreateVirshConfigFile(const char*  /*filename*/)
       classad_string += m_vm_networking_type;
       classad_string += "\"\n";
     }
+  // Where the VNC console (vm_vnc) listens: "socket" or "tcp".
+  std::string vnc_listen;
+  param(vnc_listen, "VM_VNC_LISTEN");
+  lower_case(vnc_listen);
+  if(vnc_listen != "socket" && vnc_listen != "tcp")
+    {
+      vmprintf(D_ERROR, "VM_VNC_LISTEN is '%s', not 'socket' or 'tcp'; using 'socket'\n",
+               vnc_listen.c_str());
+      vnc_listen = "socket";
+    }
+  classad_string += VMPARAM_VNC_LISTEN;
+  classad_string += " = \"";
+  classad_string += vnc_listen;
+  classad_string += "\"\n";
   input_strings.emplace_back(classad_string);
   
   std::string buff = join(input_strings, ",");
@@ -593,7 +607,7 @@ VirshType::Suspend()
 	}
 
 	priv = set_root_priv();
-	result = chown( tmpfilename.c_str(), get_user_uid(), get_user_gid() );
+	result = lchown( tmpfilename.c_str(), get_user_uid(), get_user_gid() );
 	set_priv( priv );
 
 	if( result != 0 ) {

@@ -151,6 +151,9 @@ following additional metrics will be recorded:
           JobProcsHeld = 0;
           JobProcsIdle = 1;
           JobProcsRunning = 0;
+          JobProcsTransferringInput = 0;
+          JobProcsTransferringOutput = 0;
+          JobProcsTransferQueued = 0;
           JobProcsCompleted = 11;
         ]
         [
@@ -163,6 +166,9 @@ following additional metrics will be recorded:
           JobProcsQueued = 0;
           JobProcsRunning = 0;
           JobProcsIdle = 0;
+          JobProcsTransferringInput = 0;
+          JobProcsTransferringOutput = 0;
+          JobProcsTransferQueued = 0;
           JobProcsHeld = 0;
           JobProcsCompleted = 1;
           JobProcsFailed = 0;
@@ -178,6 +184,9 @@ following additional metrics will be recorded:
           JobProcsQueued = 1;
           JobProcsRunning = 0;
           JobProcsIdle = 1;
+          JobProcsTransferringInput = 0;
+          JobProcsTransferringOutput = 0;
+          JobProcsTransferQueued = 0;
           JobProcsHeld = 0;
           JobProcsCompleted = 0;
           JobProcsFailed = 0;
@@ -233,6 +242,20 @@ or more:
     :caption: Example DAG description declaring node status file
 
     NODE_STATUS_FILE my.dag.status 30
+
+Jobs transferring files are counted separately from idle and running jobs:
+
+-  ``JobProcsTransferringInput``: Jobs that have started input transfer but are not
+   yet executing.
+-  ``JobProcsTransferringOutput``: Jobs transferring output.
+-  ``JobProcsTransferQueued``: Jobs from either count above that are waiting in the
+   transfer queue.
+
+A node with jobs transferring files and none running has a ``StatusDetails`` value
+such as ``transferring: 2 input, 1 output``.
+
+If :macro:`DAGMAN_TRACK_JOB_TRANSFERS` is ``False``, these counts are omitted. Jobs
+transferring input are then counted as idle, and jobs transferring output as running.
 
 .. _node-status-group-by-category:
 
@@ -359,16 +382,17 @@ are separated by a single space character.
     :dag-cmd:`JOB` command.
 
     The *EventName* is either the echoed job event name as found in the
-    :ad-attr:`UserLog` or one of the following meta events:
+    :ad-attr:`UserLog` (excluding file transfer events) or one of the following
+    meta events:
 
         - **PRE_SCRIPT_STARTED**: Node PRE script began execution
-        - **PRE_SCRIPT_STARTED**: Node PRE script exited with zero exit code
+        - **PRE_SCRIPT_SUCCESS**: Node PRE script exited with zero exit code
         - **PRE_SCRIPT_FAILURE**: Node PRE script exited with non-zero exit code
         - **SUBMIT_FAILURE**: Node failed to submit job list
         - **JOB_SUCCESS**: Node job list completed successfully (i.e. all jobs exited with code zero)
         - **JOB_FAILURE**: Node job list completed with failure (i.e. some number of jobs had non-zero exit code)
         - **POST_SCRIPT_STARTED**: Node POST script began execution
-        - **POST_SCRIPT_STARTED**: Node POST script exited with zero exit code
+        - **POST_SCRIPT_SUCCESS**: Node POST script exited with zero exit code
         - **POST_SCRIPT_FAILURE**: Node POST script exited with non-zero exit code
 
     The *CondorId* is the node job's :ad-attr:`ClusterId` and :ad-attr:`ProcId`.

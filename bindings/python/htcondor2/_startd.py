@@ -141,6 +141,7 @@ class Startd():
         projection : List[str] = [],
         match : int = -1,
         since : Union[int, str, classad.ExprTree] = None,
+        timeout : Optional[int] = None,
     ) -> List[classad.ClassAd]:
         """
         Query this startd's job history.
@@ -163,6 +164,11 @@ class Startd():
             ``"clusterID == 1038"`` return the same set of jobs.
 
             If :py:obj:`None`, return all (matching) jobs.
+        :param timeout:  The time limit, in seconds, for the query.  If the
+            query does not complete within the limit, a
+            :class:`TimeoutError` is raised; its ``partial_results``
+            attribute is the (possibly empty) list of ads received so far.
+            :py:obj:`None` (the default) or ``0`` means no limit.
         :return:  A list of `job ClassAds <https://htcondor.readthedocs.io/en/latest/classad-attributes/job-classad-attributes.html>`_.
         """
         return _history_internal(
@@ -173,4 +179,5 @@ class Startd():
             projection=projection,
             match=match,
             since=since,
+            timeout=timeout,
         )

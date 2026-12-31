@@ -61,8 +61,7 @@ Options
  **-debug**
     Print extra debugging information as the command executes.
  **-config** *filename*
-    Attempt the negotiation based on the contents of the configuration
-    file contents in file *filename*.
+    Attempt the negotiation based on the contents of the configuration file *filename*.
  **-address** *<a.b.c.d:port>*
     Target the given IP address with the negotiation attempt.
  **-pool** *hostname*

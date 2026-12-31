@@ -255,7 +255,7 @@ Machine ClassAd Attributes
     there by HTCondor.
 
 :classad-attribute-def:`DockerOfflineReason`
-    A string value that specifies a specific reason Docker in unavailable
+    A string value that specifies a specific reason Docker is unavailable
     when Docker is successfully detected on the Execution Point.
 
 :classad-attribute-def:`HasSandboxImage`
@@ -311,15 +311,15 @@ Machine ClassAd Attributes
 
 :classad-attribute-def:`has_avx512f`
     A boolean value set to ``True`` if the machine being advertised
-    support the avx512f (foundational) instructions.
+    supports the avx512f (foundational) instructions.
 
 :classad-attribute-def:`has_avx512dq`
     A boolean value set to ``True`` if the machine being advertised
-    support the avx512dq instructions.
+    supports the avx512dq instructions.
 
 :classad-attribute-def:`has_avx512dnni`
     A boolean value set to ``True`` if the machine being advertised
-    support the avx512dnni instructions.
+    supports the avx512dnni instructions.
 
 :classad-attribute-def:`HasSelfCheckpointTransfers`
     A boolean value set to ``True`` if the machine being advertised
@@ -426,7 +426,7 @@ Machine ClassAd Attributes
 :classad-attribute-def:`RecentJobBusyTimeMax`
     The Maximum lifetime of all jobs that have exited in the last 20
     minutes, including transfer time. This is determined by measuring
-    the lifetime of each *condor_starter* s that has exited in the
+    the lifetime of each *condor_starter* that has exited in the
     last 20 minutes. This attribute will be undefined if no
     *condor_starter* has exited in the last 20 minutes.
 
@@ -539,7 +539,7 @@ Machine ClassAd Attributes
     it means there are, over time, 2 runnable threads contending for CPU time,
     and thus each is probably running at half the speed they would be if the
     other one was not there.  This is not scaled by number of cores on the
-    system, thus a load average of 10.0 might indicated An overloaded 4 core
+    system, thus a load average of 10.0 might indicate an overloaded 4 core
     system, but on a 128 core system, there would still be plenty of headroom.
     Note that threads that are sleeping blocked on long-term i/o do not count
     to the load average.
@@ -622,7 +622,7 @@ Machine ClassAd Attributes
     The number of open (cached) security sessions for this daemon.
 
 :classad-attribute-def:`MonitorSelfTime`
-    The time, represented as the number of second elapsed since the Unix
+    The time, represented as the number of seconds elapsed since the Unix
     epoch (00:00:00 UTC, Jan 1, 1970), at which this daemon last checked
     and set the attributes with names that begin with the string
     ``MonitorSelf``.
@@ -634,7 +634,7 @@ Machine ClassAd Attributes
     interface, that information will be included here as well.
 
 :classad-attribute-def:`MyCurrentTime`
-    The time, represented as the number of second elapsed since the Unix
+    The time, represented as the number of seconds elapsed since the Unix
     epoch (00:00:00 UTC, Jan 1, 1970), at which the *condor_startd*
     daemon last sent a ClassAd update to the *condor_collector*.
 
@@ -653,7 +653,7 @@ Machine ClassAd Attributes
 :classad-attribute-def:`OfflineUniverses`
     A ClassAd list that specifies which job universes are presently
     offline, both as strings and as the corresponding job universe
-    number. Could be used the startd to refuse to start jobs in
+    number. Could be used by the startd to refuse to start jobs in
     offline universes:
 
     .. code-block:: condor-config
@@ -960,7 +960,7 @@ Machine ClassAd Attributes
     The list of resources that conflict between the current slot and a claimed
     non-backfill slot.  Slots that are :macro:`SLOT_TYPE_<N>_BACKFILL` will
     have this attribute and the value will be non-empty when there are conflicts.
-    For instance, when a conflict exist beween ``Cpus`` assigned to the current
+    For instance, when a conflict exists between ``Cpus`` assigned to the current
     slot and those assigned to a Claimed non-backfill slot, the value will be ``"Cpus"``.
     When there is a conflict with both ``CPUs`` and ``Memory``, the value will be 
     ``"Cpus, Memory"``.  For non-fungible resources like ``GPUs`` the value will include
@@ -999,7 +999,7 @@ Machine ClassAd Attributes
         could not delete all job processes after job
 
 :classad-attribute-def:`SlotBrokenReason`
-    An string providing a brief general reason that the slot is broken.
+    A string providing a brief general reason that the slot is broken.
     This attribute will only exist in broken slots and should never be empty.
     Slots that have a ``SlotBrokenReason`` attribute will always advertise
     0 as the quantity of :ad-attr:`Cpus`, :ad-attr:`Memory`, :ad-attr:`GPUs`
@@ -1390,7 +1390,7 @@ into the machine ClassAd whenever a resource is in the Claimed state:
 
 There are a few attributes that are only inserted into the machine
 ClassAd if a job is currently executing. If the resource is claimed but
-no job are running, none of these attributes will be defined.
+no jobs are running, none of these attributes will be defined.
 
 :classad-attribute-def:`JobId`
     The job's identifier (for example, 152.3), as seen from :tool:`condor_q`

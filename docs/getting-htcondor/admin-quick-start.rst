@@ -74,7 +74,7 @@ A submit-role machine requires a bit under a megabyte of RAM for each
 running job, and its ability to transfer data to and from the execute-role
 machines may become a performance bottleneck.  We typically recommend adding
 another access point for every twenty thousand simultaneously running
-jobs.  A access point must have outbound network connectivity, but a submit
+jobs.  An access point must have outbound network connectivity, but a submit
 machine without inbound network connectivity can't use execute-role machines
 without inbound network connectivity.  As execute machines are more numerous,
 access points typically allow inbound connections.  Although you may allow

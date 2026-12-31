@@ -184,6 +184,21 @@ JobRouterHookMgr::getHookKeyword(const classad::ClassAd &ad)
 }
 
 
+// Initialize the user ids from the user record of the source job.
+// Returns false if there is no such record, or it isn't usable.
+static bool
+init_user_ids_for_job(const RoutedJob* r_job)
+{
+	const UserRecord* urec = job_router->GetScheduler()->GetJobUser(&r_job->src_ad);
+	if ( ! urec) {
+		dprintf(D_ERROR, "JobRouterHookMgr: no user record found for job "
+			"with key %s, can't run hook\n", r_job->src_key.c_str());
+		return false;
+	}
+	return init_user_ids_from_ad(*urec);
+}
+
+
 int
 JobRouterHookMgr::hookTranslateJob(RoutedJob* r_job, std::string &route_info)
 {
@@ -228,7 +243,7 @@ JobRouterHookMgr::hookTranslateJob(RoutedJob* r_job, std::string &route_info)
 	}
 
 	TemporaryPrivSentry sentry(true);
-	if (init_user_ids_from_ad(*job_router->GetScheduler()->GetJobUser(&r_job->src_ad)) == false) {
+	if (init_user_ids_for_job(r_job) == false) {
 		delete translate_client;
 		return -1;
 	}
@@ -298,7 +313,7 @@ JobRouterHookMgr::hookUpdateJobInfo(RoutedJob* r_job)
 	}
 
 	TemporaryPrivSentry sentry(true);
-	if (init_user_ids_from_ad(*job_router->GetScheduler()->GetJobUser(&r_job->src_ad)) == false) {
+	if (init_user_ids_for_job(r_job) == false) {
 		delete status_client;
 		return -1;
 	}
@@ -377,7 +392,7 @@ JobRouterHookMgr::hookJobExit(RoutedJob* r_job)
 	}
 
 	TemporaryPrivSentry sentry(true);
-	if (init_user_ids_from_ad(*job_router->GetScheduler()->GetJobUser(&r_job->src_ad)) == false) {
+	if (init_user_ids_for_job(r_job) == false) {
 		delete exit_client;
 		return -1;
 	}
@@ -452,7 +467,7 @@ JobRouterHookMgr::hookJobCleanup(RoutedJob* r_job)
 	}
 
 	TemporaryPrivSentry sentry(true);
-	if (init_user_ids_from_ad(*job_router->GetScheduler()->GetJobUser(&r_job->src_ad)) == false) {
+	if (init_user_ids_for_job(r_job) == false) {
 		delete cleanup_client;
 		return -1;
 	}

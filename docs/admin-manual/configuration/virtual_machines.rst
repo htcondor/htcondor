@@ -117,10 +117,25 @@ machine within the pool. They specify items related to the
     *condor_vm-gahp* will generate the XML itself. The provided script
     in ``$(LIBEXEC)``/libvirt_simple_script.awk will generate the same
     XML that the *condor_vm-gahp* would.
+    For KVM on x86-64, the provided script also reads the job attributes
+    ``VMGuestOS``, ``VMFirmware`` and ``VMTPM``
+    (see :ref:`users-manual/env-of-job:virtual machine jobs`): UEFI firmware
+    requires OVMF (the ``edk2-ovmf`` package), and a TPM requires
+    ``swtpm``.
 
 :macro-def:`LIBVIRT_XML_SCRIPT_ARGS[Virtual Machines]`
     For Xen and KVM only, the command-line arguments to be given to the
     program specified by :macro:`LIBVIRT_XML_SCRIPT`.
+
+:macro-def:`VM_VNC_LISTEN[Virtual Machines]`
+    For Xen and KVM only, where the VNC console of a job that sets
+    :subcom:`vm_vnc` listens: ``socket`` or ``tcp``. The default,
+    ``socket``, is a Unix socket that only the job's user can connect
+    to, published in the job's scratch directory as ``vnc.sock``.
+    ``tcp`` is a TCP port on ``127.0.0.1`` chosen by libvirt. The
+    default :macro:`LIBVIRT_XML_SCRIPT` reads this setting as the
+    attribute ``VMPARAM_VNC_Listen``; with ``socket``, it requires
+    ``setfacl`` and ``setpriv`` on the Execution Point.
 
 The following configuration variables are specific to the Xen virtual
 machine software.

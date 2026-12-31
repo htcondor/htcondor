@@ -25,11 +25,11 @@ Scheduler ClassAd Attributes
 
 :classad-attribute-def:`DaemonStartTime`
     The time that this daemon was started, represented as the number of
-    second elapsed since the Unix epoch (00:00:00 UTC, Jan 1, 1970).
+    seconds elapsed since the Unix epoch (00:00:00 UTC, Jan 1, 1970).
 
 :classad-attribute-def:`DaemonLastReconfigTime`
     The time that this daemon was configured, represented as the number
-    of second elapsed since the Unix epoch (00:00:00 UTC, Jan 1, 1970).
+    of seconds elapsed since the Unix epoch (00:00:00 UTC, Jan 1, 1970).
 
 :classad-attribute-def:`DetectedCpus`
     The number of detected machine CPUs/cores.
@@ -295,7 +295,7 @@ Scheduler ClassAd Attributes
     The number of open (cached) security sessions for this daemon.
 
 :classad-attribute-def:`MonitorSelfTime`
-    The time, represented as the number of second elapsed since the Unix
+    The time, represented as the number of seconds elapsed since the Unix
     epoch (00:00:00 UTC, Jan 1, 1970), at which this daemon last checked
     and set the attributes with names that begin with the string
     ``MonitorSelf``.
@@ -305,7 +305,7 @@ Scheduler ClassAd Attributes
     which is publishing this ClassAd.
 
 :classad-attribute-def:`MyCurrentTime`
-    The time, represented as the number of second elapsed since the Unix
+    The time, represented as the number of seconds elapsed since the Unix
     epoch (00:00:00 UTC, Jan 1, 1970), at which the *condor_schedd*
     daemon last sent a ClassAd update to the *condor_collector*.
 

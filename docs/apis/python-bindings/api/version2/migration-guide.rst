@@ -229,7 +229,7 @@ of :meth:`htcondor2.Submit.itemdata` with ``Iterator[List[str]]``.
 in a documented interface.
 
 :class:`htcondor.CredStatus` was never fully documented and has been removed,
-as it was was never used in a documented interface.
+as it was never used in a documented interface.
 
 .. rubric:: Classes or methods only in Version 1:
 

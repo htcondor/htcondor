@@ -2191,9 +2191,8 @@ FileTransfer::Download(ReliSock *s, bool blocking)
 
 		if (-1 == daemonCore->Register_Pipe(TransferPipe[0],
 											"Download Results",
-											(PipeHandlercpp)&FileTransfer::TransferPipeHandler,
-											"TransferPipeHandler",
-											this)) {
+											[this](int pipe) -> int { return this->TransferPipeHandler(pipe); },
+											"TransferPipeHandler")) {
 			dprintf(D_ALWAYS,"FileTransfer::Download() failed to register pipe.\n");
 			return FALSE;
 		}
@@ -3878,9 +3877,8 @@ FileTransfer::Upload(ReliSock *s, bool blocking)
 
 		if (-1 == daemonCore->Register_Pipe(TransferPipe[0],
 											"Upload Results",
-											(PipeHandlercpp)&FileTransfer::TransferPipeHandler,
-											"TransferPipeHandler",
-											this)) {
+											[this](int pipe) -> int { return this->TransferPipeHandler(pipe); },
+											"TransferPipeHandler")) {
 			dprintf(D_ALWAYS,"FileTransfer::Upload() failed to register pipe.\n");
 			return FALSE;
 		}
@@ -7986,7 +7984,7 @@ FileTransfer::TestPlugin(const std::string &method, FileTransferPlugin & plugin)
 		}
 		if (user_ids_are_inited()) {
 			TemporaryPrivSentry sentry_mkdir((PRIV_CONDOR_FINAL == get_priv()) ? PRIV_CONDOR_FINAL : PRIV_ROOT);
-			if (0 != chown(directory.c_str(), get_user_uid(), get_user_gid())) {
+			if (0 != lchown(directory.c_str(), get_user_uid(), get_user_gid())) {
 				dprintf(D_ALWAYS, "FILETRANSFER: Failed to chown temporary test directory %s to user UID %d: %s (errno=%d).\n",
 					directory.c_str(), get_user_uid(), strerror(errno), errno);
 				return false;

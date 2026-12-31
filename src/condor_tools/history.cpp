@@ -46,6 +46,7 @@
 #include <utility> // for std::move
 #include <map>
 #include <tuple>
+#include <chrono>
 
 #include "classad_helpers.h"
 #include "history_utils.h"
@@ -85,6 +86,7 @@ void Usage(const char* name, int iExitCode)
 		"\t-batchname <name>\tInformation about jobs whose JobBatchName is <name>\n"
 		"\t-constraint <expr>\tInformation about jobs matching <expr>\n"
 		"\t-scanlimit <num>\tStop scanning when <num> jobs have been read\n"
+		"\t-timeout <seconds>\tStop the query after <seconds>; results may be incomplete\n"
 		"\t-since <jobid>|<expr>\tStop scanning when <expr> is true or <jobid> is read\n"
 		"\t-completedsince <time>\tDisplay jobs completed on/after time\n"
 		"\n   and [options] are one or more of\n"
@@ -212,6 +214,15 @@ static bool streamresults = false;
 static bool streamresults_specified = false; // set to true if -stream-results:<bool> argument is supplied
 static int writetosocket_failcount = 0;
 static bool abort_transfer = false;
+// -timeout <seconds>: wall clock limit on the whole query; 0 means no limit.
+// queryDeadline is only meaningful when queryTimeout > 0.
+static int queryTimeout = 0;
+static std::chrono::steady_clock::time_point queryDeadline;
+static bool timedOut = false; // query stopped early at its time limit: results are incomplete
+// Exit code when the query timed out and the displayed results are incomplete
+static const int EXIT_QUERY_TIMED_OUT = 124;
+// How long past -timeout a remote client waits for the daemon to end the query itself
+static const int REMOTE_TIMEOUT_GRACE_SECS = 5;
 static classad::References projection;
 static ExprTree *sinceExpr = NULL;
 static bool want_startd_history = false;
@@ -222,6 +233,21 @@ static std::deque<std::string> ownersList;
 static std::deque<std::string> batchNameList;
 static std::deque<std::string> batchIdList;
 static std::deque<int> dagIdList;
+
+// True once the -timeout deadline has passed (and stays true): the scan should stop
+static bool deadlinePassed() {
+	if ( ! timedOut && queryTimeout > 0 && std::chrono::steady_clock::now() >= queryDeadline) {
+		timedOut = true;
+	}
+	return timedOut;
+}
+
+// Seconds a remote client should keep waiting for the daemon: until the -timeout
+// deadline plus a grace period. Zero or less means the client should give up.
+static time_t remoteSecondsLeft() {
+	auto hard_deadline = queryDeadline + std::chrono::seconds(REMOTE_TIMEOUT_GRACE_SECS);
+	return std::chrono::ceil<std::chrono::seconds>(hard_deadline - std::chrono::steady_clock::now()).count();
+}
 
 // True if the restriction list has DAGMan job ID, batch ID, or batch name terms
 static bool hasDagBatchSearch() {
@@ -417,6 +443,25 @@ main(int argc, const char* argv[])
             exit(1);
         }
         maxAds = atoi(argv[i]);
+    }
+
+    else if (is_dash_arg_prefix(argv[i],"timeout",4)) {
+        i++;
+        // Whole argument must be a non-negative int (from_chars also rejects overflow)
+        int secs = -1;
+        bool valid = false;
+        if (argc > i) {
+            const char *arg_end = argv[i] + strlen(argv[i]);
+            auto [ptr, ec] = std::from_chars(argv[i], arg_end, secs);
+            valid = ec == std::errc() && ptr == arg_end && secs >= 0;
+        }
+        if ( ! valid) {
+            fprintf(stderr,
+                    "Error: Argument -timeout requires a non-negative number of seconds as a parameter.\n");
+            exit(1);
+        }
+        queryTimeout = secs;
+        queryDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(secs);
     }
 
     else if (is_dash_arg_prefix(argv[i],"file",2)) {
@@ -858,6 +903,12 @@ main(int argc, const char* argv[])
   }
   if (i<argc) Usage(argv[0]);
 
+  if (fileisuserlog && queryTimeout > 0) {
+	// Ads built from a partially read job event log would be out of date
+	fprintf(stderr, "Error: Arguments -userlog and -timeout cannot be used together\n");
+	exit(1);
+  }
+
   condenseJobFilterList(true);
 
   // Build the Daemon we would query for a remote history read.  This same
@@ -1019,6 +1070,7 @@ main(int argc, const char* argv[])
 	ad.InsertAttr("MalformedAds", writetosocket_failcount);
 	ad.InsertAttr("AdCount", adCount);
 	ad.InsertAttr("UsedLibrarian", usedLibrarian);
+	if (timedOut) { ad.InsertAttr(ATTR_HISTORY_TIMED_OUT, true); }
 	dprintf(D_FULLDEBUG, "condor_history: sending final ad:\n");
 	dPrintAd(D_FULLDEBUG, ad);
 	if ( ! putClassAd(socks[0], ad) || ! socks[0]->end_of_message()) {
@@ -1028,6 +1080,9 @@ main(int argc, const char* argv[])
 	// TJ: if I don't do this. the other end of the connection never gets the final ad....
 	ReliSock * sock = (ReliSock*)(socks[0]);
 	sock->close();
+  } else if (timedOut) {
+	fprintf(stderr, "Warning: History query reached its time limit; results are incomplete.\n");
+	return EXIT_QUERY_TIMED_OUT;
   }
   return 0;
 }
@@ -1187,6 +1242,8 @@ static void readHistoryRemote(classad::ExprTree *constraintExpr, std::string sub
 	if (maxAds >= 0) { ad.InsertAttr("ScanLimit", maxAds); }
 	// only 8.5.6 and later will honor this, older schedd's will just ignore it
 	if (sinceExpr) ad.Insert("Since", sinceExpr);
+	// Older daemons ignore this; the client side deadline below still applies to them
+	if (queryTimeout > 0) { ad.InsertAttr(ATTR_HISTORY_QUERY_TIMEOUT, queryTimeout); }
 	// we may or may not be able to do the projection, we will decide after knowing the daemon version
 	bool do_projection = ! projection.empty();
 
@@ -1199,10 +1256,25 @@ static void readHistoryRemote(classad::ExprTree *constraintExpr, std::string sub
 		history_cmd = GET_HISTORY;
 	}
 
+	// With -timeout, the daemon is expected to end the query itself (returning partial
+	// results) by the deadline. Stop waiting on it once the deadline plus a grace period
+	// passes, in case it is unresponsive or doesn't support the time limit.
+	// Call this before reporting any network failure, since the time limit may be its cause.
+	// Failures reported by the daemon itself are never attributed to the time limit.
+	auto remoteTimedOut = [&](const std::string &reason = "") {
+		if (queryTimeout > 0 && remoteSecondsLeft() <= 0) {
+			printFooter(); // keep XML & JSON output well formed
+			fprintf(stderr, "Error: Timed out waiting for remote %s after %d seconds; results are incomplete.\n", daemon_type, queryTimeout);
+			if ( ! reason.empty()) { fprintf(stderr, "Last error: %s\n", reason.c_str()); }
+			exit(EXIT_QUERY_TIMED_OUT);
+		}
+	};
+
 	// daemon is supplied by the caller (already located when the local-vs-remote
 	// decision was made; locate() here is a no-op in that case, or performs the
 	// lookup for an explicit -name/-pool query).
 	if (!daemon.locate(Daemon::LOCATE_FOR_LOOKUP)) {
+		remoteTimedOut(daemon.error() ? daemon.error() : "");
 		fprintf(stderr, "Unable to locate remote %s (name=%s, pool=%s).\n", daemon_type, g_name.c_str(), g_pool.c_str());
 		exit(1);
 	}
@@ -1279,7 +1351,15 @@ static void readHistoryRemote(classad::ExprTree *constraintExpr, std::string sub
 	}
 
 	Sock* sock;
-	if (!(sock = daemon.startCommand(history_cmd, Stream::reli_sock, 0))) {
+	CondorError errstack;
+	remoteTimedOut();
+	// Socket timeouts may fire up to a second early; the extra second
+	// ensures that the deadline has passed when they do.
+	time_t connect_timeout = queryTimeout > 0 ? remoteSecondsLeft() + 1 : 0;
+	if (!(sock = daemon.startCommand(history_cmd, Stream::reli_sock, connect_timeout, &errstack))) {
+		remoteTimedOut(errstack.getFullText());
+		// startCommand() only logs the cause itself when not given an error stack
+		dprintf(D_ALWAYS, "ERROR: %s\n", errstack.getFullText().c_str());
 		fprintf(stderr, "Unable to send history command to remote %s;\n"
 			"Typically, either the %s is not responding, does not authorize you, or does not support remote history.\n", daemon_type, daemon_type);
 		exit(1);
@@ -1287,6 +1367,7 @@ static void readHistoryRemote(classad::ExprTree *constraintExpr, std::string sub
 	classad_shared_ptr<Sock> sock_sentry(sock);
 
 	if (!putClassAd(sock, ad) || !sock->end_of_message()) {
+		remoteTimedOut();
 		fprintf(stderr, "Unable to send request to remote %s; likely a server or network error.\n", daemon_type);
 		exit(1);
 	}
@@ -1294,7 +1375,12 @@ static void readHistoryRemote(classad::ExprTree *constraintExpr, std::string sub
 	bool eom_after_each_ad = false;
 	while (true) {
 		ClassAd ad;
+		if (queryTimeout > 0) {
+			remoteTimedOut();
+			sock->timeout_no_timeout_multiplier(remoteSecondsLeft() + 1);
+		}
 		if (!getClassAd(sock, ad)) {
+			remoteTimedOut();
 			fprintf(stderr, "Failed to receive remote ad.\n");
 			exit(1);
 		}
@@ -1318,6 +1404,11 @@ static void readHistoryRemote(classad::ExprTree *constraintExpr, std::string sub
 					fprintf(stderr, "Remote side had parse errors on history file");
 					exit(1);
 				}
+				// The daemon ended the query at its -timeout limit: reported after the results print
+				bool remote_timed_out = false;
+				if (ad.EvaluateAttrBool(ATTR_HISTORY_TIMED_OUT, remote_timed_out) && remote_timed_out) {
+					timedOut = true;
+				}
 				if (!ad.EvaluateAttrInt(ATTR_NUM_MATCHES, intVal) || (intVal != matchCount)) {
 					fprintf(stderr, "Client and server do not agree on number of ads sent;\n"
 						"Indicates lost network packets or an internal error\n");
@@ -1335,6 +1426,7 @@ static void readHistoryRemote(classad::ExprTree *constraintExpr, std::string sub
 			break;
 		}
 		if (eom_after_each_ad && ! sock->end_of_message()) {
+			remoteTimedOut();
 			fprintf(stderr, "failed receive EOM after ad\n");
 			exit(1);
 		}
@@ -1517,7 +1609,7 @@ static void printLibrarianRecords(const char* constraint, ExprTree *constraintEx
 	int64_t reader_file_id = -1;
 
 	for (const auto& rec : records) {
-		if ((specifiedMatch > 0 && matchCount >= specifiedMatch) || (maxAds > 0 && adCount >= maxAds) || abort_transfer) {
+		if ((specifiedMatch > 0 && matchCount >= specifiedMatch) || (maxAds > 0 && adCount >= maxAds) || abort_transfer || deadlinePassed()) {
 			break;
 		}
 
@@ -1551,6 +1643,8 @@ static bool readHistoryFromLibrarian(const char* search_path, const char* constr
 {
 	LibrarianClient librarian;
 	if ( ! librarian.IsValid()) { return false; }
+	// Records found before an interrupted lookup are not printed: deadlinePassed() stays true
+	if (queryTimeout > 0) { librarian.SetInterruptCheck(deadlinePassed); }
 
 	if (search_path && ! librarian.IsTrackingFile(search_path)) {
 		dprintf(D_FULLDEBUG, "condor_history: librarian does not index '%s'; scanning files\n", search_path);
@@ -1763,8 +1857,8 @@ static bool processAd(const ArchiveRecord& arec) {
 static void readHistoryFromFileEx(const char *JobHistoryFileName, const char* constraint, ExprTree *constraintExpr, bool read_backwards)
 {
 	// In case of rotated history files, check if we have already reached the number of
-	// matches specified by the user before reading the next file
-	if ((specifiedMatch > 0 && matchCount >= specifiedMatch) || (maxAds > 0 && adCount >= maxAds)) {
+	// matches specified by the user (or the -timeout deadline) before reading the next file
+	if ((specifiedMatch > 0 && matchCount >= specifiedMatch) || (maxAds > 0 && adCount >= maxAds) || deadlinePassed()) {
 		return;
 	}
 
@@ -1777,6 +1871,10 @@ static void readHistoryFromFileEx(const char *JobHistoryFileName, const char* co
 
 	ArchiveRecord arec;
 	while (reader.Next(arec)) {
+		// Checked only once there is another record, so that a scan which
+		// finishes right at the deadline is not reported as incomplete
+		if (deadlinePassed()) { break; }
+
 		// Skip building the ad if the banner alone already rules it out.
 		bool printed = false;
 		if (processAd(arec)) {
@@ -1916,6 +2014,11 @@ static void readHistoryFromDirectory(const char* searchDirectory, const char* co
 	}
 	else if (specifiedMatch != -1 && delete_epoch_ads) {
 		fprintf(stderr,"Error: -epoch:d (delete) cannot be used with -limit or -match.\n");
+		exit(1);
+	}
+	else if (queryTimeout > 0 && delete_epoch_ads) {
+		// A timed out scan would delete a partially read epoch file
+		fprintf(stderr,"Error: -epoch:d (delete) cannot be used with -timeout.\n");
 		exit(1);
 	}
 

@@ -21,10 +21,10 @@ Synopsis
 Description
 -----------
 
-Display capabilities of GPU's discovered on the host machine in ClassAd
+Display capabilities of GPUs discovered on the host machine in ClassAd
 format. This tool currently can discover ``CUDA``, ``HIP``, and ``OpenCL``
 devices depending on which libraries the tool locates during execution.
-The detected GPU devices reflect what GPU's HTCondor jobs will find on
+The detected GPU devices reflect what GPUs HTCondor jobs will find on
 the host machine for execution.
 
 The *condor_startd* runs this tool automatically at startup to detect
@@ -78,7 +78,7 @@ Options
     Use the first 8 characters of the NVIDIA uuid as the device identifier.
     When this option is used, devices will be shown as ``GPU-<xxxxxxxx>`` where
     <xxxxxxxx> is the first 8 hex digits of the NVIDIA device uuid.  Unlike device
-    indices, the uuid of a device will not change of other devices are taken offline
+    indices, the uuid of a device will not change if other devices are taken offline
     or drained.
  **-uuid**
     Use the full NVIDIA uuid as the device identifier rather than the device index.
@@ -143,7 +143,7 @@ General Remarks
 By default this tool will detect GPU devices by using the supported libraries
 in the following order:
 
-    1. NVidia driver library
+    1. NVIDIA driver library
     2. HIP 6 library
     3. OpenCL library
 
@@ -156,11 +156,11 @@ of specified supported libraries (``-cuda``, ``-hip``, and ``-opencl``).
     argument is used along with either ``-hip`` or ``-cuda``, OpenCL devices
     will be reported only if they are the only type of device reported.
 
-The list of detected GPU devices will only be contain devices present
+The list of detected GPU devices will only contain devices present
 in library specific environment variables is set and the tool is called
 with **-dirty-environment**:
 
-    - NVidia: ``CUDA_VISIBLE_DEVICES`` or ``GPU_DEVICE_ORDINAL``
+    - NVIDIA: ``CUDA_VISIBLE_DEVICES`` or ``GPU_DEVICE_ORDINAL``
     - HIP: ``HIP_VISIBLE_DEVICES`` or ``ROCR_VISIBLE_DEVICES``
 
 Multi-Instance GPU (MIG)
@@ -202,14 +202,13 @@ ClassAd Output
 
 This command will always produce the ``DetectedGPUs`` attribute.
 If no GPUs were detected, the value is ``0``. Otherwise, the value
-will be comma separated list of discovered GPU's. These names will be
+will be comma separated list of discovered GPUs. These names will be
 used as prefixes for other ClassAd attributes associated with the respective
 GPU device.
 
 By default the GPU device name will be the short uuid (first 8 characters).
 This is highly likely to provide unique device names. In the event this is
-not true, using ``-uuid`` for the full unique UUID value will provided fully
-stable device identifiers.
+not true, using ``-uuid`` for the full unique UUID value will provide fully stable device identifiers.
 
 Any NVIDIA runtime library later than 9.0 will accept the above identifiers in the
 ``CUDA_VISIBLE_DEVICES`` environment variable.

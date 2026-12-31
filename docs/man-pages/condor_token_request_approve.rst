@@ -18,7 +18,7 @@ Synopsis
 Description
 -----------
 
-*condor_token_request_approve* will approve an request for an authentication token
+*condor_token_request_approve* will approve a request for an authentication token
 queued at a remote daemon.  Once approved, the requester will be able to fetch a
 fully signed token from the daemon and use it to authenticate with the IDTOKENS method.
 

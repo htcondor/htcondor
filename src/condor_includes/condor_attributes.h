@@ -192,6 +192,9 @@
 #define ATTR_DAG_JOBS_IDLE "DAG_JobsIdle"
 #define ATTR_DAG_JOBS_RUNNING "DAG_JobsRunning"
 #define ATTR_DAG_JOBS_HELD "DAG_JobsHeld"
+#define ATTR_DAG_JOBS_TRANSFERRING_INPUT "DAG_JobsTransferringInput"
+#define ATTR_DAG_JOBS_TRANSFERRING_OUTPUT "DAG_JobsTransferringOutput"
+#define ATTR_DAG_JOBS_TRANSFER_QUEUED "DAG_JobsTransferQueued"
 #define ATTR_DAG_JOBS_COMPLETED "DAG_JobsCompleted"
 #define ATTR_DAG_STATUS "DAG_Status"
 #define ATTR_DAG_STATS "DAG_Stats"
@@ -353,6 +356,10 @@
 #define ATTR_HISTORY_BATCH_NAME_FILTER  "HistoryBatchNameFilter"
 // Remote history query: when true, the history helper does not use the librarian
 #define ATTR_HISTORY_NO_LIBRARIAN  "HistoryNoLibrarian"
+// Remote history query: time limit in seconds for the query (absent or 0 = no limit)
+#define ATTR_HISTORY_QUERY_TIMEOUT  "HistoryQueryTimeout"
+// Remote history final ad: true when the query stopped early at its time limit (results are incomplete)
+#define ATTR_HISTORY_TIMED_OUT  "HistoryTimedOut"
 #define ATTR_IDLE_JOBS  "IdleJobs"
 #define ATTR_IMAGE_SIZE  "ImageSize"
 #define ATTR_IO_WAIT  "IOWait"
@@ -412,6 +419,7 @@
 #define ATTR_OCU  "OCU"
 #define ATTR_OCU_BORROWER_ACTIVATIONS  "OCUBorrowerActivations"
 #define ATTR_OCU_BORROWER_ACTIVATION_TIME  "OCUBorrowerActivationTime"
+#define ATTR_OCU_BORROWER_REQUIREMENTS  "OCUBorrowerRequirements"
 #define ATTR_OCU_CLAIM      "OCUClaim"
 #define ATTR_OCU_CLAIMED_TIME      "OCUClaimedTime"
 #define ATTR_OCU_ACTIVATION_START_TIME      "OCUActivationStartTime"
@@ -1099,6 +1107,7 @@
 #define ATTR_SEC_SUBSYSTEM  "Subsystem"
 #define ATTR_SEC_REMOTE_VERSION  "RemoteVersion"
 #define ATTR_SEC_SHORT_VERSION  "ShortVersion"
+#define ATTR_PROTOCOL_VERSION  "ProtocolVersion"
 #define ATTR_SEC_SERVER_ENDPOINT  "ServerEndpoint"
 #define ATTR_SEC_SERVER_COMMAND_SOCK  "ServerCommandSock"
 #define ATTR_SEC_SERVER_PID  "ServerPid"

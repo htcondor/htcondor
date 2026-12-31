@@ -2,10 +2,10 @@ Cloud Annex Customization Guide
 ===============================
 
 Aside from the configuration macros (see the
-:ref:`cloud_annex_config_options` section), the major way to
-customize :tool:`htcondor annex` is my customizing the default disk image. Because
+:ref:`cloud_annex_config_options` section), the major way to customize
+:tool:`htcondor annex` is by customizing the default disk image. Because
 the implementation of :tool:`htcondor annex` varies from service to service, and that
-implementation determines the constraints on the disk image, the this section
+implementation determines the constraints on the disk image, this section
 is divided by service.
 
 Amazon Web Services
@@ -124,7 +124,7 @@ and if you're the only user of the instance, it's more secure, because
 the instance's credentials expire when the instance does.
 
 However, wanting to allow (other) users to run jobs on or submit jobs to
-your instance may not mean you want them to able to act with the
+your instance may not mean you want them to be able to act with the
 instance's privileges (e.g., starting more instances on your account).
 Although securing your instances ultimately remains your responsibility,
 the default images we provide for :tool:`htcondor annex`, and the

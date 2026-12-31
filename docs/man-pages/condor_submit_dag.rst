@@ -2,7 +2,7 @@
 ===================
 
 Place a node scheduler job with the local AP to manage job workflow described
-as a Direct Acyclic Graph (DAG).
+as a Directed Acyclic Graph (DAG).
 
 :index:`condor_submit_dag<double: condor_submit_dag; HTCondor commands>`
 
@@ -91,7 +91,7 @@ Options
     .. note::
 
         Since DAGMan expects all necessary files to be present in
-        it's working directory, all files used by DAGMan need to
+        its working directory, all files used by DAGMan need to
         be present on the remote machine via some method like a
         shared filesystem.
  **-debug** *level*
@@ -153,7 +153,7 @@ Options
     that path. Otherwise, DAGMan will check for the file in the DAG's
     ``save_files`` sub-directory.
  **-DoRecovery**
-    Inform DAGMan to startup in recovery mode (restore state from ``*.nodes.log``).
+    Inform DAGMan to start up in recovery mode (restore state from ``*.nodes.log``).
  **-AllowVersionMismatch**
     Allow a version difference between *condor_dagman* itself and the
     ``*.condor.sub`` file produced by :tool:`condor_submit_dag`.
@@ -181,8 +181,7 @@ Options
  **-insert_env** *key=value[;key=value...]*
     Specify a delimited string of *key=value* pairs to explicitly set into
     the produced DAGMan submit description file's :subcom:`environment` command.
-    If the same *key* is specified multiple times then the last occurrences
-    *value* takes precedence.
+    If the same *key* is specified multiple times then the last occurrence's *value* takes precedence.
 
     .. note::
 
@@ -197,13 +196,13 @@ Options
 
     .. note::
 
-        This is option is intended for testing and development of DAGMan.
+        This option is intended for testing and development of DAGMan.
         The DAGMan execution speed is drastically reduced.
 
     .. warning::
 
         Failure will occur if necessary *valgrind* is not installed.
-        *valgrind* is only available of Linux OS.
+        *valgrind* is only available on Linux.
  **-DontAlwaysRunPost**
     Always execute ``POST`` scripts even upon failure of any ``PRE`` scripts.
  **-AlwaysRunPost**

@@ -54,6 +54,7 @@ PyObject * PyExc_HTCondorException = NULL;
 #include "condor_attributes.h"
 #include "submit_protocol.h"
 #include "condor_getcwd.h"
+#include <chrono>
 #include "htcondor2/schedd.cpp"
 
 // htcondor.JobEventLog

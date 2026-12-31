@@ -21,6 +21,7 @@
 
 #include <cstdint>
 #include <ctime>
+#include <functional>
 #include <memory>
 #include <string>
 #include <utility>
@@ -59,6 +60,11 @@ public:
 	// Returns true iff sqlite3 was compiled in, USING_LIBRARIAN=True,
 	// and the database file was opened successfully.
 	bool IsValid() const;
+
+	// Have long running queries periodically call should_stop, and end early when it
+	// returns true. An interrupted query returns only the records found so far, so
+	// callers must track whether should_stop ever returned true.
+	void SetInterruptCheck(std::function<bool()> should_stop);
 
 	// True if path is the live (not rotated, not deleted) history file tracked
 	// in the librarian database. Symlinks and alternate spellings of the path

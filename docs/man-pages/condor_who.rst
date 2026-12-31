@@ -85,8 +85,7 @@ Options
     (address option) Query all local *condor_startd* daemons
  **-logdir** *directoryname*
     (address option) Specifies the directory containing log and address
-    files that *condor_who* will scan to search for command ports of
-    *condor_start* daemons to query
+    files that *condor_who* will scan to search for command ports of *condor_startd* daemons to query
  **-pid** *PID*
     (address option) Use the given *PID* to identify the
     *condor_startd* daemon to query
@@ -198,16 +197,18 @@ Options
     effect.
     Accepts the **-autoformat** V, r, T or Y format qualifiers which will affect only
     the appended columns.  This option allows adding extra information to the default
-    *condor_status* output without losing the standard columns. Appended columns will
+    output without losing the standard columns. Appended columns will
     use the column separator and row terminator characters from the format that is appended to.
 
  **-print-format** *file*
     Read output formatting information from the given custom print format file.
-    see :docman:`Print Format Tables </classads/print-formats>` for more information about custom print format files.
+    See :docman:`Print Format Tables </classads/print-formats>` for more
+    information about custom print format files.
 
  **-banner-format** *file*
     Read startd banner formatting information from the given custom print format file.
-    see :docman:`Print Format Tables </classads/print-formats>` for more information about custom print format files.
+    See :docman:`Print Format Tables </classads/print-formats>` for more information
+    about custom print format files.
 
  **-ospool**
     Show ospool glide-in information in the output and banner.  

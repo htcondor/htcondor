@@ -48,7 +48,7 @@ system. How you do these tasks will vary between HPC systems; you may
 have to consult their documentation and help services for assistance.
 
 When the HPC system schedules your annex Slurm job to run, the
-resoruces will become avilable to run the HTCondor jobs intended for
+resources will become available to run the HTCondor jobs intended for
 that annex.
 If you want to terminate
 your lease on those resources early, you can use the ``shutdown`` verb

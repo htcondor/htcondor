@@ -304,25 +304,6 @@ ParseClassAd(LexerSource *lexer_source, bool full)
  *
  *-------------------------------------------------------------------*/
 
-namespace {
-	// Maximum recursion depth of the recursive-descent parser, to prevent
-	// unbounded C-stack growth (stack overflow / crash) from maliciously
-	// deep input.  years of careful research
-	const int MAX_PARSER_DEPTH = 500;
-
-	// RAII guard installed by every parse function that can recurse
-	// directly (without re-entering parseExpression()).  It increments
-	// the shared depth counter on entry and decrements on exit, so the
-	// counter reflects true C-stack depth rather than just parseExpression()
-	// nesting.
-	struct DepthGuard {
-		int &parser_depth;
-		DepthGuard(int &i) : parser_depth(i) { parser_depth++; }
-		~DepthGuard() { parser_depth--; }
-		bool exceeded() const { return parser_depth > MAX_PARSER_DEPTH; }
-	};
-}
-
 //  Expression ::= LogicalORExpression
 //               | LogicalORExpression '?' Expression ':' Expression
 bool ClassAdParser::
@@ -335,6 +316,9 @@ parseExpression( ExprTree *&tree, bool full )
 	// prevent unbounded stack depth
 	DepthGuard stack_guard(depth);
 	if (stack_guard.exceeded()) {
+		CondorErrno = ERR_PARSE_ERROR;
+		CondorErrMsg = "reached recursion limit";
+		tree = nullptr;
 		return false;
 	}
 
@@ -343,7 +327,11 @@ parseExpression( ExprTree *&tree, bool full )
 		lexer.ConsumeToken();
 		treeL = tree;
 
-		parseExpression(treeM);
+		if (!parseExpression(treeM)) {
+			delete treeL;
+			tree = nullptr;
+			return false;
+		}
 		if( lexer.PeekTokenType() != Lexer::LEX_COLON ) {
 			CondorErrno = ERR_PARSE_ERROR;
 			CondorErrMsg="expected LEX_COLON, but got "+

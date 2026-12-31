@@ -2216,6 +2216,12 @@ Resource::claimWorklifeExpired() const
 	//This function evaulates to true if the claim has been alive
 	//for longer than the CLAIM_WORKLIFE expression dictates.
 
+	// An OCU's claim is meant to be held, even while idle, until the OCU
+	// is removed.
+	if( r_cur && r_cur->isOCU() ) {
+		return false;
+	}
+
 	if( r_cur && r_cur->activationCount() > 0 ) {
 		time_t ClaimWorklife = 0;
 
@@ -3603,8 +3609,8 @@ Resource::startTimerToEndCODLoadHack( void )
 {
 	ASSERT( r_cod_load_hack_tid == -1 );
 	r_cod_load_hack_tid = daemonCore->Register_Timer( 60, 0,
-					(TimerHandlercpp)&Resource::endCODLoadHack,
-					"endCODLoadHack", this );
+					[this](int timerID) -> void { this->endCODLoadHack(timerID); },
+					"endCODLoadHack");
 	ASSERT(r_cod_load_hack_tid >= 0);
 }
 
@@ -3978,8 +3984,8 @@ Resource::resetFetchWorkTimer(time_t next_fetch)
 	if (m_next_fetch_work_tid == -1) {
 			// Never registered.
 		m_next_fetch_work_tid = daemonCore->Register_Timer(
-			next, 100000, (TimerHandlercpp)&Resource::tryFetchWork,
-			"Resource::tryFetchWork", this);
+			next, 100000, [this](int timerID) -> void { this->tryFetchWork(timerID); },
+			"Resource::tryFetchWork");
 	}
 	else {
 			// Already registered, just reset it.

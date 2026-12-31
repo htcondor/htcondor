@@ -59,7 +59,7 @@ These macros affect the *condor_credd* and its credmon plugin.
     only in the vault credmon, not the default oauth credmon.
 
 :macro-def:`CREDMON_WEB_PREFIX`
-    The full URL to prepend to the Oauth2 Credmon paths. The default (unset) is
+    The full URL to prepend to the OAuth2 Credmon paths. The default (unset) is
     the equivalent of setting it to ``https://$(FULL_HOSTNAME)``. If your
     Credmon OAuth webserver lives under a different path, set it to
     ``https://<hostname>/<path>``, without the trailing ``/``. The

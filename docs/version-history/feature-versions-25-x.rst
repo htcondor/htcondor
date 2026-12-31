@@ -30,13 +30,29 @@ Release Notes:
 
 - HTCondor version 25.15.17 released on December 17, 2026.
 
+- *Security Items*: This release of HTCondor fixes security-related bugs described at
+
+  - `https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0003 <https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0003>`_.
+
+  - `https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0004 <https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0004>`_.
+
+  - `https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0005 <https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0005>`_.
+
+  - `https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0006 <https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0006>`_.
+
+  - `https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0007 <https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0007>`_.
+
+  - `https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0008 <https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0008>`_.
+
+  :jira:`4124`
+
 New Features:
 
 .. include-history:: features 25.15.17 25.0.17
 
 Bugs Fixed:
 
-.. include-history:: bugs 24.0.26 25.15.17 25.0.17
+.. include-history:: bugs 25.15.17 25.0.17
 
 Version 25.x Feature Releases
 =============================
@@ -81,6 +97,12 @@ Release Notes:
 
 - HTCondor version 25.13.3 released on September 22, 2026.
 
+- *Security Item*: This release of HTCondor fixes a security-related bug described at
+
+  - `https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0002 <https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0002>`_.
+
+  :jira:`3889`
+
 New Features:
 
 .. include-history:: features 25.13.3 25.0.13 24.12.24 24.0.24
@@ -123,6 +145,12 @@ Version 25.11.1
 ---------------
 
 - HTCondor version 25.11.1 released on July 21, 2026.
+
+- *Security Item*: This release of HTCondor fixes a security-related bug described at
+
+  - `https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0001 <https://htcondor.org/security/vulnerabilities/HTCONDOR-2026-0001>`_.
+
+  :jira:`3808`
 
 New Features:
 

@@ -149,7 +149,7 @@ Options
     the comment character. If the **:upgrade** option is
     specified, then values that are the same as the internal,
     compile-time defaults are omitted. Variables are in the same order
-    as the they were read from the original configuration files.
+    as they were read from the original configuration files.
  **-macro[:path]**
     (view option) Macro expand the text in *vars* as the configuration
     language would. You can use expansion functions such as

@@ -23,7 +23,7 @@ condor_status command with a direct query, such as
 :classad-attribute-def:`DebugOuts`
     This attribute is the count of debugging messages printed to the
     daemon's debug log, such as the ScheddLog. There is a moderate cost
-    to writing these logging messages, if the debug level is very high
+    to writing these logging messages. If the debug level is very high
     for an active daemon, the logging will slow performance. The
     corresponding attribute RecentDebugOuts is the count of the messages
     in the last 20 minutes.
@@ -31,11 +31,11 @@ condor_status command with a direct query, such as
 :classad-attribute-def:`PipeMessages`
     This attribute is the number of messages received on a Unix pipe by
     this daemon since start time. The corresponding attribute
-    RecentPipeMessages is the count of message in the last 20 minutes.
+    RecentPipeMessages is the count of messages in the last 20 minutes.
 
 :classad-attribute-def:`PipeRuntime`
     This attribute represents the total number of wall clock seconds
-    this daemon has spent processing pipe message since start. The
+    this daemon has spent processing pipe messages since start. The
     corresponding attribute RecentPipeRuntime is the total time in the
     last 20 minutes.
 
@@ -43,7 +43,7 @@ condor_status command with a direct query, such as
     This attribute represents the total number of wall clock seconds
     this daemon has spent completely idle, waiting to process incoming
     requests or internal timers. The attribute DaemonCoreDutyCycle,
-    which may be easier to write policy around, is based off of this.
+    which may be easier to write policy around, is based on this.
 
 :classad-attribute-def:`SignalRuntime`
     This attribute represents the total number of wall clock time
@@ -60,13 +60,13 @@ condor_status command with a direct query, such as
 :classad-attribute-def:`SocketRuntime`
     This attribute represents the total number of wall clock time
     seconds this daemon has spent processing socket messages since
-    start. The corresponding attribute RecentTimerRuntime is the total
+    start. The corresponding attribute RecentSocketRuntime is the total
     time in the last 20 minutes.
 
 :classad-attribute-def:`SockMessages`
     This attribute is the number of messages received on socket by this
     daemon since start time. The corresponding attribute
-    RecentSockMessages is the count of message in the last 20 minutes.
+    RecentSockMessages is the count of messages in the last 20 minutes.
 
 :classad-attribute-def:`TimerRuntime`
     This attribute represents the total number of wall clock time

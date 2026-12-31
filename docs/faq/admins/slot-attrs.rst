@@ -1,10 +1,10 @@
 Recipe: How to limit jobs to run on some machines
 =================================================
 
-Frequently, the machines in a HTCondor pool may not be identical, in
+Frequently, the machines in an HTCondor pool may not be identical, in
 some way that HTCondor cannot detect by itself.  For example, some
 machines may have software or a license for software pre-installed.
-HTCondor provides a way for administrator to declare new, custom
+HTCondor provides a way for administrators to declare new, custom
 attributes of slots that jobs and use to match machines they desire.
 
 Advertising an attribute for all slots on a Machine
