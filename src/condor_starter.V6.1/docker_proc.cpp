@@ -104,6 +104,25 @@ std::string credentials_dir() {
 	return dir;
 }
 
+// Remove the registry credentials, if this starter wrote any.
+void
+DockerProc::removeCredentials() {
+	if (!madeCredentialsDir) {
+		return;
+	}
+	madeCredentialsDir = false;
+
+	std::string creds_dir = credentials_dir();
+	std::string creds_file = creds_dir + "/config.json";
+
+	// Should be done as user condor, which made them
+	TemporaryPrivSentry sentry(PRIV_CONDOR);
+	std::ignore = remove(creds_file.c_str());
+	if (rmdir(creds_dir.c_str()) != 0) {
+		dprintf(D_ERROR, "Cannot remove directory for docker creds %s: %s\n", creds_dir.c_str(), strerror(errno));
+	}
+}
+
 // Docker treats an image reference with no explicit tag as ":latest".  The
 // local image inventory (from "docker images") always reports an explicit tag
 // -- ":latest" for images that were pulled without one -- so to compare a
@@ -172,6 +191,7 @@ DockerProc::StartJob() {
 	// Grab credentials from shadow, store them in a file,
 	// as docker pull requires them in a file named "config.json"
 	// in a directory pointed at by DOCKER_CONFIG
+	CredentialsGuard creds_guard(*this);
 	bool use_creds = false;
 	JobAd->LookupBool(ATTR_DOCKER_SEND_CREDENTIALS, use_creds);
 	if (use_creds) {
@@ -197,12 +217,15 @@ DockerProc::StartJob() {
 		}
 		std::string tmp_dir = credentials_dir();
 
-		// mkdir as user condor...
+		// mkdir as user condor, even when called as root to restart the job
+		// after a checkpoint...
+		TemporaryPrivSentry sentry(PRIV_CONDOR);
 		int ret = mkdir(tmp_dir.c_str(), 0700);
 		if (ret != 0) {
 			dprintf(D_ALWAYS, "Cannot make directory for docker creds: %s\n", strerror(errno));
 			return FALSE;
 		}
+		madeCredentialsDir = true;
 
 		// and a file named "config.json" in that directory
 		std::string config_output_filename;
@@ -230,10 +253,10 @@ DockerProc::StartJob() {
 	// See if we've already got this image annotation
 	auto it = std::ranges::find(imageInfos, annotatedImageName, &DockerAPI::ImageInfo::imageName);
 	if (imageInfos.end() ==  it) {
-		return PullImage();
+		return creds_guard.keepIf(PullImage());
 	} else {
 		// And do the real work of creating the container and launching it
-		return LaunchContainer();
+		return creds_guard.keepIf(LaunchContainer());
 	}
 }
 
@@ -401,8 +424,9 @@ DockerProc::PullImage() {
 int
 DockerProc::PullReaper(int pid, int status) {
 	dprintf(D_FULLDEBUG, "DockerProc::pullReaper fired for pid %d with status %d\n", pid, status);
+	CredentialsGuard creds_guard(*this);
 	if (status == 0) {
-		bool success = LaunchContainer();
+		bool success = creds_guard.keepIf(LaunchContainer());
 		if (!success && !launchRefused) {
 			starter->jic->holdJob("Unable to Launch Container", CONDOR_HOLD_CODE::InvalidDockerImage, 0);
 		}
@@ -454,15 +478,7 @@ ReapResult DockerProc::JobReaper( int pid, int status ) {
 
 	if (waitForCreate) {
 		// Cleanup the credentials we no longer need
-		// Should be done as user Condor
-		std::string creds_dir = credentials_dir();
-		std::string creds_file = creds_dir + "/config.json";
-
-		{
-			TemporaryPrivSentry sentry(PRIV_CONDOR);
-			std::ignore = remove(creds_file.c_str());
-			std::ignore = rmdir(creds_dir.c_str());
-		}
+		removeCredentials();
 
 		// When we get here, the docker create container has exited
 

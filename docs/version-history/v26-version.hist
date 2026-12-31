@@ -72,6 +72,11 @@
 
 *** 26.3.1 bugs
 
+- Fixed a bug where the *condor_starter* could leave a job's Docker registry
+  credentials directory behind in ``/tmp`` when the container was not created,
+  or when a self-checkpointing job was restarted.
+  :jira:`4181`
+
 - Fixed a bug where the *condor_starter* could crash on Windows when a common files transfer was
   used on a file with a filename that had non ANSI characters.
   :jira:`4161`
