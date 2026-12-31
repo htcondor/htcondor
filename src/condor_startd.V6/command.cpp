@@ -1076,7 +1076,7 @@ request_claim( Resource* rip, Claim *claim, const char* id, Stream* stream )
 
 			// Now, store them into r_cur or r_pre, as appropiate
 		claim->setaliveint( interval );
-		claim->client()->c_addr = client_addr;
+		claim->client()->c_addr = std::move(client_addr);
 			// The schedd is asking us to preempt these claims to make
 			// the pslot it is really claiming bigger.  New in 8.1.6
 		int num_preempting = 0;
@@ -1463,19 +1463,16 @@ request_claim( Resource* rip, Claim *claim, const char* id, Stream* stream )
 	claim->setrank( rank );
 	claim->setoldrank( oldrank );
 
-	claim->client()->c_scheddName = schedd_name;
+	claim->client()->c_scheddName = std::move(schedd_name);
 
 	// Claimed for a temporary CM
 	if (claim_pslot) {
-		claim->c_working_cm = workingCM;
+		claim->c_working_cm = std::move(workingCM);
 		claim->setLeaseEndtime(time(NULL) + pslot_claim_lease);
 		claim->c_want_matching = want_matching;
 
-		// accept_request_claim will change the slot attached to the first arg to claimed state, so we only need to
-		// change the pslot state here if we aren't passing the pslot's claim as the first arg to that function.
-		if (pslot != claim->rip()) {
-			pslot->change_state(claimed_state);
-		}
+		// When claiming the pslot, the claim always stays attached to the pslot (it is never handed to a
+		// new dslot), so accept_request_claim() will change the pslot to claimed state for us.
 	}
 
 #if HAVE_BACKFILL
