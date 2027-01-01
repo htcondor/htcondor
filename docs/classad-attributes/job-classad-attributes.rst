@@ -457,7 +457,8 @@ all attributes.
     container kept running. It is updated while the job runs. If it is
     ``True`` when the container exits, the job goes on hold for exceeding its
     memory, whatever its exit code. It depends on the container runtime
-    reporting OOM kills to Docker.
+    reporting OOM kills to Docker, unless the execution point sets
+    :macro:`DOCKER_USE_CONDOR_INIT`.
 
 :classad-attribute-def:`EC2AccessKeyId`
     Used for grid type ec2 jobs; a string taken from the definition of

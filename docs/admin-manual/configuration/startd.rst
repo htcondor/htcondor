@@ -1595,7 +1595,8 @@ See (:ref:`admin-manual/ep-policy-configuration:power management`) for more deta
     HTCondor puts a job that ran out of memory on hold only if the runtime
     tells Docker about it. Kata Containers, as of version 4.5.0, does not do so
     for containers started by Docker: a job whose processes are killed for lack
-    of memory ends with whatever exit code results.
+    of memory ends with whatever exit code results. Set
+    :macro:`DOCKER_USE_CONDOR_INIT` to true to have these jobs put on hold.
 
     A ``--runtime`` in :macro:`DOCKER_EXTRA_ARGUMENTS` overrides this setting.
 
