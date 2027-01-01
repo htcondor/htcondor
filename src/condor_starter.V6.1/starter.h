@@ -570,7 +570,28 @@ private:
 		//
 	bool m_configured;
 
-		// true if jobEnvironmentReady() has been called
+		//
+		// True if runPrepareJobHook() has been called, except in Docker
+		// universe, which clears it while it's starting the container.
+		// (There may be race condition there: I don't know if the starter
+		// returns to the event loop between runPrepareJobHook() and
+		// StartJob().  If it does, it could notice an inbound ssh-to-job
+		// connection and allow it before the container starts, which is
+		// contrary to our desires.)
+		//
+		// This was originally set (only) in jobEnvironmentReady(), but
+		// it's safe set this flag (only) in runPrepareJobHook() because
+		// every path to starting the job -- quite correctly -- runs through
+		// there, specifically including the guidance failure cases and
+		// the non-shadow JICs.
+		//
+		// In JICShadow, we now use jobEnvironmentReady() to signal that
+		// uncommon file transfer has completed; the shadow may have
+		// additional guidance, including additional file transfer(s), at
+		// that point, so it wouldn't be proper to accept ssh-to-job
+		// connections until the shadow has advised the starter to actually
+		// start the job.
+		//
 	bool m_job_environment_is_ready;
 
 		// true if allJobsDone() has been called
