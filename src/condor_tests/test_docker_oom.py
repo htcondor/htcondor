@@ -98,10 +98,14 @@ def docker_socket(docker_dir):
         def address_string(self):
             return "starter"
 
+    # socketserver has a class for this as of Python 3.7.
+    class Server(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
+        daemon_threads = True
+
     # The path of a Unix socket has to be short.
     socket_dir = Path(tempfile.mkdtemp(dir="/tmp"))
     path = socket_dir / "docker.sock"
-    with socketserver.ThreadingUnixStreamServer(str(path), Handler) as server:
+    with Server(str(path), Handler) as server:
         path.chmod(0o666)
         socket_dir.chmod(0o755)
         threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -133,7 +137,8 @@ def condor(test_dir, docker_dir, docker_socket):
 @pytest.fixture
 def job(condor, docker_dir, path_to_sleep, request):
     for name in ("oom", "init_oom", "exit"):
-        (docker_dir / name).unlink(missing_ok=True)
+        if (docker_dir / name).exists():
+            (docker_dir / name).unlink()
     handle = condor.submit(
         {
             "universe": "docker",

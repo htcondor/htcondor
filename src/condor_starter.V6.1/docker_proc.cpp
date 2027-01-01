@@ -1149,6 +1149,7 @@ DockerProc::recordOOMKill() {
 // The job can write this file too, but all it can achieve is to go on hold.
 bool
 DockerProc::initReportsOOMKill() const {
+#ifdef LINUX
 	if (oomReportFile.empty()) {
 		return false;
 	}
@@ -1165,6 +1166,9 @@ DockerProc::initReportsOOMKill() const {
 		std::ignore = sscanf(buf, "OOMKills: %ld", &kills);
 	}
 	return kills > 0;
+#else
+	return false;
+#endif
 }
 
 void
