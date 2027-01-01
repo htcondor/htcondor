@@ -70,6 +70,11 @@
   Containers, use this limit to size the virtual machine.
   :jira:`4181`
 
+- Added the job attribute :ad-attr:`DockerOOMKilled`, which shows while a
+  Docker universe job is running that the out-of-memory killer has killed one
+  of its processes, even if the container kept running.
+  :jira:`4181`
+
 *** 26.3.1 bugs
 
 - Fixed a bug where the *condor_starter* could leave a job's Docker registry

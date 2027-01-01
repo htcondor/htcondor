@@ -709,6 +709,8 @@ ReapResult DockerProc::JobReaper( int pid, int status ) {
 		}
 
 		if (oomkilled.find("true") == 0) {
+			recordOOMKill();
+
 			ClassAd *machineAd = starter->jic->machClassAd();
 			int memory;
 			machineAd->LookupInteger(ATTR_MEMORY, memory);
@@ -1120,6 +1122,21 @@ bool DockerProc::ShutdownFast() {
 }
 
 
+// Remember that the OOM killer fired, and tell the shadow right away.  The
+// container may well go on running, if this didn't kill its main process.
+void
+DockerProc::recordOOMKill() {
+	if (oomKilled) {
+		return;
+	}
+	oomKilled = true;
+	dprintf(D_ALWAYS, "The OOM killer has killed a process in container '%s'\n", containerName.c_str());
+
+	ClassAd updateAd;
+	PublishUpdateAd(&updateAd);
+	starter->jic->periodicJobUpdate(&updateAd);
+}
+
 void
 DockerProc::getStats( int /* timerID */ ) {
 	if( shouldAskForServicePorts ) {
@@ -1151,6 +1168,11 @@ DockerProc::getStats( int /* timerID */ ) {
 		max_memUsage = memUsage;
 	}
 
+	bool killed = false;
+	if (!oomKilled && DockerAPI::oomKilled(containerName, killed) == 0 && killed) {
+		recordOOMKill();
+	}
+
 	return;
 }
 
@@ -1180,6 +1202,11 @@ bool DockerProc::PublishUpdateAd( ClassAd * ad ) {
 	// recorded in the job ad.
 	if (!imageHash.empty()) {
 		ad->Assign(ATTR_DOCKER_IMAGE_HASH, imageHash);
+	}
+
+	// Also say so if it is false, to replace the value from an earlier run.
+	if (updateTid != -1) {
+		ad->Assign(ATTR_DOCKER_OOM_KILLED, oomKilled);
 	}
 
 	if (max_memUsage > 0) {

@@ -1582,6 +1582,11 @@ See (:ref:`admin-manual/ep-policy-configuration:power management`) for more deta
     them. If the runtime is needed to isolate jobs, choose it by something the
     submitter cannot set.
 
+    HTCondor puts a job that ran out of memory on hold only if the runtime
+    tells Docker about it. Kata Containers, as of version 4.5.0, does not do so
+    for containers started by Docker: a job whose processes are killed for lack
+    of memory ends with whatever exit code results.
+
     A ``--runtime`` in :macro:`DOCKER_EXTRA_ARGUMENTS` overrides this setting.
 
 :macro-def:`DOCKER_LIMIT_CPUS`

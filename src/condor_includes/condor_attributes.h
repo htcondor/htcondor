@@ -223,6 +223,7 @@
 #define ATTR_DOCKER_IMAGE_HASH "DockerImageHash"
 #define ATTR_DOCKER_NETWORKS "DockerNetworks"
 #define ATTR_DOCKER_NETWORK_TYPE "DockerNetworkType"
+#define ATTR_DOCKER_OOM_KILLED "DockerOOMKilled"
 #define ATTR_DOCKER_OVERRIDE_ENTRYPOINT  "DockerOverrideEntrypoint"
 #define ATTR_DOCKER_PULL_POLICY "DockerPullPolicy"
 #define ATTR_DOCKER_SEND_CREDENTIALS "DockerSendCredentials"

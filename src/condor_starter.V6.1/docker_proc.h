@@ -52,6 +52,7 @@ class DockerProc : public VanillaProc {
 	private:
 		void refuseLaunch(const char *reason);
 		void removeCredentials();
+		void recordOOMKill();
 
 		// Removes the registry credentials at the end of a scope, unless
 		// docker has been started and still needs them.
@@ -80,6 +81,7 @@ class DockerProc : public VanillaProc {
 		uint64_t memUsage, max_memUsage, netIn, netOut, userCpu, sysCpu;
 		bool waitForCreate;
 		bool launchRefused; // the configuration refused to create a container
+		bool oomKilled{false}; // the OOM killer has killed a process of this job
 		bool madeCredentialsDir{false}; // and have not removed it yet
 		int execReaperId;
 

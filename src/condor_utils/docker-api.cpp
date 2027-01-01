@@ -1003,7 +1003,7 @@ DockerAPI::unpause( const std::string & container, CondorError & err ) {
 
 #if !defined(WIN32)
 int
-sendDockerAPIRequest( const std::string & request, std::string & response ) {
+sendDockerAPIRequest( const std::string & request, std::string & response, bool log_response = true ) {
 	int uds = socket(AF_UNIX, SOCK_STREAM, 0);
 	if (uds < 0) {
 		dprintf(D_ALWAYS, "Can't create unix domain socket, no docker statistics will be available\n");
@@ -1057,7 +1057,7 @@ sendDockerAPIRequest( const std::string & request, std::string & response ) {
 	}
 
 	dprintf(D_FULLDEBUG, "sendDockerAPIRequest(%s) = %s\n",
-		request.c_str(), response.c_str());
+		request.c_str(), log_response ? response.c_str() : "(not logged)");
 	close(uds);
 	return 0;
 }
@@ -1172,6 +1172,31 @@ DockerAPI::stats(const std::string &container, uint64_t &memUsage, uint64_t &net
 	}
 	dprintf(D_FULLDEBUG, "docker stats reports max_usage is %" PRIu64 " rx_bytes is %" PRIu64 " tx_bytes is %" PRIu64 " usage_in_usermode is %" PRIu64 " usage_in-sysmode is %" PRIu64 "\n", memUsage, netIn, netOut, userCpu, sysCpu);
 
+	return 0;
+#endif
+}
+
+int
+DockerAPI::oomKilled([[maybe_unused]] const std::string &container, [[maybe_unused]] bool &killed) {
+#if defined(WIN32)
+	return -1;
+#else
+	std::string request, response;
+	formatstr(request, "GET /containers/%s/json HTTP/1.0\r\n\r\n", container.c_str());
+
+	// The response includes the job's environment, so keep it out of the log.
+	int rv = sendDockerAPIRequest(request, response, false);
+	if (rv < 0) { return rv; }
+
+	// Quotes inside of JSON strings are escaped, so this can't match a value
+	// that comes from the job.
+	const std::string key = "\"OOMKilled\":";
+	size_t pos = response.find(key);
+	if (pos == std::string::npos) {
+		dprintf(D_FULLDEBUG, "Docker did not say whether container %s was OOM killed.\n", container.c_str());
+		return -1;
+	}
+	killed = response.compare(pos + key.size(), 4, "true") == 0;
 	return 0;
 #endif
 }

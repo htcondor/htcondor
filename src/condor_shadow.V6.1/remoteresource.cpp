@@ -1519,6 +1519,10 @@ RemoteResource::updateFromStarter( ClassAd* update_ad )
 		}
 	}
 
+	if( update_ad->LookupBool(ATTR_DOCKER_OOM_KILLED, bool_value) ) {
+		jobAd->Assign(ATTR_DOCKER_OOM_KILLED, bool_value);
+	}
+
 	if( update_ad->LookupString(ATTR_EXCEPTION_HIERARCHY,string_value) ) {
 		jobAd->Assign(ATTR_EXCEPTION_HIERARCHY, string_value);
 	}

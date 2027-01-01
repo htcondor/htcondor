@@ -135,6 +135,16 @@ class DockerAPI {
 
 		static int stats(const std::string &container, uint64_t &memUsage, uint64_t &netIn, uint64_t &netOut, uint64_t &userCpu, uint64_t &sysCpu);
 
+		/**
+		 * Whether the OOM killer has killed any process of a container since
+		 * it was started, even if the container is still running.
+		 *
+		 * @param container		The Docker GUID, or a container name.
+		 * @param killed		On success, set to the answer.  Otherwise, unchanged.
+		 * @return				0 on success, negative otherwise.
+		 */
+		static int oomKilled(const std::string &container, bool &killed);
+
 		static int getServicePorts( const std::string & container,
 			const ClassAd & jobAd, ClassAd & serviceAd );
 
