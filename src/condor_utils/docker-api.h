@@ -9,6 +9,7 @@ class DockerAPI {
 	public:
 		static int default_timeout;
 		static const int docker_hung = -9; // this error code is returned when we timed out a command to docker.
+		static const int refused_by_config = -10; // createContainer() returns this when the configuration doesn't give a usable answer for this job; docker itself is fine.
 
 		static int pruneContainers();
 
@@ -35,7 +36,8 @@ class DockerAPI {
 		 * @param pid			On success, will be set to the PID of a process which will terminate when the container does.  Otherwise, unchanged.
 		 * @param childFDs		The redirected std[in|out|err] FDs.
 		 * @param askForPorts	If you should ask for the redirected ports.
-		 * @param error			On success, unchanged.  Otherwise, [TODO].
+		 * @param oom_report_file	If not empty, use HTCondor's init program in the container, and have it report OOM kills in this file (a path inside of the container).
+		 * @param error			On success, unchanged.  Set to the reason if the return value is refused_by_config.  Otherwise, [TODO].
 		 * @return 				0 on success, negative otherwise.
 		 */
 		static int createContainer(	ClassAd &machineAd,
@@ -54,7 +56,8 @@ class DockerAPI {
 						int * childFDs,
 						bool & shouldAskForPorts,
 						CondorError & error,
-						int * affinity_mask = NULL);
+						int * affinity_mask = NULL,
+						const std::string & oom_report_file = "");
 
 		static int startContainer(const std::string &name,
 						int &pid,
@@ -133,6 +136,16 @@ class DockerAPI {
 		static int unpause( const std::string & container, CondorError & err );
 
 		static int stats(const std::string &container, uint64_t &memUsage, uint64_t &netIn, uint64_t &netOut, uint64_t &userCpu, uint64_t &sysCpu);
+
+		/**
+		 * Whether the OOM killer has killed any process of a container since
+		 * it was started, even if the container is still running.
+		 *
+		 * @param container		The Docker GUID, or a container name.
+		 * @param killed		On success, set to the answer.  Otherwise, unchanged.
+		 * @return				0 on success, negative otherwise.
+		 */
+		static int oomKilled(const std::string &container, bool &killed);
 
 		static int getServicePorts( const std::string & container,
 			const ClassAd & jobAd, ClassAd & serviceAd );

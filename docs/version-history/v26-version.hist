@@ -63,7 +63,34 @@
   the job runs without file transfer.
   :jira:`4153`
 
+- Added the configuration variables :macro:`DOCKER_RUNTIME`, to choose the
+  container runtime of each Docker universe job with a ClassAd expression, and
+  :macro:`DOCKER_LIMIT_CPUS`, to limit a container to the number of CPUs in its
+  slot. Runtimes that run containers in virtual machines, such as Kata
+  Containers, use this limit to size the virtual machine.
+  :jira:`4181`
+
+- Added the job attribute :ad-attr:`DockerOOMKilled`, which shows while a
+  Docker universe job is running that the out-of-memory killer has killed one
+  of its processes, even if the container kept running.
+  :jira:`4181`
+
+- Added the configuration macro :macro:`DOCKER_USE_CONDOR_INIT`. When true,
+  HTCondor notices that a Docker universe job ran out of memory also with
+  container runtimes that do not report this to Docker, such as Kata
+  Containers.
+  :jira:`4181`
+
 *** 26.3.1 bugs
+
+- Fixed a bug where the *condor_starter* could leave a job's Docker registry
+  credentials directory behind in ``/tmp`` when the container was not created,
+  or when a self-checkpointing job was restarted.
+  :jira:`4181`
+
+- Fixed a bug where the memory, CPU, and network usage of Docker universe jobs
+  was not recorded when the containers were run by Kata Containers.
+  :jira:`4181`
 
 - Fixed a bug where the *condor_starter* could crash on Windows when a common files transfer was
   used on a file with a filename that had non ANSI characters.

@@ -81,11 +81,12 @@ const char* CHIRP_CONFIG_FILENAME = ".chirp.config";
 // have to count this list every time we modify it.
 //
 // Maybe if we're really clever we'll manage to make it constexpr, too.
-std::array<std::string, 9> ALWAYS_EXCLUDED_FILES {{
+std::array<std::string, 10> ALWAYS_EXCLUDED_FILES {{
     JOB_AD_FILENAME,
     JOB_EXECUTION_OVERLAY_AD_FILENAME,
     MACHINE_AD_FILENAME,
     ".docker_sock",
+    ".docker_oom_kills",
     ".docker_stdout",
     ".docker_stderror",
     ".condor_container_launched",

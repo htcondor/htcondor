@@ -16,6 +16,7 @@
 
 #include "docker-api.h"
 #include <algorithm>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -78,6 +79,140 @@ int DockerAPI::pruneContainers() {
 }
 
 
+// Evaluate DOCKER_RUNTIME with the machine ad as MY and the job ad as TARGET.
+// Returns true with an empty runtime if docker's default should be used.
+// Returns false if the knob is set but isn't an expression that evaluates to a
+// string: the admin asked for something other than the default, so the caller
+// must not start the container.
+static bool
+get_container_runtime(std::string &runtime, ClassAd &machineAd, ClassAd &jobAd, CondorError &err)
+{
+	runtime.clear();
+
+	std::string expr;
+	if ( ! param(expr, "DOCKER_RUNTIME")) {
+		return true;
+	}
+
+	classad::ExprTree *raw_tree = nullptr;
+	if (ParseClassAdRvalExpr(expr.c_str(), raw_tree) != 0) {
+		dprintf(D_ERROR, "DOCKER_RUNTIME is not a valid ClassAd expression, refusing to create the container: %s\n", expr.c_str());
+		err.push("DOCKER", 1, "DOCKER_RUNTIME on the execution point is not a valid ClassAd expression");
+		return false;
+	}
+	std::unique_ptr<classad::ExprTree> tree(raw_tree);
+
+	classad::Value value;
+	if (EvalExprTree(tree.get(), &machineAd, &jobAd, value, classad::Value::ValueType::ALL_VALUES) && value.IsStringValue(runtime)) {
+		return true;
+	}
+
+	std::string result;
+	ClassAdValueToString(value, result);
+	dprintf(D_ERROR, "DOCKER_RUNTIME evaluated to %s instead of a string, refusing to create the container.  "
+		"A literal runtime name must be in double quotes.  The expression is: %s\n",
+		result.c_str(), expr.c_str());
+	err.pushf("DOCKER", 1, "DOCKER_RUNTIME on the execution point evaluated to %s instead of a string", result.c_str());
+	return false;
+}
+
+// Evaluate DOCKER_LIMIT_CPUS with the machine ad as MY and the job ad as
+// TARGET.  Unlike param_boolean(), a result that isn't a boolean is not fatal.
+static bool
+want_cpu_limit(ClassAd &machineAd, ClassAd &jobAd)
+{
+	std::string expr;
+	if ( ! param(expr, "DOCKER_LIMIT_CPUS")) {
+		return false;
+	}
+
+	bool limit = false;
+	if ( ! string_is_boolean_param(expr.c_str(), limit, &machineAd, &jobAd, "DOCKER_LIMIT_CPUS")) {
+		dprintf(D_ERROR, "DOCKER_LIMIT_CPUS did not evaluate to a boolean, not limiting the container's CPUs: %s\n", expr.c_str());
+		return false;
+	}
+	return limit;
+}
+
+// Where HTCondor's init program is mounted in the container.
+static const char * const condor_init_mount = "/.condor_init";
+
+// Get the entrypoint and the default command of an image.
+static bool
+get_image_command(const std::string &image, std::vector<std::string> &entrypoint, std::vector<std::string> &cmd)
+{
+	ArgList inspectArgs;
+	if ( ! add_docker_arg(inspectArgs)) {
+		return false;
+	}
+	inspectArgs.AppendArg("inspect");
+	inspectArgs.AppendArg("--type=image");
+	inspectArgs.AppendArg("--format");
+	inspectArgs.AppendArg("{\"Entrypoint\":{{json .Config.Entrypoint}},\"Cmd\":{{json .Config.Cmd}}}");
+	inspectArgs.AppendArg(image);
+
+	TemporaryPrivSentry sentry(PRIV_ROOT);
+	MyPopenTimer pgm;
+	std::string line;
+	if (pgm.start_program(inspectArgs, false, nullptr, false) < 0 ||
+		! pgm.wait_and_close(DockerAPI::default_timeout) ||
+		pgm.exit_status() != 0 ||
+		! readLine(line, pgm.output(), false)) {
+		dprintf(D_ERROR, "Failed to get the entrypoint of docker image %s\n", image.c_str());
+		return false;
+	}
+
+	classad::ClassAdJsonParser parser;
+	classad::ClassAd config;
+	if ( ! parser.ParseClassAd(line, config)) {
+		dprintf(D_ERROR, "Failed to parse the entrypoint of docker image %s: %s\n", image.c_str(), line.c_str());
+		return false;
+	}
+
+	auto get_list = [&config](const char *attr, std::vector<std::string> &result) -> bool {
+		classad::Value value;
+		if ( ! config.EvaluateAttr(attr, value)) { return false; }
+		if (value.IsUndefinedValue()) { return true; } // null
+		const classad::ExprList *list = nullptr;
+		if ( ! value.IsListValue(list)) { return false; }
+		for (const auto *item : *list) {
+			classad::Value item_value;
+			std::string str;
+			if ( ! item->Evaluate(item_value) || ! item_value.IsStringValue(str)) { return false; }
+			result.push_back(str);
+		}
+		return true;
+	};
+	return get_list("Entrypoint", entrypoint) && get_list("Cmd", cmd);
+}
+
+// Get everything that HTCondor's init program has to run in the container: what
+// docker itself would have run, given the image, and the job's command and
+// arguments.  Returns false if that isn't known.
+static bool
+get_condor_init_command(const std::string &image, const std::string &command, const ArgList &args, const ClassAd &jobAd, ArgList &init_command)
+{
+	bool override_entrypoint = false;
+	jobAd.LookupBool(ATTR_DOCKER_OVERRIDE_ENTRYPOINT, override_entrypoint);
+
+	std::vector<std::string> entrypoint;
+	std::vector<std::string> cmd;
+	if (command.empty() || ! override_entrypoint) {
+		if ( ! get_image_command(image, entrypoint, cmd)) {
+			return false;
+		}
+	}
+
+	for (const auto &arg : entrypoint) { init_command.AppendArg(arg); }
+	if ( ! command.empty()) {
+		init_command.AppendArg(command);
+	} else if (args.Count() == 0) {
+		for (const auto &arg : cmd) { init_command.AppendArg(arg); }
+	}
+	init_command.AppendArgsFromArgList(args);
+	return init_command.Count() > 0;
+}
+
 //
 // Because we fork before calling docker, we don't actually
 // care if the image is stored locally or not (except to the extent that
@@ -99,8 +234,9 @@ int DockerAPI::createContainer(
 	int & pid,
 	int * childFDs,
 	bool & shouldAskForPorts,
-	CondorError & /* err */,
-	int * affinity_mask /*= NULL*/)
+	CondorError & err,
+	int * affinity_mask /*= NULL*/,
+	const std::string & oom_report_file /*= ""*/)
 {
 	//
 	// We currently assume that the system has been configured so that
@@ -150,6 +286,25 @@ int DockerAPI::createContainer(
 		runArgs.AppendArg(cpuShareStr);
 	}
 
+	std::string container_runtime;
+	if ( ! get_container_runtime(container_runtime, machineAd, jobAd, err)) {
+		return DockerAPI::refused_by_config;
+	}
+	if ( ! container_runtime.empty()) {
+		runArgs.AppendArg("--runtime=" + container_runtime);
+	}
+
+	// Shares only matter when containers compete.  Runtimes that start a
+	// virtual machine size it by this limit.
+	if (want_cpu_limit(machineAd, jobAd)) {
+		int cpu_limit = 0;
+		if (machineAd.LookupInteger(ATTR_CPUS, cpu_limit) && cpu_limit > 0) {
+			runArgs.AppendArg("--cpus=" + std::to_string(cpu_limit));
+		} else {
+			dprintf(D_ERROR, "DOCKER_LIMIT_CPUS is true, but the slot ad has no positive integer %s; not limiting the container's CPUs\n", ATTR_CPUS);
+		}
+	}
+
 	// Now memory
 	int memory; // in Megabytes
 	if (machineAd.LookupInteger(ATTR_MEMORY, memory)) {
@@ -168,9 +323,12 @@ int DockerAPI::createContainer(
 		runArgs.AppendArg("--security-opt");
 		runArgs.AppendArg("no-new-privileges");
 	}
-	// Tell docker to run this with an init program
+	// Tell docker to run this with an init program, its own or ours
+	ArgList init_command;
 	if (param_boolean("DOCKER_RUN_UNDER_INIT", true)) {
-		runArgs.AppendArg("--init");
+		if (oom_report_file.empty() || ! get_condor_init_command(imageID, command, args, jobAd, init_command)) {
+			runArgs.AppendArg("--init");
+		}
 	}
 		// Now the container name
 	runArgs.AppendArg( "--name" );
@@ -477,6 +635,19 @@ int DockerAPI::createContainer(
 	}
 
 	
+	if (init_command.Count() > 0) {
+		std::string init_path;
+		param(init_path, "LIBEXEC");
+		init_path += "/condor_pid_ns_init";
+		runArgs.AppendArg("--volume");
+		runArgs.AppendArg(init_path + ":" + condor_init_mount + ":ro");
+		runArgs.AppendArg("-e");
+		runArgs.AppendArg("_CONDOR_INIT_OOM_FILENAME=" + oom_report_file);
+		runArgs.AppendArg("--entrypoint");
+		runArgs.AppendArg(condor_init_mount);
+		runArgs.AppendArg(imageID);
+		runArgs.AppendArgsFromArgList(init_command);
+	} else
 	// Control image entry point if the job has an executable
 	// Docker create has two different behaviour depending on the image entrypoint:
 	// - Without entrypoint, first argument is the executable and the rest are its arguments
@@ -496,11 +667,11 @@ int DockerAPI::createContainer(
 			runArgs.AppendArg( imageID );
 			runArgs.AppendArg( command );
 		}
+		runArgs.AppendArgsFromArgList( args );
 	} else {
 		runArgs.AppendArg( imageID );
+		runArgs.AppendArgsFromArgList( args );
 	}
-
-	runArgs.AppendArgsFromArgList( args );
 
 	std::string displayString;
 	runArgs.GetArgsStringForLogging( displayString );
@@ -928,7 +1099,7 @@ DockerAPI::unpause( const std::string & container, CondorError & err ) {
 
 #if !defined(WIN32)
 int
-sendDockerAPIRequest( const std::string & request, std::string & response ) {
+sendDockerAPIRequest( const std::string & request, std::string & response, bool log_response = true ) {
 	int uds = socket(AF_UNIX, SOCK_STREAM, 0);
 	if (uds < 0) {
 		dprintf(D_ALWAYS, "Can't create unix domain socket, no docker statistics will be available\n");
@@ -982,7 +1153,7 @@ sendDockerAPIRequest( const std::string & request, std::string & response ) {
 	}
 
 	dprintf(D_FULLDEBUG, "sendDockerAPIRequest(%s) = %s\n",
-		request.c_str(), response.c_str());
+		request.c_str(), log_response ? response.c_str() : "(not logged)");
 	close(uds);
 	return 0;
 }
@@ -1017,6 +1188,16 @@ DockerAPI::stats(const std::string &container, uint64_t &memUsage, uint64_t &net
 		int count = sscanf(response.c_str()+pos, "\"rss\":%" SCNu64, &tmp);
 		if (count > 0) {
 			memUsage = tmp;
+		}
+		if (memUsage == 0) {
+			// Kata Containers advertises an rss that is always zero. The anon
+			// lists hold the same as anon + shmem below.
+			for (const std::string key: {"\"active_anon\":", "\"inactive_anon\":"}) {
+				pos = response.find(key);
+				if (pos != std::string::npos) {
+					memUsage += strtoull(response.c_str() + pos + key.size(), nullptr, 10);
+				}
+			}
 		}
 	} else {
 		// docker running on cgroup v2 systems does not advertise rss.
@@ -1087,6 +1268,31 @@ DockerAPI::stats(const std::string &container, uint64_t &memUsage, uint64_t &net
 	}
 	dprintf(D_FULLDEBUG, "docker stats reports max_usage is %" PRIu64 " rx_bytes is %" PRIu64 " tx_bytes is %" PRIu64 " usage_in_usermode is %" PRIu64 " usage_in-sysmode is %" PRIu64 "\n", memUsage, netIn, netOut, userCpu, sysCpu);
 
+	return 0;
+#endif
+}
+
+int
+DockerAPI::oomKilled([[maybe_unused]] const std::string &container, [[maybe_unused]] bool &killed) {
+#if defined(WIN32)
+	return -1;
+#else
+	std::string request, response;
+	formatstr(request, "GET /containers/%s/json HTTP/1.0\r\n\r\n", container.c_str());
+
+	// The response includes the job's environment, so keep it out of the log.
+	int rv = sendDockerAPIRequest(request, response, false);
+	if (rv < 0) { return rv; }
+
+	// Quotes inside of JSON strings are escaped, so this can't match a value
+	// that comes from the job.
+	const std::string key = "\"OOMKilled\":";
+	size_t pos = response.find(key);
+	if (pos == std::string::npos) {
+		dprintf(D_FULLDEBUG, "Docker did not say whether container %s was OOM killed.\n", container.c_str());
+		return -1;
+	}
+	killed = response.compare(pos + key.size(), 4, "true") == 0;
 	return 0;
 #endif
 }

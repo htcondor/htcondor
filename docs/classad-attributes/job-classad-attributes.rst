@@ -449,6 +449,17 @@ all attributes.
     image the job actually ran.  Because a tag such as ``:latest`` may name
     different images over time, this records precisely which image was used.
 
+:classad-attribute-def:`DockerOOMKilled`
+    For Docker universe jobs, and Container universe jobs which run under
+    Docker, a boolean set by the *condor_starter* that is ``True`` once the
+    kernel's out-of-memory (OOM) killer has killed any process in the job's
+    container during the current or most recent run, whether or not the
+    container kept running. It is updated while the job runs. If it is
+    ``True`` when the container exits, the job goes on hold for exceeding its
+    memory, whatever its exit code. It depends on the container runtime
+    reporting OOM kills to Docker, unless the execution point sets
+    :macro:`DOCKER_USE_CONDOR_INIT`.
+
 :classad-attribute-def:`EC2AccessKeyId`
     Used for grid type ec2 jobs; a string taken from the definition of
     the submit description file command

@@ -5814,6 +5814,10 @@ type=bool
 default=true
 type=bool
 
+[DOCKER_USE_CONDOR_INIT]
+default=false
+type=bool
+
 [DOCKER_TEST_IMAGE_PATH]
 default=$(LIBEXEC)/htcondor_docker_test
 type=string
@@ -5850,6 +5854,16 @@ tags=starter
 default=
 type=string
 tags=starter
+
+[DOCKER_RUNTIME]
+default=
+type=string
+tags=starter,docker-api
+
+[DOCKER_LIMIT_CPUS]
+default=false
+type=bool
+tags=starter,docker-api
 
 [DOCKER_NETWORKS]
 default=

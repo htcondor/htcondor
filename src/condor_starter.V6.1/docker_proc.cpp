@@ -89,7 +89,7 @@ static bool handleFTL(int error) {
 // the full container ID as (part of) the cgroup identifier(s).
 //
 
-DockerProc::DockerProc( ClassAd * jobAd ) : VanillaProc( jobAd ), updateTid(-1), memUsage(0), max_memUsage(0), netIn(0), netOut(0), userCpu(0), sysCpu(0), waitForCreate(false), execReaperId(-1), shouldAskForServicePorts(false) { }
+DockerProc::DockerProc( ClassAd * jobAd ) : VanillaProc( jobAd ), updateTid(-1), memUsage(0), max_memUsage(0), netIn(0), netOut(0), userCpu(0), sysCpu(0), waitForCreate(false), launchRefused(false), execReaperId(-1), shouldAskForServicePorts(false) { }
 
 DockerProc::~DockerProc() { 
 	if ( daemonCore && daemonCore->SocketIsRegistered(&listener)) {
@@ -102,6 +102,25 @@ std::string credentials_dir() {
 	std::string dir {"/tmp/docker_config."};
 	dir += std::to_string(getpid());
 	return dir;
+}
+
+// Remove the registry credentials, if this starter wrote any.
+void
+DockerProc::removeCredentials() {
+	if (!madeCredentialsDir) {
+		return;
+	}
+	madeCredentialsDir = false;
+
+	std::string creds_dir = credentials_dir();
+	std::string creds_file = creds_dir + "/config.json";
+
+	// Should be done as user condor, which made them
+	TemporaryPrivSentry sentry(PRIV_CONDOR);
+	std::ignore = remove(creds_file.c_str());
+	if (rmdir(creds_dir.c_str()) != 0) {
+		dprintf(D_ERROR, "Cannot remove directory for docker creds %s: %s\n", creds_dir.c_str(), strerror(errno));
+	}
 }
 
 // Docker treats an image reference with no explicit tag as ":latest".  The
@@ -172,6 +191,7 @@ DockerProc::StartJob() {
 	// Grab credentials from shadow, store them in a file,
 	// as docker pull requires them in a file named "config.json"
 	// in a directory pointed at by DOCKER_CONFIG
+	CredentialsGuard creds_guard(*this);
 	bool use_creds = false;
 	JobAd->LookupBool(ATTR_DOCKER_SEND_CREDENTIALS, use_creds);
 	if (use_creds) {
@@ -197,12 +217,15 @@ DockerProc::StartJob() {
 		}
 		std::string tmp_dir = credentials_dir();
 
-		// mkdir as user condor...
+		// mkdir as user condor, even when called as root to restart the job
+		// after a checkpoint...
+		TemporaryPrivSentry sentry(PRIV_CONDOR);
 		int ret = mkdir(tmp_dir.c_str(), 0700);
 		if (ret != 0) {
 			dprintf(D_ALWAYS, "Cannot make directory for docker creds: %s\n", strerror(errno));
 			return FALSE;
 		}
+		madeCredentialsDir = true;
 
 		// and a file named "config.json" in that directory
 		std::string config_output_filename;
@@ -230,10 +253,10 @@ DockerProc::StartJob() {
 	// See if we've already got this image annotation
 	auto it = std::ranges::find(imageInfos, annotatedImageName, &DockerAPI::ImageInfo::imageName);
 	if (imageInfos.end() ==  it) {
-		return PullImage();
+		return creds_guard.keepIf(PullImage());
 	} else {
 		// And do the real work of creating the container and launching it
-		return LaunchContainer();
+		return creds_guard.keepIf(LaunchContainer());
 	}
 }
 
@@ -332,6 +355,14 @@ DockerProc::LaunchContainer() {
 
 	buildExtraVolumes(extras, mounts, *machineAd, *JobAd);
 
+#ifdef LINUX
+	if (param_boolean("DOCKER_RUN_UNDER_INIT", true) &&
+		param_boolean("DOCKER_USE_CONDOR_INIT", false, true, machineAd, JobAd)) {
+		// The slot dir has the same path inside of the container.
+		formatstr(oomReportFile, "%s/.docker_oom_kills", starter->GetWorkingDir(WD::OUTER));
+	}
+#endif
+
 	int *affinity_mask = makeCpuAffinityMask(starter->getMySlotNumber());
 
 	// The following line is for condor_who to parse
@@ -341,10 +372,15 @@ DockerProc::LaunchContainer() {
 			command, args, job_env,
 			sandboxPath, innerdir,
 			extras, mounts, credentials_dir(), JobPid, childFDs,
-			shouldAskForServicePorts, err, affinity_mask);
+			shouldAskForServicePorts, err, affinity_mask, oomReportFile);
 
 	if( rv < 0 ) {
 		dprintf( D_ERROR, "DockerAPI::createContainer( %s, %s, ... ) failed with return value %d\n", imageName.c_str(), command.c_str(), rv );
+		if (rv == DockerAPI::refused_by_config) {
+			// Docker is fine, so don't take it offline.
+			refuseLaunch(err.message());
+			return FALSE;
+		}
 		handleFTL(rv);
 		return FALSE;
 	}
@@ -357,6 +393,27 @@ DockerProc::LaunchContainer() {
 	free(affinity_mask);
 	waitForCreate = true;  // Tell the reaper to run start container on exit
 	return TRUE;
+}
+
+// Put the job on hold without ever having created a container, and exit.
+void
+DockerProc::refuseLaunch(const char *reason) {
+	launchRefused = true;
+
+	std::string message = "Unable to Launch Container: ";
+	message += reason;
+	starter->jic->holdJob(message.c_str(), CONDOR_HOLD_CODE::InvalidDockerImage, 0);
+
+	// After holdJob(), RemoteShutdownFast() assumes that a shutdown is already
+	// in progress and does nothing, so call ShutdownFast() to exit.  Use a
+	// timer because it may delete this object.
+	daemonCore->Register_Timer(0,
+		[](int /* timerID */) -> void {
+			if (starter->ShutdownFast()) {
+				starter->StarterExit(starter->GetShutdownExitCode());
+			}
+		},
+		"DockerProc::refuseLaunch");
 }
 
 int
@@ -375,9 +432,10 @@ DockerProc::PullImage() {
 int
 DockerProc::PullReaper(int pid, int status) {
 	dprintf(D_FULLDEBUG, "DockerProc::pullReaper fired for pid %d with status %d\n", pid, status);
+	CredentialsGuard creds_guard(*this);
 	if (status == 0) {
-		bool success = LaunchContainer();
-		if (!success) {
+		bool success = creds_guard.keepIf(LaunchContainer());
+		if (!success && !launchRefused) {
 			starter->jic->holdJob("Unable to Launch Container", CONDOR_HOLD_CODE::InvalidDockerImage, 0);
 		}
 		return 0;
@@ -428,15 +486,7 @@ ReapResult DockerProc::JobReaper( int pid, int status ) {
 
 	if (waitForCreate) {
 		// Cleanup the credentials we no longer need
-		// Should be done as user Condor
-		std::string creds_dir = credentials_dir();
-		std::string creds_file = creds_dir + "/config.json";
-
-		{
-			TemporaryPrivSentry sentry(PRIV_CONDOR);
-			std::ignore = remove(creds_file.c_str());
-			std::ignore = rmdir(creds_dir.c_str());
-		}
+		removeCredentials();
 
 		// When we get here, the docker create container has exited
 
@@ -666,7 +716,9 @@ ReapResult DockerProc::JobReaper( int pid, int status ) {
 			dprintf( D_ERROR, "Inspection of container '%s' failed to reveal whether it was OOM killed. Assuming it was not.\n", containerName.c_str() );
 		}
 
-		if (oomkilled.find("true") == 0) {
+		if (oomkilled.find("true") == 0 || initReportsOOMKill()) {
+			recordOOMKill();
+
 			ClassAd *machineAd = starter->jic->machClassAd();
 			int memory;
 			machineAd->LookupInteger(ATTR_MEMORY, memory);
@@ -1055,7 +1107,7 @@ bool DockerProc::ShutdownGraceful() {
 bool DockerProc::ShutdownFast() {
 	dprintf( D_ALWAYS, "DockerProc::ShutdownFast() container '%s'\n", containerName.c_str() );
 
-	if( containerName.empty() ) {
+	if( containerName.empty() || launchRefused ) {
 		// We haven't started a Docker yet, probably because we're still
 		// doing file transfer.  Since we're all done, just return true;
 		// the FileTransfer object will clean itself up.
@@ -1077,6 +1129,47 @@ bool DockerProc::ShutdownFast() {
 	return false;
 }
 
+
+// Remember that the OOM killer fired, and tell the shadow right away.  The
+// container may well go on running, if this didn't kill its main process.
+void
+DockerProc::recordOOMKill() {
+	if (oomKilled) {
+		return;
+	}
+	oomKilled = true;
+	dprintf(D_ALWAYS, "The OOM killer has killed a process in container '%s'\n", containerName.c_str());
+
+	ClassAd updateAd;
+	PublishUpdateAd(&updateAd);
+	starter->jic->periodicJobUpdate(&updateAd);
+}
+
+// Whether our init process in the container says that the OOM killer fired.
+// The job can write this file too, but all it can achieve is to go on hold.
+bool
+DockerProc::initReportsOOMKill() const {
+#ifdef LINUX
+	if (oomReportFile.empty()) {
+		return false;
+	}
+
+	long kills = 0;
+	TemporaryPrivSentry sentry(PRIV_USER);
+	// Don't wait for a writer if the job made this a pipe.
+	int fd = safe_open_no_create(oomReportFile.c_str(), O_RDONLY | O_NONBLOCK);
+	if (fd >= 0) {
+		char buf[64];
+		ssize_t r = read(fd, buf, sizeof(buf) - 1);
+		buf[r > 0 ? r : 0] = '\0';
+		close(fd);
+		std::ignore = sscanf(buf, "OOMKills: %ld", &kills);
+	}
+	return kills > 0;
+#else
+	return false;
+#endif
+}
 
 void
 DockerProc::getStats( int /* timerID */ ) {
@@ -1109,6 +1202,11 @@ DockerProc::getStats( int /* timerID */ ) {
 		max_memUsage = memUsage;
 	}
 
+	bool killed = false;
+	if (!oomKilled && (initReportsOOMKill() || (DockerAPI::oomKilled(containerName, killed) == 0 && killed))) {
+		recordOOMKill();
+	}
+
 	return;
 }
 
@@ -1138,6 +1236,11 @@ bool DockerProc::PublishUpdateAd( ClassAd * ad ) {
 	// recorded in the job ad.
 	if (!imageHash.empty()) {
 		ad->Assign(ATTR_DOCKER_IMAGE_HASH, imageHash);
+	}
+
+	// Also say so if it is false, to replace the value from an earlier run.
+	if (updateTid != -1) {
+		ad->Assign(ATTR_DOCKER_OOM_KILLED, oomKilled);
 	}
 
 	if (max_memUsage > 0) {

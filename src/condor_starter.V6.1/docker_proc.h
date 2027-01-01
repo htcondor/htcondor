@@ -50,6 +50,26 @@ class DockerProc : public VanillaProc {
 	protected:
 		virtual bool restartCheckpointedJob();
 	private:
+		void refuseLaunch(const char *reason);
+		void removeCredentials();
+		void recordOOMKill();
+		bool initReportsOOMKill() const;
+
+		// Removes the registry credentials at the end of a scope, unless
+		// docker has been started and still needs them.
+		class CredentialsGuard {
+			public:
+				explicit CredentialsGuard(DockerProc &proc) : m_proc(proc) {}
+				~CredentialsGuard() { if (!m_in_use) { m_proc.removeCredentials(); } }
+				CredentialsGuard(const CredentialsGuard &) = delete;
+				CredentialsGuard &operator=(const CredentialsGuard &) = delete;
+
+				// Takes and returns the result of starting docker.
+				int keepIf(int started) { m_in_use = (started == TRUE); return started; }
+			private:
+				DockerProc &m_proc;
+				bool m_in_use{false};
+		};
 
 		ReliSock listener;
 		std::string containerID;
@@ -61,6 +81,10 @@ class DockerProc : public VanillaProc {
 		int updateTid;
 		uint64_t memUsage, max_memUsage, netIn, netOut, userCpu, sysCpu;
 		bool waitForCreate;
+		bool launchRefused; // the configuration refused to create a container
+		bool oomKilled{false}; // the OOM killer has killed a process of this job
+		std::string oomReportFile; // where our init process in the container writes, if we use it
+		bool madeCredentialsDir{false}; // and have not removed it yet
 		int execReaperId;
 
 		bool shouldAskForServicePorts;

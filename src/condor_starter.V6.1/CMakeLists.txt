@@ -86,7 +86,19 @@ if (HAVE_SSH_TO_JOB)
 endif()
 
 if (LINUX)
-	condor_exe(condor_pid_ns_init "condor_pid_ns_init.cpp" ${C_LIBEXEC} "" OFF)
+	# This also runs inside of docker containers, which may have no libraries.
+	add_executable(condor_pid_ns_init "condor_pid_ns_init.c")
+	target_link_libraries(condor_pid_ns_init "-static")
+	# The sanitizers can't deal with statically linked exes
+	if (WITH_ADDRESS_SANITIZER)
+		target_compile_options(condor_pid_ns_init PRIVATE -fno-sanitize=address)
+		target_link_options(condor_pid_ns_init PRIVATE -fno-sanitize=address)
+	endif()
+	if (WITH_UB_SANITIZER)
+		target_compile_options(condor_pid_ns_init PRIVATE -fno-sanitize=undefined)
+		target_link_options(condor_pid_ns_init PRIVATE -fno-sanitize=undefined)
+	endif()
+	install(TARGETS condor_pid_ns_init DESTINATION ${C_LIBEXEC})
 endif()
 
 if (DOCKER_ALLOW_RUN_AS_ROOT)
