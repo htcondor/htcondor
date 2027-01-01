@@ -74,6 +74,13 @@ if (BUILD_TESTING)
         OFF
     )
 
+    condor_exe( test_safe_paths.exe
+        "test_safe_paths.cpp"
+        "${C_LIBEXEC}"
+        "${CONDOR_LIBS}"
+        OFF
+    )
+
     condor_exe( test_generator
         "test_generator.cpp"
         "${C_LIBEXEC}"
