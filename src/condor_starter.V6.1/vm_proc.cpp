@@ -40,6 +40,7 @@
 #include "../condor_vm-gahp/vmgahp_error_codes.h"
 #include "vm_univ_utils.h"
 #include "condor_daemon_client.h"
+#include "mount_volumes.h"
 
 extern class Starter *starter;
 
@@ -198,6 +199,228 @@ bool handleFTL( const char * reason ) {
 }
 
 
+// A tag the guest mounts a volume by: at most 36 bytes (the virtiofs
+// limit) of letters, digits, '_', '-' and '.'.
+static bool
+valid_volume_tag(const std::string &tag)
+{
+	if (tag.empty() || tag.size() > 36) {
+		return false;
+	}
+	for (char c: tag) {
+		if ( ! isalnum((unsigned char)c) && c != '_' && c != '-' && c != '.') {
+			return false;
+		}
+	}
+	return true;
+}
+
+// A path the VM helper script can pass through unchanged.
+static bool
+passable_volume_path(const std::string &path)
+{
+	for (char c: path) {
+		unsigned char u = (unsigned char)c;
+		if (u <= 0x20 || u == 0x7f || c == '"' || c == '\\') {
+			return false;
+		}
+	}
+	return true;
+}
+
+// The working directory, which the guest sees as the tag "scratch".
+// Returns "" (and logs why) if it cannot be exported.
+static std::string
+vm_scratch_dir()
+{
+#if defined(WIN32)
+	return "";
+#else
+	std::string dir = starter->GetWorkingDir(WD::OUTER);
+	if ( ! passable_volume_path(dir)) {
+		dprintf(D_FULLDEBUG, "Not exporting %s to the VM: its path contains a space, "
+			"a control character, '\"' or '\\'\n", dir.c_str());
+		return "";
+	}
+
+	TemporaryPrivSentry sentry(PRIV_USER);
+	struct stat st;
+	if (lstat(dir.c_str(), &st) != 0 || ! S_ISDIR(st.st_mode) || st.st_uid != get_user_uid()) {
+		dprintf(D_ALWAYS, "Not exporting %s to the VM: it is not a directory "
+			"belonging to the job's user\n", dir.c_str());
+		return "";
+	}
+	return dir;
+#endif
+}
+
+// Resolves the directories a kvm job's guest gets over virtiofs: the
+// working directory, as tag "scratch" (unless the job sets
+// VMScratchExport to false), and the volumes in VM_MOUNT_VOLUMES.
+// Fills attrs with the VM_VOLUME_* attributes for the VM helper;
+// VM_VOLUME_COUNT is always set.  Returns false with hold_reason set if
+// a volume is refused.
+static bool
+resolve_vm_volumes(const std::string &vm_type, ClassAd *job_ad,
+	ClassAd &attrs, std::string &hold_reason)
+{
+	int count = 0;
+	attrs.Assign("VM_VOLUME_COUNT", count);
+
+	if (strcasecmp(vm_type.c_str(), CONDOR_VM_UNIVERSE_KVM) != MATCH) {
+		return true;
+	}
+
+	// The startd advertises HasVMVolumes when the VM GAHP can export
+	// directories; without it, the guest gets none.
+	ClassAd *slot_ad = starter->jic->machClassAd();
+	bool has_volumes = false;
+	if ( ! slot_ad || ! slot_ad->LookupBool(ATTR_HAS_VM_VOLUMES, has_volumes) || ! has_volumes) {
+		dprintf(D_FULLDEBUG, "The slot does not advertise %s: "
+			"no directories exported to the VM\n", ATTR_HAS_VM_VOLUMES);
+		return true;
+	}
+
+	std::vector<htcondor::ResolvedVolume> vols;
+	std::vector<bool> readonly;
+
+	// The VM GAHP needs these whether or not it gets the job ad's.
+	for (const char *attr: { ATTR_VM_VOLUME_GUEST_UID, ATTR_VM_VOLUME_GUEST_GID }) {
+		ExprTree *expr = job_ad->Lookup(attr);
+		if (expr) {
+			attrs.Insert(attr, expr->Copy());
+		}
+	}
+
+	// The tag "scratch" stays reserved even when the job does not want
+	// the scratch directory exported.
+	bool export_scratch = true;
+	job_ad->LookupBool(ATTR_VM_SCRATCH_EXPORT, export_scratch);
+	size_t first_volume = 0;
+	std::string scratch_dir;
+	if ( ! export_scratch) {
+		dprintf(D_FULLDEBUG, "%s is false: not exporting the scratch directory\n",
+			ATTR_VM_SCRATCH_EXPORT);
+	} else if ( ! (scratch_dir = vm_scratch_dir()).empty()) {
+		htcondor::ResolvedVolume scratch;
+		scratch.name = "scratch";
+		scratch.source = scratch_dir;
+		scratch.base = scratch_dir;
+		scratch.target = "scratch";
+		vols.push_back(scratch);
+		readonly.push_back(false);
+		first_volume = 1;
+	}
+
+	std::string names;
+	param(names, "VM_MOUNT_VOLUMES");
+	for (const auto &name: StringTokenIterator(names)) {
+		htcondor::ResolvedVolume vol;
+		std::string err;
+		switch (htcondor::ResolveVolume("VM", name, slot_ad, job_ad, vol, err)) {
+		case htcondor::VolumeResolution::Undefined:
+			dprintf(D_ALWAYS, "WARNING: VM_VOLUME_DIR_%s is missing in config file.\n", name.c_str());
+			continue;
+		case htcondor::VolumeResolution::Skip:
+			dprintf(D_ALWAYS, "Not exporting VM volume %s: VM_VOLUME_DIR_%s_MOUNT_IF is false\n",
+				name.c_str(), name.c_str());
+			continue;
+		case htcondor::VolumeResolution::Refused:
+			formatstr(hold_reason, "VM volume %s refused: %s", name.c_str(), err.c_str());
+			return false;
+		case htcondor::VolumeResolution::Mount:
+			break;
+		}
+
+		if (vol.target.empty()) {
+			vol.target = name;
+			lower_case(vol.target);
+		}
+		bool ro = false;
+		for (const auto &opt: StringTokenIterator(vol.options, ",")) {
+			if (opt == "ro") {
+				ro = true;
+			} else if (opt != "rw") {
+				formatstr(hold_reason, "VM volume %s refused: unknown option '%s'",
+					name.c_str(), opt.c_str());
+				return false;
+			}
+		}
+		vols.push_back(vol);
+		readonly.push_back(ro);
+	}
+
+	for (size_t i = 0; i < vols.size(); ++i) {
+		const auto &vol = vols[i];
+		if ( ! valid_volume_tag(vol.target)) {
+			formatstr(hold_reason, "VM volume %s refused: tag '%s' is not 1 to 36 "
+				"letters, digits, '_', '-' or '.'", vol.name.c_str(), vol.target.c_str());
+			return false;
+		}
+		if (i >= first_volume && strcasecmp(vol.target.c_str(), "scratch") == MATCH) {
+			formatstr(hold_reason, "VM volume %s refused: tag '%s' is reserved for the "
+				"scratch directory", vol.name.c_str(), vol.target.c_str());
+			return false;
+		}
+		for (size_t j = 0; j < i; ++j) {
+			if (strcasecmp(vols[j].target.c_str(), vol.target.c_str()) == MATCH) {
+				formatstr(hold_reason, "VM volume %s refused: tag '%s' is already used",
+					vol.name.c_str(), vol.target.c_str());
+				return false;
+			}
+		}
+		if ( ! passable_volume_path(vol.source) || ! passable_volume_path(vol.base)) {
+			formatstr(hold_reason, "VM volume %s refused: %s contains a space, "
+				"a control character, '\"' or '\\'", vol.name.c_str(), vol.source.c_str());
+			return false;
+		}
+
+		// Other than for the scratch directory, only root and the
+		// condor user may write the base and the directories above it;
+		// the check is made on the descriptor that is then walked.  The
+		// job's user must reach the directory from the base without
+		// following a symbolic link below it.
+		std::string err;
+		int fd = -1;
+#if !defined(WIN32)
+		if (i >= first_volume) {
+			int base_fd;
+			{
+				TemporaryPrivSentry sentry(PRIV_ROOT);
+				base_fd = htcondor::OpenVolumeBaseTrusted(vol.base, get_condor_uid(),
+					get_condor_gid(), err);
+			}
+			if (base_fd >= 0) {
+				TemporaryPrivSentry sentry(PRIV_USER);
+				fd = htcondor::OpenVolumeDirBelow(base_fd, vol.base, vol.source, err);
+				close(base_fd);
+			}
+		} else
+#endif
+		{
+			TemporaryPrivSentry sentry(PRIV_USER);
+			fd = htcondor::OpenVolumeDirBelow(vol.base, vol.source, err);
+		}
+		if (fd < 0) {
+			formatstr(hold_reason, "VM volume %s refused: %s", vol.name.c_str(), err.c_str());
+			return false;
+		}
+		close(fd);
+
+		std::string prefix;
+		formatstr(prefix, "VM_VOLUME_%d_", count);
+		attrs.Assign(prefix + "TAG", vol.target);
+		attrs.Assign(prefix + "SOURCE", vol.source);
+		attrs.Assign(prefix + "BASE", vol.base);
+		attrs.Assign(prefix + "READONLY", (bool)readonly[i]);
+		dprintf(D_ALWAYS, "Exporting %s to the VM as tag %s%s\n", vol.source.c_str(),
+			vol.target.c_str(), readonly[i] ? " (read-only)" : "");
+		++count;
+	}
+	attrs.Assign("VM_VOLUME_COUNT", count);
+	return true;
+}
+
 int
 VMProc::StartJob()
 {
@@ -353,6 +576,15 @@ VMProc::StartJob()
 		set_priv( oldpriv );
 	}
 
+	ClassAd vm_volume_attrs;
+	std::string volume_hold_reason;
+	if ( ! resolve_vm_volumes(m_vm_type, JobAd, vm_volume_attrs, volume_hold_reason)) {
+		dprintf(D_ALWAYS, "%s\n", volume_hold_reason.c_str());
+		starter->jic->notifyStarterError(volume_hold_reason.c_str(), true,
+				CONDOR_HOLD_CODE::FailedToCreateProcess, 0);
+		return false;
+	}
+
 	// The startd acts on the contents of the recovery file as root, so
 	// write only the attributes it needs.
 	ClassAd recovery_ad;
@@ -378,6 +610,7 @@ VMProc::StartJob()
 	                            m_vm_type.c_str(),
 	                            JobAd);
 	ASSERT(m_vmgahp);
+	m_vmgahp->setStarterAttributes(vm_volume_attrs);
 
 	m_vmgahp->start_err_msg = "";
 	if( m_vmgahp->startUp(&job_env, starter->GetWorkingDir(WD::OUTER), nice_inc,
@@ -619,7 +852,8 @@ VMProc::StartJob()
 			"VMGAHP_ERR_JOBCLASSAD_KVM_NO_DISK_PARAM",
 			"VMGAHP_ERR_JOBCLASSAD_KVM_INVALID_DISK_PARAM",
 			"VMGAHP_ERR_JOBCLASSAD_KVM_MISMATCHED_CHECKPOINT",
-			"VMGAHP_ERR_BAD_IMAGE"
+			"VMGAHP_ERR_BAD_IMAGE",
+			"VMGAHP_ERR_JOBCLASSAD_VM_VOLUME"
 			};
 		unsigned holdingErrorCount = sizeof( holdingErrors ) / sizeof(  const char * const );
 		for( unsigned i = 0; i < holdingErrorCount; ++i ) {

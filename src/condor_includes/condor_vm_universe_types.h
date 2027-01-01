@@ -65,6 +65,10 @@
 #define VMPARAM_NO_OUTPUT_VM			"VMPARAM_No_Output_VM"
 #define VMPARAM_BRIDGE_INTERFACE        "VMPARAM_Bridge_Interface"
 #define VMPARAM_VNC_LISTEN              "VMPARAM_VNC_Listen"
+#define VMPARAM_VM_VOLUME_PREFIX        "VMPARAM_VM_Volume_"
+#define VMPARAM_VM_VOLUME_LAUNCHER_SUFFIX "_Launcher"
+#define VMPARAM_VM_VOLUME_IDMAP_UID     "VMPARAM_VM_Volume_Idmap_UID"
+#define VMPARAM_VM_VOLUME_IDMAP_GID     "VMPARAM_VM_Volume_Idmap_GID"
 
 #endif
 

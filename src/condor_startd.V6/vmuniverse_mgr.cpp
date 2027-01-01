@@ -332,6 +332,16 @@ VMUniverseMgr::publish( ClassAd* ad)
 		}
 	}
 
+	// Volumes exported to kvm guests, if the VM GAHP can export them
+	bool has_volumes = false;
+	if( m_vmgahp_info.LookupBool(ATTR_HAS_VM_VOLUMES, has_volumes) && has_volumes ) {
+		std::string vm_volumes;
+		param(vm_volumes, "VM_VOLUMES");
+		for( const auto& volume: StringTokenIterator(vm_volumes) ) {
+			ad->Assign("HasVMVolume" + volume, true);
+		}
+	}
+
 	// Now, we will publish mac and ip addresses of all guest VMs.
 	std::string all_macs;
 	std::string all_ips;

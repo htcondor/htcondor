@@ -53,6 +53,10 @@ bool FTEST_string_vector();
 bool FTEST_your_string(void);
 bool FTEST_tokener(void);
 bool FTEST_wasted_memory(void);
+bool FTEST_mount_volumes(void);
+bool FTEST_safe_open_dir_below(void);
+bool FTEST_vm_gahp_classad_lines(void);
+bool FTEST_virtiofs_launcher_args(void);
 bool OTEST_HashTable(void);
 bool OTEST_Regex(void);
 bool OTEST_Old_Classads(void);
@@ -98,6 +102,10 @@ const static struct {
 	map(FTEST_your_string),
 	map(FTEST_tokener),
 	map(FTEST_wasted_memory),
+	map(FTEST_mount_volumes),
+	map(FTEST_safe_open_dir_below),
+	map(FTEST_vm_gahp_classad_lines),
+	map(FTEST_virtiofs_launcher_args),
 	{"start of objects", NULL},	//placeholder to separate functions and objects
 	map(OTEST_HashTable),
 	map(OTEST_Regex),

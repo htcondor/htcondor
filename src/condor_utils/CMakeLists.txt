@@ -382,6 +382,8 @@ misc_utils.cpp
 misc_utils.h
 mk_cache_links.cpp
 mk_cache_links.h
+mount_volumes.cpp
+mount_volumes.h
 my_async_fread.cpp
 my_async_fread.h
 my_getopt.cpp

@@ -341,6 +341,13 @@ Machine ClassAd Attributes
     undefined. May also become ``False`` if HTCondor determines that it
     can't start a VM (even if the appropriate software is detected).
 
+:classad-attribute-def:`HasVMVolumes`
+    For KVM, ``True`` if a **vm** universe job's guest can mount
+    directories from this machine: the job's scratch directory and the
+    volumes in :macro:`VM_VOLUMES`, each of which is advertised as
+    ``HasVMVolume<NAME> = True``. See
+    :ref:`admin-manual/ep-policy-configuration:sharing host directories with kvm guests`.
+
 :classad-attribute-def:`Healthy`
     A ClassAd expression configured by the :macro:`STARTD_HEALTH_EXPRS` option.
     The value will be the expression ``min({$(STARTD_HEALTH_EXPRS),1})`` so that

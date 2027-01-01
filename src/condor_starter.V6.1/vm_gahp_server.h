@@ -64,6 +64,10 @@ class VMGahpServer : public Service {
 
 		bool publishVMClassAd(const char *workingdir);
 
+		// Attributes the starter sets for the VM helper, sent after the
+		// job ad so that they replace any job attribute of the same name.
+		void setStarterAttributes(const ClassAd &attrs) { m_starter_attrs = attrs; }
+
 		void setVMid(int vm_id);
 
 		// Print system error message to dprintf
@@ -107,6 +111,7 @@ class VMGahpServer : public Service {
 		std::string m_vm_type;
 		std::string m_vmgahp_server;
 		ClassAd *m_job_ad;
+		ClassAd m_starter_attrs;
 		std::string m_workingdir;
 
 		int m_vmgahp_pid;

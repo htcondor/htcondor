@@ -32,6 +32,8 @@
 #endif
 #include <errno.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include "safe_open.h"
 
 /*
@@ -650,6 +652,301 @@ int safe_open_wrapper_follow(const char *fn, int flags, mode_t mode)
 	/* O_CREAT not specified */
 	return safe_open_no_create_follow(fn, flags);
     }
+}
+
+
+#if !defined(WIN32)
+/*
+ * is_canonical_absolute_path
+ * 	Returns 1 if path is absolute and has no empty, "." or ".."
+ * 	component ("/" alone is allowed), 0 otherwise.
+ */
+static int is_canonical_components(const char *start);
+
+static int is_canonical_absolute_path(const char *path)
+{
+    if (path[0] != '/')  {
+	return 0;
+    }
+    if (path[1] == '\0')  {
+	return 1;
+    }
+    return is_canonical_components(path + 1);
+}
+
+/*
+ * is_canonical_relative_path
+ * 	Returns 1 if path is empty, or is relative and has no empty, "." or
+ * 	".." component, 0 otherwise.
+ */
+static int is_canonical_relative_path(const char *path)
+{
+    if (path[0] == '\0')  {
+	return 1;
+    }
+    if (path[0] == '/')  {
+	return 0;
+    }
+    return is_canonical_components(path);
+}
+
+/*
+ * is_canonical_components
+ * 	Returns 1 if start is one or more components separated by "/", none
+ * 	of them empty, "." or "..", 0 otherwise.
+ */
+static int is_canonical_components(const char *start)
+{
+    for (;;)  {
+	const char *end = strchr(start, '/');
+	size_t len = end ? (size_t)(end - start) : strlen(start);
+	if (len == 0 || (len == 1 && start[0] == '.')
+		|| (len == 2 && start[0] == '.' && start[1] == '.'))  {
+	    return 0;
+	}
+	if (!end)  {
+	    return 1;
+	}
+	start = end + 1;
+    }
+}
+#endif
+
+
+/*
+ * safe_openat_dir_below
+ * 	Opens the directory relpath below the directory basefd, without
+ * 	following a symbolic link in any component: each component is opened
+ * 	with openat() and O_NOFOLLOW, and must be a directory.  An empty
+ * 	relpath opens basefd's directory itself.
+ *
+ * 	O_DIRECTORY and O_CLOEXEC are always used, and O_PATH where the system
+ * 	has it (O_SEARCH, else O_RDONLY, where it does not).  The search
+ * 	permission checks are those of the caller, so a descriptor opened
+ * 	with more privilege may be walked with less.
+ * parameters
+ * 	basefd
+ * 		an open directory
+ * 	relpath
+ * 		relative path of the directory to open, with no empty, "." or ".."
+ * 		component and no leading or trailing "/"; or ""
+ * 	flags
+ * 		additional open flags; any of O_CREAT, O_EXCL, O_TRUNC, O_WRONLY
+ * 		or O_RDWR is an error
+ * 	bad_component_offset
+ * 		if not NULL, set on failure to the offset in relpath of the
+ * 		component that failed, or to (size_t)-1 if the arguments failed
+ * returns
+ * 	a file descriptor, or -1 with errno set:
+ * 	EINVAL	relpath is NULL or not canonical, or flags is not allowed
+ * 	EBADF	basefd is negative
+ * 	ELOOP	a component is a symbolic link
+ * 	ENOTDIR	a component is not a directory
+ * 	ENOSYS	not supported on this platform
+ * 	other	as set by openat()
+ * 	errno is only modified on failure
+ */
+int safe_openat_dir_below(int basefd, const char *relpath, int flags,
+			size_t *bad_component_offset)
+{
+#if defined(WIN32)
+    (void)basefd; (void)relpath; (void)flags;
+    if (bad_component_offset)  {
+	*bad_component_offset = (size_t)-1;
+    }
+    errno = ENOSYS;
+    return -1;
+#else
+    int		saved_errno = errno;
+    int		dir_flags;
+    int		fd;
+    char	*copy;
+    char	*comp;
+
+    if (bad_component_offset)  {
+	*bad_component_offset = (size_t)-1;
+    }
+    if (!relpath || (flags & (O_CREAT | O_EXCL | O_TRUNC | O_WRONLY | O_RDWR))
+	    || !is_canonical_relative_path(relpath))  {
+	errno = EINVAL;
+	return -1;
+    }
+    if (basefd < 0)  {
+	errno = EBADF;
+	return -1;
+    }
+
+#if defined(O_PATH)
+    dir_flags = flags | O_PATH | O_DIRECTORY | O_CLOEXEC;
+#elif defined(O_SEARCH)
+    dir_flags = flags | O_SEARCH | O_DIRECTORY | O_CLOEXEC;
+#else
+    dir_flags = flags | O_RDONLY | O_DIRECTORY | O_CLOEXEC;
+#endif
+
+    fd = openat(basefd, ".", dir_flags);
+    if (fd == -1)  {
+	return -1;
+    }
+
+    copy = strdup(relpath);
+    if (!copy)  {
+	close(fd);
+	errno = ENOMEM;
+	return -1;
+    }
+
+    comp = copy;
+    while (*comp != '\0')  {
+	struct stat	st;
+	int		next;
+	int		open_errno;
+	char		*slash = strchr(comp, '/');
+
+	if (slash)  {
+	    *slash = '\0';
+	}
+
+	next = openat(fd, comp, dir_flags | O_NOFOLLOW);
+	open_errno = errno;
+	if (next != -1 && fstat(next, &st) == -1)  {
+	    open_errno = errno;
+	    close(next);
+	    next = -1;
+	}  else if (next != -1 && !S_ISDIR(st.st_mode))  {
+	    /* some systems open a symbolic link itself with O_PATH */
+	    open_errno = S_ISLNK(st.st_mode) ? ELOOP : ENOTDIR;
+	    close(next);
+	    next = -1;
+	}  else if (next == -1 && (open_errno == ELOOP || open_errno == ENOTDIR)
+		    && fstatat(fd, comp, &st, AT_SYMLINK_NOFOLLOW) == 0)  {
+	    open_errno = S_ISLNK(st.st_mode) ? ELOOP : ENOTDIR;
+	}
+
+	if (next == -1)  {
+	    if (bad_component_offset)  {
+		*bad_component_offset = (size_t)(comp - copy);
+	    }
+	    free(copy);
+	    close(fd);
+	    errno = open_errno;
+	    return -1;
+	}
+
+	close(fd);
+	fd = next;
+	if (!slash)  {
+	    break;
+	}
+	comp = slash + 1;
+    }
+
+    free(copy);
+    errno = saved_errno;
+    return fd;
+#endif
+}
+
+
+/*
+ * safe_open_dir_below
+ * 	Opens the directory path, which must be base or lie below it.  base is
+ * 	opened following symbolic links, so it may be a symbolic link or a
+ * 	mount point; the rest of path is then opened from it with
+ * 	safe_openat_dir_below(), so no component below base may be a symbolic
+ * 	link, and every component must be a directory.  The comparison of path
+ * 	with base is by component, so "/homework" is not below "/home".
+ *
+ * 	O_DIRECTORY and O_CLOEXEC are always used, and O_PATH where the system
+ * 	has it (O_SEARCH, else O_RDONLY, where it does not).
+ * parameters
+ * 	base
+ * 		absolute path of the directory to start from
+ * 	path
+ * 		absolute path of the directory to open
+ * 	flags
+ * 		additional open flags; any of O_CREAT, O_EXCL, O_TRUNC, O_WRONLY
+ * 		or O_RDWR is an error
+ * 	bad_component_offset
+ * 		if not NULL, set on failure to the offset in path of the
+ * 		component that failed, or 0 if the arguments or base failed
+ * returns
+ * 	a file descriptor, or -1 with errno set:
+ * 	EINVAL	an argument is NULL; base or path is not absolute or has an
+ * 		empty, "." or ".." component; path is not base or below it; or
+ * 		flags is not allowed
+ * 	ELOOP	a component below base is a symbolic link
+ * 	ENOTDIR	a component is not a directory
+ * 	ENOSYS	not supported on this platform
+ * 	other	as set by open() or openat()
+ * 	errno is only modified on failure
+ */
+int safe_open_dir_below(const char *base, const char *path, int flags,
+			size_t *bad_component_offset)
+{
+#if defined(WIN32)
+    (void)base; (void)path; (void)flags;
+    if (bad_component_offset)  {
+	*bad_component_offset = 0;
+    }
+    errno = ENOSYS;
+    return -1;
+#else
+    int		saved_errno = errno;
+    int		base_fd;
+    int		fd;
+    int		open_errno;
+    size_t	base_len;
+    size_t	bad = (size_t)-1;
+    const char	*rest;
+
+    if (bad_component_offset)  {
+	*bad_component_offset = 0;
+    }
+    if (!base || !path || (flags & (O_CREAT | O_EXCL | O_TRUNC | O_WRONLY | O_RDWR))
+	    || !is_canonical_absolute_path(base)
+	    || !is_canonical_absolute_path(path))  {
+	errno = EINVAL;
+	return -1;
+    }
+
+    /* path must be base, or base followed by "/" and more components */
+    base_len = strlen(base);
+    if (base_len == 1)  {
+	rest = path + 1;
+    }  else if (strncmp(path, base, base_len) == 0
+		&& (path[base_len] == '\0' || path[base_len] == '/'))  {
+	rest = path[base_len] ? path + base_len + 1 : path + base_len;
+    }  else  {
+	errno = EINVAL;
+	return -1;
+    }
+
+#if defined(O_PATH)
+    base_fd = open(base, flags | O_PATH | O_DIRECTORY | O_CLOEXEC);
+#elif defined(O_SEARCH)
+    base_fd = open(base, flags | O_SEARCH | O_DIRECTORY | O_CLOEXEC);
+#else
+    base_fd = open(base, flags | O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+#endif
+    if (base_fd == -1)  {
+	return -1;
+    }
+
+    fd = safe_openat_dir_below(base_fd, rest, flags, &bad);
+    open_errno = errno;
+    close(base_fd);
+    if (fd == -1)  {
+	if (bad_component_offset && bad != (size_t)-1)  {
+	    *bad_component_offset = (size_t)(rest - path) + bad;
+	}
+	errno = open_errno;
+	return -1;
+    }
+
+    errno = saved_errno;
+    return fd;
+#endif
 }
 
 

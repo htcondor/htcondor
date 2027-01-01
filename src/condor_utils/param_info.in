@@ -368,6 +368,32 @@ default=socket
 type=string
 tags=vm-gahp
 
+[VM_ENABLE_VOLUMES]
+default=true
+type=bool
+tags=vm-gahp
+description=Let kvm guests mount the scratch directory and the volumes in VM_MOUNT_VOLUMES
+
+[VM_VIRTIOFSD]
+default=/usr/libexec/virtiofsd
+type=path
+tags=vm-gahp
+
+[VM_VIRTIOFS_LAUNCHER]
+default=$(LIBEXEC)/condor_virtiofs_launcher
+type=path
+tags=vm-gahp
+
+[VM_VOLUMES]
+default=
+type=string
+tags=startd
+
+[VM_MOUNT_VOLUMES]
+default=
+type=string
+tags=starter
+
 [VM_NETWORKING_MAC_PREFIX]
 default=
 type=string

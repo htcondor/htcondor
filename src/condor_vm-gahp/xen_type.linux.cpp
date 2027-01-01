@@ -32,6 +32,8 @@
 #include "condor_vm_universe_types.h"
 #include "my_popen.h"
 #include "which.h"
+#include "condor_uid.h"
+#include "virtiofs_launchers.h"
 #include <string>
 #include <libvirt/libvirt.h>
 
@@ -222,6 +224,13 @@ VirshType::Start()
 
 	    if (err && err->message && (strstr(err->message, "image is not in qcow2 format") != NULL)) {
 			m_result_msg = VMGAHP_ERR_BAD_IMAGE;
+		}
+		// qemu could not connect to a virtiofsd, which exits at once if
+		// the launcher refuses its directory.
+		long long volumes = 0;
+		if (err && err->message && strstr(err->message, "-fs.sock") != NULL &&
+			m_classAd.LookupInteger("VM_VOLUME_COUNT", volumes) && volumes > 0) {
+			m_result_msg = VMGAHP_ERR_JOBCLASSAD_VM_VOLUME;
 		}
 
 	    //virFreeError(err);
@@ -446,6 +455,29 @@ bool VirshType::CreateVirshConfigFile(const char*  /*filename*/)
   classad_string += " = \"";
   classad_string += vnc_listen;
   classad_string += "\"\n";
+  // For virtiofs: the wrappers libvirt runs in place of virtiofsd.
+  VirtiofsLauncherConfig vfs_cfg;
+  param(vfs_cfg.launcher, "VM_VIRTIOFS_LAUNCHER");
+  param(vfs_cfg.virtiofsd, "VM_VIRTIOFSD");
+  vfs_cfg.workdir = m_workingpath;
+  vfs_cfg.job_uid = get_job_user_uid();
+  vfs_cfg.job_gid = get_job_user_gid();
+  vfs_cfg.condor_uid = get_condor_uid();
+  vfs_cfg.condor_gid = get_condor_gid();
+  {
+    std::string vfs_err;
+    bool vfs_refused = false;
+    TemporaryPrivSentry sentry(PRIV_ROOT);
+    if( ! PrepareVirtiofsLaunchers(m_classAd, vfs_cfg, classad_string, vfs_err, vfs_refused))
+      {
+        vmprintf(D_ERROR, "Cannot export directories to the VM over virtiofs: %s\n", vfs_err.c_str());
+        if( vfs_refused )
+          {
+            m_result_msg = VMGAHP_ERR_JOBCLASSAD_VM_VOLUME;
+          }
+        return false;
+      }
+  }
   input_strings.emplace_back(classad_string);
   
   std::string buff = join(input_strings, ",");
@@ -1746,7 +1778,9 @@ bool XenType::CreateConfigFile()
 
 	if( CreateXenVMConfigFile(tmp_config_name.c_str())
 			== false ) {
-		m_result_msg = VMGAHP_ERR_CRITICAL;
+		if( m_result_msg.empty() ) {
+			m_result_msg = VMGAHP_ERR_CRITICAL;
+		}
 		return false;
 	}
 
@@ -1855,7 +1889,9 @@ KVMType::CreateConfigFile()
 
 	if( CreateXenVMConfigFile(tmp_config_name.c_str())
 			== false ) {
-		m_result_msg = VMGAHP_ERR_CRITICAL;
+		if( m_result_msg.empty() ) {
+			m_result_msg = VMGAHP_ERR_CRITICAL;
+		}
 		return false;
 	}
 
