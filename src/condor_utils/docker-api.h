@@ -36,6 +36,7 @@ class DockerAPI {
 		 * @param pid			On success, will be set to the PID of a process which will terminate when the container does.  Otherwise, unchanged.
 		 * @param childFDs		The redirected std[in|out|err] FDs.
 		 * @param askForPorts	If you should ask for the redirected ports.
+		 * @param oom_report_file	If not empty, use HTCondor's init program in the container, and have it report OOM kills in this file (a path inside of the container).
 		 * @param error			On success, unchanged.  Set to the reason if the return value is refused_by_config.  Otherwise, [TODO].
 		 * @return 				0 on success, negative otherwise.
 		 */
@@ -55,7 +56,8 @@ class DockerAPI {
 						int * childFDs,
 						bool & shouldAskForPorts,
 						CondorError & error,
-						int * affinity_mask = NULL);
+						int * affinity_mask = NULL,
+						const std::string & oom_report_file = "");
 
 		static int startContainer(const std::string &name,
 						int &pid,

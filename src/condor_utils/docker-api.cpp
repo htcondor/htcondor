@@ -134,6 +134,85 @@ want_cpu_limit(ClassAd &machineAd, ClassAd &jobAd)
 	return limit;
 }
 
+// Where HTCondor's init program is mounted in the container.
+static const char * const condor_init_mount = "/.condor_init";
+
+// Get the entrypoint and the default command of an image.
+static bool
+get_image_command(const std::string &image, std::vector<std::string> &entrypoint, std::vector<std::string> &cmd)
+{
+	ArgList inspectArgs;
+	if ( ! add_docker_arg(inspectArgs)) {
+		return false;
+	}
+	inspectArgs.AppendArg("inspect");
+	inspectArgs.AppendArg("--type=image");
+	inspectArgs.AppendArg("--format");
+	inspectArgs.AppendArg("{\"Entrypoint\":{{json .Config.Entrypoint}},\"Cmd\":{{json .Config.Cmd}}}");
+	inspectArgs.AppendArg(image);
+
+	TemporaryPrivSentry sentry(PRIV_ROOT);
+	MyPopenTimer pgm;
+	std::string line;
+	if (pgm.start_program(inspectArgs, false, nullptr, false) < 0 ||
+		! pgm.wait_and_close(DockerAPI::default_timeout) ||
+		pgm.exit_status() != 0 ||
+		! readLine(line, pgm.output(), false)) {
+		dprintf(D_ERROR, "Failed to get the entrypoint of docker image %s\n", image.c_str());
+		return false;
+	}
+
+	classad::ClassAdJsonParser parser;
+	classad::ClassAd config;
+	if ( ! parser.ParseClassAd(line, config)) {
+		dprintf(D_ERROR, "Failed to parse the entrypoint of docker image %s: %s\n", image.c_str(), line.c_str());
+		return false;
+	}
+
+	auto get_list = [&config](const char *attr, std::vector<std::string> &result) -> bool {
+		classad::Value value;
+		if ( ! config.EvaluateAttr(attr, value)) { return false; }
+		if (value.IsUndefinedValue()) { return true; } // null
+		const classad::ExprList *list = nullptr;
+		if ( ! value.IsListValue(list)) { return false; }
+		for (const auto *item : *list) {
+			classad::Value item_value;
+			std::string str;
+			if ( ! item->Evaluate(item_value) || ! item_value.IsStringValue(str)) { return false; }
+			result.push_back(str);
+		}
+		return true;
+	};
+	return get_list("Entrypoint", entrypoint) && get_list("Cmd", cmd);
+}
+
+// Get everything that HTCondor's init program has to run in the container: what
+// docker itself would have run, given the image, and the job's command and
+// arguments.  Returns false if that isn't known.
+static bool
+get_condor_init_command(const std::string &image, const std::string &command, const ArgList &args, const ClassAd &jobAd, ArgList &init_command)
+{
+	bool override_entrypoint = false;
+	jobAd.LookupBool(ATTR_DOCKER_OVERRIDE_ENTRYPOINT, override_entrypoint);
+
+	std::vector<std::string> entrypoint;
+	std::vector<std::string> cmd;
+	if (command.empty() || ! override_entrypoint) {
+		if ( ! get_image_command(image, entrypoint, cmd)) {
+			return false;
+		}
+	}
+
+	for (const auto &arg : entrypoint) { init_command.AppendArg(arg); }
+	if ( ! command.empty()) {
+		init_command.AppendArg(command);
+	} else if (args.Count() == 0) {
+		for (const auto &arg : cmd) { init_command.AppendArg(arg); }
+	}
+	init_command.AppendArgsFromArgList(args);
+	return init_command.Count() > 0;
+}
+
 //
 // Because we fork before calling docker, we don't actually
 // care if the image is stored locally or not (except to the extent that
@@ -156,7 +235,8 @@ int DockerAPI::createContainer(
 	int * childFDs,
 	bool & shouldAskForPorts,
 	CondorError & err,
-	int * affinity_mask /*= NULL*/)
+	int * affinity_mask /*= NULL*/,
+	const std::string & oom_report_file /*= ""*/)
 {
 	//
 	// We currently assume that the system has been configured so that
@@ -243,9 +323,12 @@ int DockerAPI::createContainer(
 		runArgs.AppendArg("--security-opt");
 		runArgs.AppendArg("no-new-privileges");
 	}
-	// Tell docker to run this with an init program
+	// Tell docker to run this with an init program, its own or ours
+	ArgList init_command;
 	if (param_boolean("DOCKER_RUN_UNDER_INIT", true)) {
-		runArgs.AppendArg("--init");
+		if (oom_report_file.empty() || ! get_condor_init_command(imageID, command, args, jobAd, init_command)) {
+			runArgs.AppendArg("--init");
+		}
 	}
 		// Now the container name
 	runArgs.AppendArg( "--name" );
@@ -552,6 +635,19 @@ int DockerAPI::createContainer(
 	}
 
 	
+	if (init_command.Count() > 0) {
+		std::string init_path;
+		param(init_path, "LIBEXEC");
+		init_path += "/condor_pid_ns_init";
+		runArgs.AppendArg("--volume");
+		runArgs.AppendArg(init_path + ":" + condor_init_mount + ":ro");
+		runArgs.AppendArg("-e");
+		runArgs.AppendArg("_CONDOR_INIT_OOM_FILENAME=" + oom_report_file);
+		runArgs.AppendArg("--entrypoint");
+		runArgs.AppendArg(condor_init_mount);
+		runArgs.AppendArg(imageID);
+		runArgs.AppendArgsFromArgList(init_command);
+	} else
 	// Control image entry point if the job has an executable
 	// Docker create has two different behaviour depending on the image entrypoint:
 	// - Without entrypoint, first argument is the executable and the rest are its arguments
@@ -571,11 +667,11 @@ int DockerAPI::createContainer(
 			runArgs.AppendArg( imageID );
 			runArgs.AppendArg( command );
 		}
+		runArgs.AppendArgsFromArgList( args );
 	} else {
 		runArgs.AppendArg( imageID );
+		runArgs.AppendArgsFromArgList( args );
 	}
-
-	runArgs.AppendArgsFromArgList( args );
 
 	std::string displayString;
 	runArgs.GetArgsStringForLogging( displayString );

@@ -75,6 +75,12 @@
   of its processes, even if the container kept running.
   :jira:`4181`
 
+- Added the configuration macro :macro:`DOCKER_USE_CONDOR_INIT`. When true,
+  HTCondor notices that a Docker universe job ran out of memory also with
+  container runtimes that do not report this to Docker, such as Kata
+  Containers.
+  :jira:`4181`
+
 *** 26.3.1 bugs
 
 - Fixed a bug where the *condor_starter* could leave a job's Docker registry

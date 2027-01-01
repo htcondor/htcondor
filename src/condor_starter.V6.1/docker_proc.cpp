@@ -355,6 +355,14 @@ DockerProc::LaunchContainer() {
 
 	buildExtraVolumes(extras, mounts, *machineAd, *JobAd);
 
+#ifdef LINUX
+	if (param_boolean("DOCKER_RUN_UNDER_INIT", true) &&
+		param_boolean("DOCKER_USE_CONDOR_INIT", false, true, machineAd, JobAd)) {
+		// The slot dir has the same path inside of the container.
+		formatstr(oomReportFile, "%s/.docker_oom_kills", starter->GetWorkingDir(WD::OUTER));
+	}
+#endif
+
 	int *affinity_mask = makeCpuAffinityMask(starter->getMySlotNumber());
 
 	// The following line is for condor_who to parse
@@ -364,7 +372,7 @@ DockerProc::LaunchContainer() {
 			command, args, job_env,
 			sandboxPath, innerdir,
 			extras, mounts, credentials_dir(), JobPid, childFDs,
-			shouldAskForServicePorts, err, affinity_mask);
+			shouldAskForServicePorts, err, affinity_mask, oomReportFile);
 
 	if( rv < 0 ) {
 		dprintf( D_ERROR, "DockerAPI::createContainer( %s, %s, ... ) failed with return value %d\n", imageName.c_str(), command.c_str(), rv );
@@ -708,7 +716,7 @@ ReapResult DockerProc::JobReaper( int pid, int status ) {
 			dprintf( D_ERROR, "Inspection of container '%s' failed to reveal whether it was OOM killed. Assuming it was not.\n", containerName.c_str() );
 		}
 
-		if (oomkilled.find("true") == 0) {
+		if (oomkilled.find("true") == 0 || initReportsOOMKill()) {
 			recordOOMKill();
 
 			ClassAd *machineAd = starter->jic->machClassAd();
@@ -1137,6 +1145,28 @@ DockerProc::recordOOMKill() {
 	starter->jic->periodicJobUpdate(&updateAd);
 }
 
+// Whether our init process in the container says that the OOM killer fired.
+// The job can write this file too, but all it can achieve is to go on hold.
+bool
+DockerProc::initReportsOOMKill() const {
+	if (oomReportFile.empty()) {
+		return false;
+	}
+
+	long kills = 0;
+	TemporaryPrivSentry sentry(PRIV_USER);
+	// Don't wait for a writer if the job made this a pipe.
+	int fd = safe_open_no_create(oomReportFile.c_str(), O_RDONLY | O_NONBLOCK);
+	if (fd >= 0) {
+		char buf[64];
+		ssize_t r = read(fd, buf, sizeof(buf) - 1);
+		buf[r > 0 ? r : 0] = '\0';
+		close(fd);
+		std::ignore = sscanf(buf, "OOMKills: %ld", &kills);
+	}
+	return kills > 0;
+}
+
 void
 DockerProc::getStats( int /* timerID */ ) {
 	if( shouldAskForServicePorts ) {
@@ -1169,7 +1199,7 @@ DockerProc::getStats( int /* timerID */ ) {
 	}
 
 	bool killed = false;
-	if (!oomKilled && DockerAPI::oomKilled(containerName, killed) == 0 && killed) {
+	if (!oomKilled && (initReportsOOMKill() || (DockerAPI::oomKilled(containerName, killed) == 0 && killed))) {
 		recordOOMKill();
 	}
 

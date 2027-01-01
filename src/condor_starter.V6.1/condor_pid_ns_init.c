@@ -18,6 +18,7 @@
  ***************************************************************/
 
 
+#define _GNU_SOURCE // for ppoll()
 #include <unistd.h>
 #include <signal.h>
 #include <stdio.h>
@@ -26,6 +27,11 @@
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
+#include <sys/inotify.h>
+#include <fcntl.h>
+#include <poll.h>
+#include <string.h>
+#include <stdbool.h>
 
 
 // When running with PID namespaces enabled (via the
@@ -58,6 +64,22 @@
 // process after the job exits.  The starter parses this file to get the
 // real exit status and whether the job exitted via a signal.
 
+// The starter also uses this program as the init process of docker containers,
+// if DOCKER_USE_CONDOR_INIT is true.  It is mounted into images that may have
+// no libraries at all, so it is linked statically, and uses only the C library.
+// The environment variable _CONDOR_INIT_OOM_FILENAME selects this mode, in which:
+//
+//  - Whenever the kernel's OOM killer has killed a process in the container, the
+//    number of processes killed so far is written to that file.  This doesn't
+//    depend on the container runtime to tell docker about it.
+//  - The job's executable is looked up in the PATH, as docker would.
+//  - The exit code says how the job ended the way a shell (and docker's own init
+//    process) would: 128 plus the signal number, 127 if the executable was not
+//    found, and 126 if it could not be executed.
+
+static const char *OOM_FILENAME_ENV = "_CONDOR_INIT_OOM_FILENAME";
+static const char *MEMORY_EVENTS = "/sys/fs/cgroup/memory.events";
+
 pid_t child_pid = -1;
 
 // If we receive a signal from the outside world, it was probably intended for our
@@ -79,6 +101,67 @@ void write_status(const char *message, int status) {
 	} 
 }
 
+// Only here to interrupt ppoll().
+void child_handler(int signo) { (void)signo; }
+
+// Write down the number of OOM kills, if it has changed.
+void report_oom_kills(const char *filename) {
+	static long reported = 0;
+	long kills = 0;
+
+	FILE *f = fopen(MEMORY_EVENTS, "r");
+	if (!f) {
+		return;
+	}
+	char line[128];
+	while (fgets(line, sizeof(line), f)) {
+		if (sscanf(line, "oom_kill %ld", &kills) == 1) {
+			break;
+		}
+	}
+	fclose(f);
+
+	if (kills > reported) {
+		f = fopen(filename, "w");
+		if (f) {
+			fprintf(f, "OOMKills: %ld\n", kills);
+			if (fclose(f) == 0) {
+				reported = kills;
+			}
+		}
+	}
+}
+
+// Wait for the child, and report OOM kills as they happen.  SIGCHLD must be
+// blocked, and not be in wait_mask.
+int wait_and_report(const char *oom_filename, const sigset_t *wait_mask) {
+	struct pollfd pfd;
+	pfd.fd = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
+	pfd.events = POLLIN;
+	if (pfd.fd >= 0 && inotify_add_watch(pfd.fd, MEMORY_EVENTS, IN_MODIFY) < 0) {
+		// Most likely cgroup v1, which has no such file.
+		close(pfd.fd);
+		pfd.fd = -1; // ppoll() ignores it
+	}
+
+	while (true) {
+		int status = 0;
+		pid_t pid;
+		while ((pid = waitpid(-1, &status, WNOHANG)) > 0 && pid != child_pid) {}
+
+		// Look after the child is known to have exited, to not miss its own end.
+		report_oom_kills(oom_filename);
+		if (pid == child_pid) {
+			return status;
+		}
+
+		if (ppoll(&pfd, 1, NULL, wait_mask) > 0) {
+			char buf[4096];
+			while (read(pfd.fd, buf, sizeof(buf)) > 0) {}
+		}
+	}
+}
+
 int main(int argc, char **argv, char **envp) {
 	
 	struct sigaction sa;
@@ -90,6 +173,24 @@ int main(int argc, char **argv, char **envp) {
 	const char *status_filename = getenv("_CONDOR_PID_NS_INIT_STATUS_FILENAME");
 	if (status_filename) {
 		unlink(status_filename);
+	}
+
+	const char *oom_filename = getenv(OOM_FILENAME_ENV);
+	sigset_t old_mask;
+	if (oom_filename) {
+		if (argc < 2) {
+			fprintf(stderr, "%s: no command to run\n", argv[0]);
+			exit(127);
+		}
+		unlink(oom_filename);
+
+		sigset_t child_mask;
+		sigemptyset(&child_mask);
+		sigaddset(&child_mask, SIGCHLD);
+		sigprocmask(SIG_BLOCK, &child_mask, &old_mask);
+		sa.sa_handler = child_handler;
+		sigaction(SIGCHLD, &sa, 0);
+		sa.sa_handler = signal_handler;
 	}
 	
 	// Install the signal handlers, so if we're running as pid 1 they will
@@ -124,6 +225,15 @@ int main(int argc, char **argv, char **envp) {
 		}
 		argv[i] = 0;
 		argc--;
+
+		if (oom_filename) {
+			sigprocmask(SIG_SETMASK, &old_mask, NULL);
+			unsetenv(OOM_FILENAME_ENV);
+			execvp(argv[0], argv);
+			int exec_errno = errno;
+			fprintf(stderr, "Cannot execute %s: %s\n", argv[0], strerror(exec_errno));
+			_exit(exec_errno == ENOENT ? 127 : 126);
+		}
 		execve(argv[0], argv, envp);
 
 		// We're in trouble if we get here... exec failed
@@ -137,9 +247,15 @@ int main(int argc, char **argv, char **envp) {
 	if (child_pid > 0) {
 		// in the parent, just wait to see what happens...
 		int status;
+		int result;
+
+		if (oom_filename) {
+			status = wait_and_report(oom_filename, &old_mask);
+			exit(WIFSIGNALED(status) ? 128 + WTERMSIG(status) : WEXITSTATUS(status));
+		}
 
 retry:
-		int result = wait(&status);
+		result = wait(&status);
 		if (((result == -1) && (errno == EINTR)) || (result != child_pid)) {
 			goto retry; // Signal must have been handled
 		}

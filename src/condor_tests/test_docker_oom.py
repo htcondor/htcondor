@@ -26,8 +26,12 @@ logger.setLevel(logging.DEBUG)
 OUT_OF_RESOURCES = 34
 MEMORY = 102
 
+# What the fake image runs, before the job's own command.
+ENTRYPOINT = ["/entry point", "a && b", 'c"d']
+
 FAKE_DOCKER = """\
 #!{python}
+import json
 import pathlib
 import sys
 import time
@@ -39,10 +43,18 @@ command = args[0]
 if command == "-v":
     print("Docker version 99.0.0, build 0000000")
 elif command == "create":
+    (here / "create.json").write_text(json.dumps(args))
     print("0123456789ab")
 elif command == "start":
     while not (here / "exit").exists():
+        if (here / "init_oom").exists():
+            # Do what condor_pid_ns_init does in the container.
+            for arg in json.loads((here / "create.json").read_text()):
+                if arg.startswith("_CONDOR_INIT_OOM_FILENAME="):
+                    pathlib.Path(arg.split("=", 1)[1]).write_text("OOMKills: 1\\n")
         time.sleep(0.2)
+elif command == "inspect" and "--type=image" in args:
+    print(json.dumps(dict(Entrypoint={entrypoint!r}, Cmd=None)))
 elif command == "inspect" and "ContainerId=" in " ".join(args):
     print('ContainerId="0123456789ab"')
     print("Pid=0")
@@ -63,7 +75,7 @@ def docker_dir(test_dir):
     docker_dir = test_dir / "fake_docker"
     docker_dir.mkdir()
     docker = docker_dir / "docker"
-    docker.write_text(FAKE_DOCKER.format(python=sys.executable))
+    docker.write_text(FAKE_DOCKER.format(python=sys.executable, entrypoint=ENTRYPOINT))
     docker.chmod(0o755)
     return docker_dir
 
@@ -106,6 +118,7 @@ def condor(test_dir, docker_dir, docker_socket):
             "DOCKER": (docker_dir / "docker").as_posix(),
             "DOCKER_PERFORM_TEST": "False",
             "DOCKER_SKIP_IMAGE_ARCH_CHECK": "True",
+            "DOCKER_USE_CONDOR_INIT": "TARGET.UseCondorInit",
             "POLLING_INTERVAL": "1",
             "SHADOW_QUEUE_UPDATE_INTERVAL": "1",
             "STARTER_DEBUG": "D_FULLDEBUG",
@@ -118,8 +131,8 @@ def condor(test_dir, docker_dir, docker_socket):
 # Each test needs a job of its own, and ornithology's fixtures are made once for
 # each class.
 @pytest.fixture
-def job(condor, docker_dir, path_to_sleep):
-    for name in ("oom", "exit"):
+def job(condor, docker_dir, path_to_sleep, request):
+    for name in ("oom", "init_oom", "exit"):
         (docker_dir / name).unlink(missing_ok=True)
     handle = condor.submit(
         {
@@ -132,6 +145,7 @@ def job(condor, docker_dir, path_to_sleep):
             "request_disk": "10MB",
             "should_transfer_files": "YES",
             "log": "docker_oom.log",
+            "+UseCondorInit": str(getattr(request, "param", False)),
         },
         count=1,
     )
@@ -188,3 +202,20 @@ class TestDockerOOM:
         (docker_dir / "exit").touch()
         assert job.wait(condition=ClusterState.all_held, timeout=60)
         assert job.query()[0]["DockerOOMKilled"] is True
+
+    @pytest.mark.skipif(sys.platform != "linux", reason="The init process is for Linux")
+    @pytest.mark.parametrize("job", [True], indirect=True)
+    def test_kill_reported_by_init(self, docker_dir, job, path_to_sleep):
+        args = json.loads((docker_dir / "create.json").read_text())
+        assert "--init" not in args
+        image = args.index("fake-image:latest")
+        assert args[image - 2 : image] == ["--entrypoint", "/.condor_init"]
+        assert args[image + 1 :] == ENTRYPOINT + [str(path_to_sleep), "0"]
+
+        # Docker itself never says that anything was killed.
+        (docker_dir / "init_oom").touch()
+        assert wait_for_attribute(job, True)
+        assert job.query()[0]["JobStatus"] == htcondor2.JobStatus.RUNNING
+        (docker_dir / "exit").touch()
+        assert job.wait(condition=ClusterState.all_held, timeout=60)
+        assert job.query()[0]["HoldReasonSubCode"] == MEMORY

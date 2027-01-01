@@ -5814,6 +5814,10 @@ type=bool
 default=true
 type=bool
 
+[DOCKER_USE_CONDOR_INIT]
+default=false
+type=bool
+
 [DOCKER_TEST_IMAGE_PATH]
 default=$(LIBEXEC)/htcondor_docker_test
 type=string

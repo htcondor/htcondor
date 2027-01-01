@@ -1542,6 +1542,16 @@ See (:ref:`admin-manual/ep-policy-configuration:power management`) for more deta
 :macro-def:`DOCKER_RUN_UNDER_INIT`
     A boolean value which defaults to true, which tells the execution
     point to run Docker universe jobs with the --init option.
+
+:macro-def:`DOCKER_USE_CONDOR_INIT`
+    A boolean value, or a ClassAd expression in the context of the slot
+    (machine) ad, as ``MY``, and the job ad, as ``TARGET``, which defaults to
+    false. When true, and :macro:`DOCKER_RUN_UNDER_INIT` is also true, Docker
+    universe jobs on Linux run under an init process that comes with HTCondor,
+    instead of the one that comes with Docker. It tells HTCondor when the
+    kernel's out-of-memory killer kills a process in the container, also if
+    the container runtime does not report this to Docker. It needs cgroup v2
+    inside the container.
     
 :macro-def:`DOCKER_EXTRA_ARGUMENTS`
     Any additional command line options the administrator wants to be
