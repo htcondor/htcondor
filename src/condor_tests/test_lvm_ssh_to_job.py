@@ -38,7 +38,9 @@ def condor(test_dir, thin_provisioning):
 
 
 @action
-def scratch_path_file(test_dir):
+def scratch_path_file(test_dir, condor):
+    # Depend on condor so this is re-evaluated for each config variant;
+    # otherwise the first variant's path is cached and we can read stale data.
     return test_dir / "scratch_path.txt"
 
 
