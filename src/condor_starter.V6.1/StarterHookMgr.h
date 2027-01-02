@@ -87,6 +87,7 @@ public:
 		     hook keyword, or -1 on error.
 		 */
 	int tryHookJobExit(ClassAd* job_info, const char* exit_reason);
+	bool hasHookJobExit() { return ! m_hook_job_exit.empty(); }
 
 	int getExitHookTimeout() const { return m_hook_job_exit_timeout; };
 

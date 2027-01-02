@@ -101,6 +101,9 @@ public:
 		*/
 	virtual bool PublishUpdateAd( ClassAd* ad );
 
+		// called so that the current task can accumulate the usage of another task
+	virtual void AccumulateUsage(UserProc * that);
+
 	virtual std::string CgroupSuffix() { return "";}
 
 	virtual bool ShouldConvertCmdToAbsolutePath() { return m_pid_ns_status_filename.empty();}
@@ -119,9 +122,19 @@ protected:
 	virtual bool restartCheckpointedJob();
 private:
 		// Current usage stats for this proc and all its children.
-	ProcFamilyUsage m_current_usage = {};
+	ProcFamilyUsage m_current_usage{};
 		// Sums the total usage from each previous completed PID in this run.
 	ProcFamilyUsage m_checkpoint_usage;
+		// Sums the total useage from other VanillaProcs.
+	ProcFamilyUsage m_other_usage{};
+
+		// because we don't necessarily get back the max rss and max pss when we update
+		// the ProcFamilyUsage members above (sometimes we get 0 instead)
+		// we have to keep the peak value by hand in this class.
+	unsigned long m_max_rss{0};
+#if HAVE_PSS
+	unsigned long m_max_pss{0};
+#endif
 
 		// standardized statistics reporting logic
 	StarterStatistics m_statistics;
@@ -151,6 +164,7 @@ private:
 	int  procFamilyTimerId {-1};
 	bool isCheckpointing;
 	bool isSoftKilling;
+	int numOtherUsage{0}; // number of other tasks that m_other_usage contains;
 };
 
 #endif

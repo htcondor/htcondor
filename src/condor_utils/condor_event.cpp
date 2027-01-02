@@ -3022,6 +3022,10 @@ JobTerminatedEvent::formatBody( std::string &out )
 	if( formatstr_cat( out, "Job terminated.\n" ) < 0 ) {
 		return false;
 	}
+	if (num_tasks || has_tasks) {
+		out.pop_back(); // remove \n
+		formatstr_cat(out, " %d Tasks %s.\n", num_tasks, normal ? "Completed" : "Started");
+	}
 	bool rv = TerminatedEvent::formatBody( out, "Job" );
 	return rv;
 }
@@ -3033,6 +3037,12 @@ JobTerminatedEvent::readEvent (ULogFile& file, bool & got_sync_line)
 	std::string str;
 	if ( ! read_line_value("Job terminated.", str, file, got_sync_line)) {
 		return 0;
+	}
+
+	// starting with 26.X
+	// "Job termated." can be optionally followed by "%d Tasks"
+	if (1 == sscanf(str.c_str(), "%d Tasks", &num_tasks)) {
+		has_tasks = true;
 	}
 
 	int rv = TerminatedEvent::readEventBody( file, got_sync_line, "Job" );
@@ -3080,6 +3090,10 @@ JobTerminatedEvent::toClassAd(bool event_time_utc)
 			delete myad;
 			return NULL;
 		}
+	}
+
+	if (has_tasks) {
+		myad->InsertAttr("NumTasks", num_tasks);
 	}
 
 	if( !core_file.empty() ) {
@@ -3158,6 +3172,10 @@ JobTerminatedEvent::initFromClassAd(ClassAd* ad)
 
 	if ( ! ad->LookupInteger("TerminatedBySignal", signalNumber)) {
 		signalNumber = -1;
+	}
+
+	if (ad->LookupInteger("NumTasks", num_tasks)) {
+		has_tasks = true;
 	}
 
 	ad->LookupString("CoreFile", core_file);

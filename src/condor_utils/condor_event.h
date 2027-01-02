@@ -1002,6 +1002,10 @@ class TerminatedEvent : public ULogEvent
     */
     virtual bool formatBody( std::string &out, const char *head );
 
+	// task information
+	int     num_tasks{0};
+	bool    has_tasks{false}; // true if the event includes task information
+
     /// Did it terminate normally?
 protected:
 	// these are protected so shadow,etc is forced to go though methods to set/query
