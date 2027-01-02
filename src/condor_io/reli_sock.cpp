@@ -1477,6 +1477,11 @@ ReliSock::serialize(std::string& outbuf) const
 	outbuf += '*';
 	serializeMdInfo(outbuf);
 	outbuf += '*';
+		// Optional trailing fields, each a letter then a value.  A parser that
+		// predates them reads no integer here and ignores them.
+	if( peer_is_ccb_broker() ) {
+		outbuf += "B1*";
+	}
 }
 
 const char *
@@ -1513,6 +1518,13 @@ ReliSock::deserialize(const char *buf)
         ptmp = deserializeMsgInfo(ptmp);
         // Followed by Md
         ptmp = deserializeMdInfo(ptmp);
+
+        // Optional trailing fields (see serialize()).
+        if (ptmp && ptmp[0] == 'B') {
+            set_peer_is_ccb_broker(ptmp[1] == '1');
+            ptmp = strchr(ptmp, '*');
+            ptmp = ptmp ? ptmp + 1 : "";
+        }
 
         citems = sscanf(ptmp, "%d*", &len);
 

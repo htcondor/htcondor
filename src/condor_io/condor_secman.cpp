@@ -1486,6 +1486,8 @@ SecManStartCommand::sendAuthInfo_inner()
 		// 1) Peer is on a local network interface
 		// 2) If we're using shared port, peer is using same command port as us
 		// 3) Peer isn't in m_not_my_family
+		// A socket made through OUTBOUND_CCB_ADDRESS is marked
+		// peer_is_ccb_broker(), so peer_is_local() is false for it.
 		if ( m_sock->peer_is_local() && (oursinful.getSharedPortID() == NULL || oursinful.getPortNum() == destsinful.getPortNum()) && m_sec_man.m_not_my_family.count(m_sock->get_connect_addr()) == 0 ) {
 			dprintf(D_SECURITY, "Trying family security session for local peer\n");
 			m_have_session = m_sec_man.LookupNonExpiredSession(daemonCore->m_family_session_id.c_str(), session_entry);

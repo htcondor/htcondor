@@ -2091,8 +2091,9 @@ More information about networking in HTCondor can be found in
     A boolean value that defaults to ``False``. When ``True``, this CCB
     server acts as an outbound proxy for daemons and tools that set
     :macro:`OUTBOUND_CCB_ADDRESS`: it dials the requested target and splices
-    the two connections together. Requests require ``DAEMON``
-    authorization, and targets are restricted by
+    the two connections together. Requests require ``DAEMON``,
+    ``ADVERTISE_STARTD``, ``ADVERTISE_SCHEDD`` or ``ADVERTISE_MASTER``
+    authorization, the same levels as CCB registration, and targets are restricted by
     :macro:`CCB_OUTBOUND_TARGET_ALLOWLIST` and
     :macro:`CCB_OUTBOUND_TARGET_DENYLIST`. This mode is also enabled
     implicitly on a CCB server with :macro:`CCB_OUTBOUND_NEXT_HOP` set,

@@ -91,6 +91,10 @@ class CCBListener: public Service, public ClassyCountedPtr {
 	bool HandleCCBRequest( ClassAd &msg );
 	bool DoReversedCCBConnect( char const *address, char const *connect_id, char const *request_id,char const *peer_description, ClassAd const *route_ad = nullptr);
 	int ReverseConnected(Stream *stream);
+		// True if address (a sinful string) names the CCB server we are
+		// registered with, at the address and port we reach it on: either its
+		// primary address or one in its addrs list.
+	bool IsOurCCB( char const *address ) const;
 	void ReportReverseConnectResult(ClassAd *connect_msg,bool success,char const *error_msg=NULL);
 
 	void HeartbeatTime(int timerID = -1);

@@ -533,6 +533,34 @@ CCBListener::DoReversedCCBConnect( char const *address, char const *connect_id, 
 	return true;
 }
 
+bool
+CCBListener::IsOurCCB( char const *address ) const
+{
+	if( !m_sock || !address ) {
+		return false;
+	}
+	condor_sockaddr ccb = m_sock->peer_addr();
+	if( !ccb.is_valid() ) {
+		return false;
+	}
+	auto same_endpoint = [&ccb]( const condor_sockaddr &addr ) {
+		return addr.compare_address( ccb ) && addr.get_port() == ccb.get_port();
+	};
+
+		// The CCB sends its own sinful string, whose primary address may be in
+		// a different family from the one we reach it on; check its addrs too.
+	condor_sockaddr primary;
+	if( primary.from_sinful( address ) && same_endpoint( primary ) ) {
+		return true;
+	}
+	Sinful sinful( address );
+	if( !sinful.valid() ) {
+		return false;
+	}
+	const auto &addrs = sinful.getAddrs();
+	return std::any_of( addrs.begin(), addrs.end(), same_endpoint );
+}
+
 int
 CCBListener::ReverseConnected(Stream *stream)
 {
@@ -564,6 +592,13 @@ CCBListener::ReverseConnected(Stream *stream)
 		else {
 			((ReliSock*)sock)->isClient(false);
 			static_cast<ReliSock*>(sock)->resetHeaderMD();
+
+			std::string address;
+			msg_ad->LookupString( ATTR_MY_ADDRESS, address );
+			if( IsOurCCB( address.c_str() ) ) {
+					// A streaming request: our CCB relays this connection.
+				sock->set_peer_is_ccb_broker( true );
+			}
 
 			std::string route;
 			msg_ad->LookupString( ATTR_CCB_ROUTE, route );
