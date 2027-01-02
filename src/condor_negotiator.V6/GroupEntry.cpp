@@ -875,7 +875,10 @@ GroupEntry::hgq_round_robin(double surplus) {
 	ord.data = &groups;
 	std::sort(idx.begin(), idx.end(), ord);
 
-	while ((surplus >= 1) && (requested > 0)) {
+	// outstanding is the number of surplus-accepting groups that still have requests.
+	// It can be zero while requested is still positive, when the remaining requests
+	// all belong to children that do not accept surplus.
+	while ((surplus >= 1) && (requested > 0) && (outstanding > 0)) {
 		// max we can fairly allocate per group this round:
 		double amax = std::max(double(1), floor(surplus / outstanding));
 
